@@ -232,6 +232,8 @@ QIEG studies whether entropy and spacetime geometry emerge from the same quantum
 
 - **Lapse and shift tests separated.** The four coarse-test master components are gauge-invariant and have vanishing mutual reduced brackets within numerical precision. The refined lapse metric tests span their restricted row space. The lapse-only closure removes all four components, and the shift-only closure retains them. The direct projections in both frames give symplectic ranks 18 with the fine lapse tests and 10 with the fine shift tests. [Canonical and sector checks](roadmap.md#classification-of-the-four-sampled-master-directions)
 
+- **Bulk lapse moments traced to inserted knots.** On two rational tensor subdivisions with the lapse and shift trial spaces fixed, four proper bulk lapse smearings reproduce the kernel of the sampled master map on the closed homogeneous tangent. The bidirectional defects are below $1.08\times10^{-15}$ in the average frame. The fixed signed source still fails terminal compatibility on both meshes. [Knot-moment check](roadmap.md#proper-lapse-moments-at-the-inserted-knots)
+
 ## Open problems
 
 - Recompute multiprecision ADM closure with the weak multiplier directions resolved. Determine which radiative and flux data survive smooth gluing before choosing a physical endpoint packet. [Current preservation checks](roadmap.md#boundary-evolution-of-independent-radiative-data)

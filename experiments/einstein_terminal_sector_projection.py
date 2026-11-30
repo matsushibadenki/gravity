@@ -12,7 +12,7 @@ def null_space(rows, cutoff):
     return right[rank:].T, rank
 
 
-def audit(snapshot, terminal, frame):
+def audit(snapshot, terminal, frame, *, trace_knots=False):
     key = lambda label: f"{frame}_{label}"
     initial = snapshot[key("rows_0")]
     old_initial = terminal[key("rows_0")]
@@ -63,6 +63,26 @@ def audit(snapshot, terminal, frame):
         blocks[name] = (tests @ tangent) / max(1, np.linalg.norm(tests, 2))
     blocks["lapse"] = np.vstack((blocks["lapse_metric"], blocks["lapse_velocity"]))
     blocks["joint"] = np.vstack((blocks["lapse"], blocks["shift"]))
+    if trace_knots:
+        lapse = snapshot[key("refined_lapse_metric")]
+        coarse, jumps = lapse[:-4], lapse[-4:]
+        coarse_defect = np.linalg.norm(coarse @ tangent, 2)
+        if coarse_defect > 1e-10 * max(1, np.linalg.norm(coarse, 2)):
+            raise ValueError(f"{frame} archive does not separate the coarse lapse and jump moments")
+        added = jumps @ tangent
+        added_cutoff = 1e-10 * np.linalg.norm(jumps, 2)
+        kernel_added, rank_added = null_space(added, added_cutoff)
+        kernel_master, _ = null_space(restricted, field_cutoff)
+        forward = np.linalg.norm(restricted @ kernel_added, 2) / np.linalg.norm(field, 2)
+        reverse = np.linalg.norm(added @ kernel_master, 2) / np.linalg.norm(jumps, 2)
+        singular = np.linalg.svd(added, compute_uv=False) / np.linalg.norm(jumps, 2)
+        print(f"{frame}: coarse lapse restriction={coarse_defect:.9g}, "
+              f"jump-moment rank={rank_added}, normalized singular values={singular}, "
+              f"master/jump kernel defects={forward:.9g}/{reverse:.9g}")
+        for index in (0, 1):
+            remaining, rank = null_space(added[2*index:2*index+2], added_cutoff)
+            _, master_left = null_space(restricted @ remaining, field_cutoff)
+            print(f"{frame}: split {index+1}, moment rank {rank}, reachable master rank {master_left}")
     for name, tests in blocks.items():
         allowed, constraint_rank = null_space(tests, 1e-10)
         _, reachable = null_space(restricted @ allowed, field_cutoff)
@@ -81,10 +101,21 @@ def audit(snapshot, terminal, frame):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
-    parser.add_argument("average", type=Path)
-    parser.add_argument("inner", type=Path)
+    parser.add_argument("average", type=Path, nargs="?")
+    parser.add_argument("inner", type=Path, nargs="?")
+    parser.add_argument("--trace-knots", action="store_true",
+                        help="audit a terminal archive with the four jump moments")
     args = parser.parse_args()
     with np.load(args.snapshot, allow_pickle=False) as snapshot:
+        if args.trace_knots:
+            for frame in ("average", "inner"):
+                if f"{frame}_rows_0" in snapshot:
+                    if f"{frame}_source_map" not in snapshot:
+                        parser.error(f"{frame} archive must contain terminal source compatibility")
+                    audit(snapshot, snapshot, frame, trace_knots=True)
+            raise SystemExit
+        if not args.average or not args.inner:
+            parser.error("both terminal archives are required without --trace-knots")
         for frame in ("average", "inner"):
             with np.load(getattr(args, frame), allow_pickle=False) as terminal:
                 audit(snapshot, terminal, frame)

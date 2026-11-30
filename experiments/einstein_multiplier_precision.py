@@ -533,6 +533,30 @@ def smearing_lifts(cells, *, rational_mesh=False, radial_nodes=None):
     return evaluate
 
 
+def knot_lapse_lifts(radial_knots):
+    """Proper C² lapse additions with designated third and fourth derivative jumps."""
+    knots = [mp.mpf(r.numerator**2)/r.denominator**2 for r in radial_knots]
+    endpoints = (mp.mpf(1), mp.mpf(4))
+    hermite = mp.matrix([[1,x,x*x,x**3] for x in endpoints]
+                        + [[0,1,2*x,3*x*x] for x in endpoints])
+    lifts = []
+    for knot in knots:
+        for order in (3, 4):
+            value = [max(0,x-knot)**order for x in endpoints]
+            slope = [order*max(0,x-knot)**(order-1) for x in endpoints]
+            lifts.append((knot, order, mp.lu_solve(hermite, mp.matrix(value+slope))))
+
+    def evaluate(s):
+        columns = []
+        for knot, order, (a,b,c,d) in lifts:
+            t = max(0,s-knot)
+            columns.append((t**order-(a+b*s+c*s*s+d*s**3),
+                            order*t**(order-1)-(b+2*c*s+3*d*s*s),
+                            order*(order-1)*t**(order-2)-(2*c+6*d*s)))
+        return tuple(mp.matrix([row]) for row in zip(*columns))
+    return evaluate
+
+
 def audit_lapse_range(faces, *, common_chart=False, max_stage=8, homogeneous_audit=False, split_source=False, radial_profiles=False, primary_charge_basis=False, omit_primary=None, omission_target="both", history_output=None, uniform_multiplier_cutoff=None, exact_products=False, audit_frame=None, fine_test_faces=None):
     """All common lapse rows and their constrained kinetic inverse."""
     masses, rows = [], []
@@ -1787,6 +1811,10 @@ if __name__ == "__main__":
                         help="use three or four lapse and shift test cells on the nested four-cell mesh")
     parser.add_argument("--nested-four", action="store_true",
                         help="split the three-cell elements adjoining the seam at 5/6 and 7/6")
+    parser.add_argument("--nested-knots", type=Fraction, nargs=2,
+                        help="override the two rational seam-adjacent split nodes")
+    parser.add_argument("--trace-lapse-knots", action="store_true",
+                        help="export the four added proper lapse moments in a jump basis")
     parser.add_argument("--refine-test-sector", choices=("lapse", "shift"),
                         help="refine only the selected test space from three to four cells")
     parser.add_argument("--project-refined-tests", action="store_true",
@@ -1796,6 +1824,13 @@ if __name__ == "__main__":
     parser.add_argument("--save-profile-map", type=Path)
     parser.add_argument("--compare-profile-maps", type=Path, nargs="+")
     args = parser.parse_args()
+    if args.nested_knots and (not args.nested_four or not (
+        Fraction(2,3) < args.nested_knots[0] < Fraction(7,8)
+        and Fraction(9,8) < args.nested_knots[1] < Fraction(4,3)
+    )):
+        parser.error("--nested-knots requires --nested-four and splits outside the collar")
+    if args.trace_lapse_knots and not args.project_refined_tests:
+        parser.error("--trace-lapse-knots requires --project-refined-tests")
     if args.refine_test_sector and (not args.nested_four or args.test_cells != 3):
         parser.error("--refine-test-sector requires --nested-four --test-cells 3")
     if args.project_refined_tests and (not args.nested_four or args.test_cells != 3
@@ -1866,8 +1901,9 @@ if __name__ == "__main__":
             test_cells = args.test_cells or args.cells
             radial_nodes = None
             if args.nested_four:
+                split_nodes = args.nested_knots or [Fraction(5,6), Fraction(7,6)]
                 radial_nodes = sorted([Fraction(i,3) for i in range(7)] +
-                                      [Fraction(5,6), Fraction(7,6)])
+                                      split_nodes)
                 print("Nested radial nodes:", [str(node) for node in radial_nodes],
                       f"lapse/shift cells per side={test_cells}", flush=True)
             test_nodes = radial_nodes if test_cells == args.cells else None
@@ -1887,6 +1923,16 @@ if __name__ == "__main__":
             fine_test_faces = [] if args.project_refined_tests else None
             if fine_test_faces is not None:
                 fine_tests = smearing_lifts(4, rational_mesh=True, radial_nodes=radial_nodes)
+                if args.trace_lapse_knots:
+                    added = knot_lapse_lifts(split_nodes)
+                    fine_shift = fine_tests
+                    def traced_tests(s):
+                        coarse_values = smearings(s)
+                        return tuple(mp.matrix([base.tolist()[0]+extra.tolist()[0]])
+                                     for base,extra in zip(coarse_values[:3], added(s))) + fine_shift(s)[3:]
+                    traced_tests.lapse_count = smearings.lapse_count + 4
+                    traced_tests.shift_count = fine_shift.shift_count
+                    fine_tests = traced_tests
             for side in range(2):
                 if args.rational_mesh:
                     begin = side * args.cells

@@ -1663,7 +1663,32 @@ Reproduce the direct projection with an archived $(4,3)$ state for each gauge an
 | Refined shift only | 10 | 4 |
 | Refined lapse and shift | 2 | 0 |
 
-🟠 [Next] Trace the four independent fine-lapse metric rows to the original bulk lapse smearing functions. Check the corresponding relation between lapse moments and the master field on a second rational tensor mesh and with the shift trial space held fixed.
+### Proper lapse moments at the inserted knots
+
+🟢 [Done] Construct an explicit basis for the lapse-space increment. In $s=r^2$, at each inserted knot $a=r_*^2$ take $(s-a)_+^3$ and $(s-a)_+^4$. Subtract the cubic Hermite polynomial matching value and first derivative at $s=1,4$. Each corrected function has zero seam and wall jets. Its designated third or fourth derivative jumps by $6$ or $24$ at the inserted knot. A coarse spline has zero jumps there. Subtracting these jumps from any refined wall-compatible lapse function leaves a coarse lapse function, so the four corrected functions form a basis of the quotient of fine by coarse lapse tests.
+
+The augmented and standard 17-function lapse bases agree in the sampled value and derivative spans with bidirectional relative defects below $6.28\times10^{-47}$ at 55 digits on both subdivisions.
+
+For a corrected radial function $f(s)$, the original bulk lapse row in the tensor chart is the quadrature of $(4/5)r^2$ times the angular contraction of the tensor amplitudes with
+
+$$
+\left(2f-4s f',\ f+2s f',\ 2sf'-f-s(14f'+4sf''),\ f\right).
+$$
+
+The angular contraction uses weights $(1,12,2,12)$. The two seam jets vanish for the added functions, so the embedding term in those four lapse rows is zero. Pair the same smearing on both faces and pull the row back by the coarse configuration lift $Tq$. This assembles the jump moments from the original ADM bulk tests. Their restrictions to the closed tangent can then be compared with the sampled master map without choosing a basis of characteristic directions.
+
+🟢 [Done] Add `--trace-lapse-knots` to export the four moments after the original coarse lapse rows, and `--nested-knots 3/4 5/4` for an alternate tensor subdivision. Keep the three-cell lapse and shift trial spaces in both coarse closure runs. Hold the collar $[7/8,9/8]$, the signed degree-six profile, 55 digits, and 20 Gauss nodes fixed. The analyzer `einstein_terminal_sector_projection.py ARCHIVE --trace-knots` reports the mutual kernel defects and the surviving master rank with each knot's pair imposed separately.
+
+🟢 [Done] Both average-frame homogeneous chains close at stage 137 with 229 independent rows and multiplier rank 13 at cutoff $10^{-8}$. On each closed tangent the sampled master rank is four and the symplectic rank is 34. Each inserted knot contributes two independent lapse metric rows and leaves two reachable master directions when imposed alone. Together the four moments have the same kernel as the sampled master map within the precision of the exported matrices.
+
+| Inserted radial knots | Smallest normalized moment singular value | Master on moment kernel | Moments on master kernel | Fixed source compatibility residual |
+|---|---:|---:|---:|---:|
+| $5/6,7/6$ | $1.88\times10^{-3}$ | $1.07\times10^{-15}$ | $6.43\times10^{-16}$ | $1.33\times10^{17}$ |
+| $3/4,5/4$ | $2.52\times10^{-4}$ | $8.45\times10^{-16}$ | $7.48\times10^{-16}$ | $1.40\times10^{16}$ |
+
+The kernel defects use the ambient operator norms. The alternate subdivision repeats the projection on a closed coarse-test tangent in the average frame. The fixed source fails terminal compatibility on both meshes, so the projection yields no sourced transfer amplitude.
+
+🟠 [Next] Apply the four original bulk lapse smearings to independently reconstructed regular master initial data before evolving the preservation chain. Compare the continuum scalar constraint and the projected ADM rows on both rational subdivisions. Measure the contributions from tensor reconstruction and from radial quadrature separately to locate where the four moment constraints first act on the sampled master data.
 
 ### Relational tests for conformal structure and physical scale
 
