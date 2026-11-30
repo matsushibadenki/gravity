@@ -1,0 +1,90 @@
+"""Project refined ADM tests onto an archived homogeneous constraint surface."""
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+
+
+def null_space(rows, cutoff):
+    _, singular, right = np.linalg.svd(rows, full_matrices=True)
+    rank = np.count_nonzero(singular > cutoff)
+    return right[rank:].T, rank
+
+
+def audit(snapshot, terminal, frame):
+    key = lambda label: f"{frame}_{label}"
+    initial = snapshot[key("rows_0")]
+    old_initial = terminal[key("rows_0")]
+    if not np.array_equal(snapshot[key("drift")], terminal[key("drift")]):
+        raise ValueError(f"{frame} phase coordinates have different drifts")
+    initial_defect = max(
+        np.linalg.norm(initial - (initial @ old_initial.T) @ old_initial, 2),
+        np.linalg.norm(old_initial - (old_initial @ initial.T) @ initial, 2),
+    )
+    if initial_defect > 1e-10:
+        raise ValueError(f"{frame} starting constraints have different spans")
+    prefix = key("rows_")
+    stage = max(int(name.removeprefix(prefix)) for name in terminal.files if name.startswith(prefix))
+    rows = terminal[f"{prefix}{stage}"]
+    tangent, _ = null_space(rows, 1e-10)
+    field = snapshot[key("master")]
+    restricted = field @ tangent
+    field_cutoff = 1e-10 * np.linalg.norm(field, 2)
+    _, master_rank = null_space(restricted, field_cutoff)
+
+    form = np.linalg.inv(snapshot[key("poisson")])
+    reduced_form = tangent.T @ form @ tangent
+    _, singular, right = np.linalg.svd(reduced_form)
+    physical_rank = np.count_nonzero(singular > 1e-10)
+    physical = right[:physical_rank].T
+    kernel = right[physical_rank:].T
+    physical_form = physical.T @ reduced_form @ physical
+    characteristic = restricted @ kernel
+    observable_tests, characteristic_rank = null_space(characteristic.T, field_cutoff)
+    characteristic_norm = np.linalg.norm(characteristic, 2) if characteristic.size else 0
+    invariant_map = observable_tests.T @ restricted
+    _, invariant_rank = null_space(invariant_map, field_cutoff)
+    print(f"{frame}: terminal stage {stage}, tangent {tangent.shape[1]}, "
+          f"symplectic rank {physical_rank}, master rank {master_rank}, "
+          f"characteristic master rank {characteristic_rank}, "
+          f"characteristic master norm {characteristic_norm:.9g}, "
+          f"gauge-invariant master rank {invariant_rank}")
+    if invariant_rank and physical_rank:
+        observables = invariant_map @ physical
+        bracket = observables @ np.linalg.solve(physical_form, observables.T)
+        _, bracket_rank = null_space(bracket, field_cutoff * np.linalg.norm(field, 2))
+        print(f"{frame}: reduced master bracket rank {bracket_rank}, "
+              f"norm {np.linalg.norm(bracket, 2):.9g}")
+
+    blocks = {}
+    for name in ("lapse_metric", "lapse_velocity", "shift"):
+        tests = snapshot[key(f"refined_{name}")]
+        blocks[name] = (tests @ tangent) / max(1, np.linalg.norm(tests, 2))
+    blocks["lapse"] = np.vstack((blocks["lapse_metric"], blocks["lapse_velocity"]))
+    blocks["joint"] = np.vstack((blocks["lapse"], blocks["shift"]))
+    for name, tests in blocks.items():
+        allowed, constraint_rank = null_space(tests, 1e-10)
+        _, reachable = null_space(restricted @ allowed, field_cutoff)
+        print(f"{frame}: {name}, restricted test rank {constraint_rank}, "
+              f"reachable master rank {reachable}, normalized norm {np.linalg.norm(tests, 2):.9g}")
+        if name in ("lapse", "shift", "joint") and physical_rank:
+            gauge_defect = np.linalg.norm(tests @ kernel, 2) if kernel.size else 0
+            physical_tests = tests @ physical
+            bracket = physical_tests @ np.linalg.solve(physical_form, physical_tests.T)
+            _, remaining_rank = null_space(allowed.T @ reduced_form @ allowed, 1e-10)
+            print(f"{frame}: {name}, characteristic defect {gauge_defect:.9g}, "
+                  f"reduced test bracket norm {np.linalg.norm(bracket, 2):.9g}, "
+                  f"remaining symplectic rank {remaining_rank}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("snapshot", type=Path)
+    parser.add_argument("average", type=Path)
+    parser.add_argument("inner", type=Path)
+    args = parser.parse_args()
+    with np.load(args.snapshot, allow_pickle=False) as snapshot:
+        for frame in ("average", "inner"):
+            with np.load(getattr(args, frame), allow_pickle=False) as terminal:
+                audit(snapshot, terminal, frame)

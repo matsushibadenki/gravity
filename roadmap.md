@@ -1039,7 +1039,645 @@ The two-face volume row rank is four throughout. In this test the lapse-value ch
 
 As a separate bare kinetic check, insert the numerical angular trace covector $\ell$ into the mixed momentum contribution $-\sigma\kappa\ell\dot u/2$, with $\kappa=I_Y/(8\pi G)=0.1$ in the regulated units. The partial bulk Legendre transform with inverse mass $D$ gives the embedding velocity coefficient $-4\sigma\kappa-\kappa^2\ell^TD\ell/4$ at the unit sphere. The values for the inner and outer face are $(-0.26552,0.46060)$, $(-0.32313,0.44573)$ and $(-0.36355,0.42751)$ at the three cutoffs. These coefficients precede the joint lapse and shift elimination and the Dirac reduction. [Numerical jet and kinetic checks](experiments/einstein_shared_multiplier_traces.py)
 
-🟠 [Next] Combine the lifted volume rows and their charge terms with the remaining corner and worldtube terms in the shared time link. Classify the shift block after this assembly and derive the sourced secondary rows and endpoint Hessian on that constraint surface. The numerical maps by themselves do not resolve the full coupled response or the uncut radial convergence prerequisite.
+### Shared radial shift in the two-face kinetic block
+
+🟢 [Done] At fixed collar half-width $1/8$, assemble the two independent face kinetic matrices with a single shared shift. After accounting for the mixed trace velocity in the metric momentum, the embedding part of the Hamiltonian on each face is $(P_i+\sigma_i\kappa\ell_i^TD_i p_i/2+4\sigma_i\kappa\beta_r)^2/(2I_i)$ at unit radius. Here $I_i$ is the bare embedding velocity coefficient and $\ell_i$ is the angular trace row. The bulk shift term uses the numerical unit-jet gradient rows and the corrected canonical metric momentum. Reconstruct both momenta from the link velocities and verify stationary elimination against the Schur expression.
+
+| Cells per side | Shared radial shift Hessian | Absolute inverse |
+|---:|---:|---:|
+| 2 | −0.2552174 | 3.9182 |
+| 4 | −0.1361929 | 7.3425 |
+| 8 | −0.0658399 | 15.1884 |
+
+The two oriented contributions do not cancel in this bare block. The tangential shift has zero quadratic coefficient in this projection. The shrinking radial coefficient makes its inverse sensitive to missing corner terms and to radial refinement. These tests keep the two embedding velocities independent and precede imposing the corner constraints. [Two-face kinetic calculation](experiments/einstein_shared_multiplier_traces.py)
+
+### Lapse-restricted shared shift
+
+🟢 [Done] Keep collar half-width $1/8$. In the kinetic link include the two numerical differentiable lapse rows plus the oriented moving-tube contributions $\sigma\kappa(8u,2u)$ at unit radius. Restrict the velocity to the kernel of those rows before the Legendre transform. For the two-face velocity matrix $K$, velocity–shift block $B$, explicit shift block $A$ and orthonormal lapse kernel $V$, the shift Hessian is $B^TV(V^TKV)^{-1}V^TB-A$. With no lapse restriction this reproduces the bare radial coefficient. For 2, 4 and 8 cells per side, the Frobenius norms with the restriction are $3.78\times10^{-15}$, $4.45\times10^{-15}$ and $1.12\times10^{-14}$. The remaining linear shift map has rank two in every case. There is no radial quadratic Schur elimination on this restricted kinetic block.
+
+Check also the smooth sub-block with matched angular metric trace and matched radial trajectory. The common displacement direction has zero kinetic pairing and zero shift–velocity pairing on that sub-block. The oriented area–boost corner potential is first order in velocity and does not supply a velocity Hessian in this test. Its effect on the symplectic constraints and the source has yet to be worked out. The common displacement check concerns the kinematic block with matched traces. It does not classify a flat-endpoint null mode of the full Lorentzian Hessian. [Lapse-restricted kinetic calculation](experiments/einstein_shared_multiplier_traces.py)
+
+### Corner pairing and primary null directions on the lapse surface
+
+🟢 [Done] Keep the collar half-width $1/8$. Add independent boost coordinates to the lapse-restricted kinetic chart. The corner potential on each face is $\sigma\kappa(\ell q/2+2u)d\eta$, with the reference area removed and the radius set to one. Pair its momentum constraint with the two linear shared shift rows. The four-row Poisson matrix has rank two at 2, 4 and 8 cells per side. Its nonzero singular values occur in equal pairs of about 0.9813, 0.9122 and 0.9110, respectively. Common unit radial motion changes the two signed area charges by $(0.2,-0.2)$. Hence this motion pairs with a relative boost despite being a null direction of the smooth kinetic Hessian. Its pairing cancels for a common boost.
+
+Add the two bare flux jumps evaluated using the reconstructed bulk momentum at zero shift. This diagnostic six-row system has independent rows and Poisson rank four at each mesh. Project the completed collar source, including its displacement contributions, onto the primary null Hamiltonian directions. The projection in orthonormal primary null coordinates has norm 19.53, 7.38 and 13.71. Any preservation equations for this diagnostic must therefore include source terms. These are null directions of a primary bracket matrix. The zero-shift bare flux diagnostic does not include the independent-face dressed flux and embedding-dependent charge equations, so its rank and source projections do not fix the full secondary matrix or flat-endpoint response. [Corner and primary-bracket calculation](experiments/einstein_shared_multiplier_traces.py)
+
+### Dressed primary constraints on the lapse chart
+
+🟢 [Done] At collar half-width $1/8$, combine the existing time and boost corrections to the radial and tangential fluxes with the two linear shift rows and the oriented time, tangential and area charges. Lift independent time, tangential position and boost pairs on both faces. Reconstruct the bulk momentum on the lapse chart and add $(6T-2\eta,-T+\eta)/16$ to the two flux traces. The tangential charge uses the dressed tangential flux. Impose the two flux jumps, the energy jump, relative tangential identification and relative boost. Use either the average-frame or inner-frame condition for the common coordinates.
+
+For 2, 4 and 8 cells per face, both sections give 15 independent rows with primary Poisson rank 10. Compute the affine source term $U^TCJd$ from the null basis $U$ of $CJC^T$, including the two collar-anchor contributions. As a map from the scalar source amplitude it has rank one at each cutoff, so at least one null combination is sourced. The preservation equation takes the form $U^TCJH z=jU^TCJd$. The kinetic reconstruction here uses the zero-shift representative and the previously calibrated frame and flux corrections. It supplies the primary matrix and its affine source term on this chart. It leaves the complete moving-boundary Hamiltonian, shifted flux evaluation and the Hamiltonian part of the secondary matrix open. [Dressed primary matrix](experiments/einstein_shared_multiplier_traces.py)
+
+### Primary rank with the shared shift retained
+
+🟢 [Done] At collar half-width $1/8$, reconstruct the metric velocity at nonzero shared shift by $\dot q=V(V^TKV)^{-1}(p-V^TB\beta)$ on the lapse chart. Subtract the bulk Lie gradient of that same shift before reconstructing the bare ADM momentum. Propagate its shift dependence into both dressed flux rows and the tangential frame charge. Retain both shifts as coordinates with zero conjugate momenta. If $C(z,\beta)=C_z z+C_\beta\beta$, the primary bracket gains off-diagonal blocks $C_\beta$ and $-C_\beta^T$.
+
+In both frame sections and all three meshes (2, 4 and 8 cells per face), the restriction of $C_\beta$ to the old five-dimensional bracket kernel has rank one. One old null direction pairs with a shift momentum. The extended matrix has 18 displayed rows, 17 independent rows and bracket rank 12. Its six null vectors include one row relation, leaving five independent null directions. In the 16-row zero-shift matrix there is also one row relation. The rank-one coupling removes one of its five independent null directions by pairing it with a shift momentum, and a remaining null direction appears in the enlarged system. These counts precede the endpoint kernel.
+
+The complete collar source projected on the surviving extended primary null space is below $8\times10^{-13}$ in the tested row coordinates. Thus the nonzero affine term seen at zero shift is removed from the surviving null preservation equations in this block. This statement uses the reconstructed momentum and previously calibrated frame charges. It leaves the Hamiltonian part of the preservation equations and any further stages of the constraint algorithm open. [Nonzero-shift primary matrix](experiments/einstein_shared_multiplier_traces.py)
+
+### Preservation with the moving-boundary potential
+
+🟢 [Done] At collar half-width $1/8$, add the quadratic moving-tube potential and the spatial metric cross term to the lapse-chart Hamiltonian. At unit radius the spatial trace row is $4c+c'+6d+6b$ in the radial, mixed and angular tensor convention of the assembly. Use the oriented corner charges in the primary rows, keep the shared shifts and their primary momenta, and remove the redundant primary row by singular-value decomposition. For an independent primary matrix $C$, form $U^TCJH$ and $jU^TCJd$ with $U$ spanning the kernel of $CJC^T$. At 2, 4 and 8 cells in both frame sections, all five preservation rows are independent modulo the primaries. Their affine source norm is below $1.6\times10^{-12}$ in the reported normalization. The 22-row primary-plus-secondary bracket has rank 18. A further null-space consistency projection of the same Hamiltonian has rank two. The remaining singular bracket prevents taking a full Dirac determinant at this stage.
+
+The common displacement holding the boost momenta fixed has a primary defect. Lifting it by the accompanying changes of signed area momenta gives a primary defect below $1.3\times10^{-16}$ and a secondary defect below $1.8\times10^{-12}$ in both frame sections. It is therefore tangent to the tested constraint surface after the charge lift. This tangent check leaves its status in the full endpoint Hessian unresolved. [Preservation and common-displacement lift](experiments/einstein_shared_multiplier_traces.py)
+
+### Consistency with primary multipliers only
+
+🟢 [Done] At collar half-width $1/8$, preserve the accumulated affine constraints $C_kz=j b_k(t)$ with the original primary rows $C_0$ as the only adjustable multiplier sources. Project $C_kJHz-j(C_kJd\sin\pi t+\dot b_k)$ onto the left kernel of $C_kJC_0^T$. Remove already-implied rows and their affine terms together. The derivative of the affine right-hand side is carried in a sine and cosine basis. This distinguishes multiplier equations from new state constraints. Using the null space of $C_kJC_k^T$ at every stage would instead allow multipliers for previously derived rows.
+
+At 2, 4 and 8 cells per side, both common-frame sections give the same early counts:
+
+| Preservation stage | Fixed primary multiplier combinations | Independent added rows |
+|---:|---:|---:|
+| 1 | 12 | 5 |
+| 2 | 13 | 9 |
+| 3 | 15 | 16 |
+| 4 | 15 | 32 |
+
+The earlier rank-two projection used all accumulated rows as multiplier directions. With primary multipliers alone the consistency problem produces additional rows. The charge-lifted common radial displacement preserves the first stage to $3.6\times10^{-12}$ but violates the second by 0.134 to 0.286 in orthonormal row coordinates. Thus that particular displacement is excluded before the endpoint kernel in this calculation. Checking the same flat metric and frame configuration with momenta and shifts available gives affine endpoint defects below $6\times10^{-17}$ through stage three. This is an endpoint feasibility test.
+
+At higher stages the chains fail the affine compatibility tolerance, and the ranks near the failure depend on the section. The algorithm stops before a closed reduction. These late-stage results require a conditioning and covariance audit of the combined Hamiltonian and gauge rows. They do not determine which surviving multiplier flows are genuine gauge generators, an endpoint Fresnel determinant, or a gauge-independent susceptibility. [Primary-multiplier chain](experiments/einstein_shared_multiplier_traces.py)
+
+### Frame transport and the singular kinetic block
+
+🟢 [Done] At half-width $1/8$, map the average-frame section to the inner-frame section by a common translation of both frame positions and the compensating signed tangential momentum changes. The map transports the primary row space and its restricted symplectic form. The Hamiltonian and source are invariant under this map in the tested chart. With the former unrestricted inverse of the lapse-restricted kinetic matrix, the first preservation stage already fails transport. The largest row defects are 0.921, 0.945 and 0.959 at 2, 4 and 8 cells, concentrated in normalized inner-frame rows 22, 22 and 21.
+
+The kinetic restriction has a single numerical null direction with smallest singular value between $8.1\times10^{-18}$ and $1.8\times10^{-17}$ and negligible shift overlap. Its unrestricted inverse amplifies errors and gives Hamiltonian norms of order $10^{17}$. Replace that inverse by the inverse on the range and impose the null projection of the momentum as an explicit primary constraint. This supersedes the previous chain that used the near-singular inverse.
+
+| Cells per side | Stage-one transport defect | Stage-two transport defect | Stage-three transport defect | Largest offending inner row at stage three |
+|---:|---:|---:|---:|---:|
+| 2 | $6.47\times10^{-14}$ | $3.46\times10^{-8}$ | 0.03789 | 24 |
+| 4 | $1.10\times10^{-13}$ | $5.24\times10^{-9}$ | 0.00649 | 24 |
+| 8 | $8.23\times10^{-14}$ | $1.05\times10^{-12}$ | $2.67\times10^{-5}$ | 24 |
+
+The row number refers to the orthonormal basis of that run. Stage three is the first detected violation above $10^{-7}$ after the repair. Its affine terms also differ, and late chain ranks remain sensitive to section and cutoff. The calculation stops short of a closed common constraint surface. [Frame transport audit](experiments/einstein_shared_multiplier_traces.py)
+
+### Primary multiplier transport and rank sensitivity
+
+🟢 [Done] Keep the collar half-width $1/8$. In each common-frame section take the primary Hamiltonian flows that are tangent to its primary constraint surface. Transport the average-frame flows by the common-frame map, including the induced tangential charge shift. At 2, 4 and 8 cells per side there are five such flows and their relative leakage outside the inner-frame span is below $6.5\times10^{-14}$. The Hamiltonian and source also pass the direct pullback check.
+
+Run the preservation chain with absolute SVD thresholds $10^{-8}$, $10^{-7}$ and $10^{-6}$ for the multiplier and new-row ranks. With $10^{-8}$ the third-stage residuals include small singular values around $10^{-6}$ and below. At $10^{-6}$ the largest residual singular values at that stage are 7.37, 24.56 and 97.81, followed by values below $10^{-9}$. This is a change in admissible multiplier combinations at earlier stages and changes the projected preservation equations. It is not equivalent to truncating the final third-stage residual alone.
+
+| Cells per side | Stage-three transport defect at $10^{-8}$ | Stage-three transport defect at $10^{-6}$ |
+|---:|---:|---:|
+| 2 | 0.03789 | $2.96\times10^{-10}$ |
+| 4 | 0.00649 | $1.84\times10^{-10}$ |
+| 8 | $2.67\times10^{-5}$ | $1.07\times10^{-11}$ |
+
+At $10^{-6}$ both sections have 25 rows by stage three on every mesh. The first transport violation above $10^{-7}$ moves to stage four. Continuing up to stage eleven does not establish common closure. These results identify numerical rank sensitivity of the stage-three discrepancy while leaving the correct structural ranks at later stages open. [Multiplier flow and rank sweep](experiments/einstein_shared_multiplier_traces.py)
+
+### Common-chart fourth-stage elimination
+
+🟢 [Done] Use the average-section third-stage null basis as a common state coordinate, and apply the explicit frame transport before evaluating the inner-section elimination. Orthonormalize the accumulated row space before eliminating primary multipliers. Repeat after multiplying each constraint row by factors spanning $10^{-2}$ to $10^2$. The residual singular spectra agree to the checked tolerance. At the $10^{-6}$ multiplier threshold there is one resolved fourth-stage row on this shared tangent at each of 2, 4 and 8 cells per side. Its singular value in the average section is $2.75\times10^{-4}$, $2.70\times10^{-3}$ and $1.34\times10^{-3}$, respectively. The normalized residual rows in the two sections differ by at most $1.7\times10^{-8}$ up to overall sign. The next residual singular value is below $5\times10^{-9}$. The multiplier spectrum still contains a small nonzero singular value between $1.55\times10^{-8}$ and $8.90\times10^{-8}$. Row normalization does not settle the structural classification of that multiplier direction.
+
+Remove the three common-frame gauge rows from the primary matrix and run the same consistency calculation before imposing any common-frame condition. Through stage four the unfixed independent row counts are $(16,20,23,24,25)$ at two and four cells and $(16,20,23,25,27)$ at eight cells. Fix the frame afterward and compare the homogeneous tangent spaces in both directions. The resulting ranks are 28, 28 and 30, and the difference from the gauge-first spaces remains resolved. This disagreement shows that the two orders of the present numerical reduction have not been reconciled. The source collar has half-width $1/8$ throughout. [Common-coordinate and unfixed checks](experiments/einstein_shared_multiplier_traces.py)
+
+### Preserving the common-frame section with unfixed multipliers
+
+🟢 [Done] At collar half-width $1/8$, start with the unfixed independent primary matrix $C_0$. Write the multiplier vector as a particular solution plus $U\alpha$, where $U$ spans the kernel of $C_0JC_0^T$. For a common-frame section $Gz=0$ and the drift $w$ before the free multiplier is chosen, solve $GJC_0^TU\alpha=-Gw$. Check the minimum-norm solution and verify that it preserves the primary rows. The three gauge equations have rank three in both sections at 2, 4 and 8 cells per side. The smallest singular values are 0.5174, 0.4870 and 0.4315, respectively.
+
+Run the joint preservation chain with the gauge equations included as restrictions on the state and with multiplier flow from $C_0$ only. Both gauges add four, three, two and two rows through stage four. At the 8-cell cutoff the stage-four matrix has a weak singular direction near $2.015\times10^{-7}$ with unit Hamiltonian flow norm. Its direct gauge variation is at most $3.24\times10^{-9}$ in both sections. This direction is nearly tangent to the common-frame section and makes a weak contribution to the accumulated constraint preservation. The well-conditioned rank-three gauge fixing does not classify it as a gauge generator. Its structural classification remains open.
+
+The chain still adds rows at stage eight. At that stage the 2-cell section counts are 40 and 41, while the 4- and 8-cell counts are 38 in both sections. None of these counts establishes a closed common constraint surface. [Preserved-section chain](experiments/einstein_shared_multiplier_traces.py)
+
+### Multiprecision audit of the weak fourth-stage multiplier
+
+🟢 [Done] At collar half-width $1/8$, retain the unfixed primary multiplier space and enforce the two common-frame sections as preservation equations. At eight cells per side recompute the fourth-stage multiplier product and thin SVD at 65 decimal digits. The input chart and accumulated third-stage rows are still assembled in double precision. The weak singular value is $2.01478921\times10^{-7}$ in the average section and $2.01478923\times10^{-7}$ in the inner section. Their unit multiplier flows differ by $2.69\times10^{-7}$ up to sign after explicit transport into the same frame coordinates.
+
+Project the Hamiltonian tangency equation onto the left singular vector of that pivot. In both sections, the norm of its coefficient on the stage-three tangent is 4.9574 and the norm of its affine sine/cosine forcing is 0.19331. Its gauge variation is below $3.24\times10^{-9}$. In this assembled system retaining the pivot therefore fixes a multiplier with a nontrivial preservation equation. Dropping the pivot transfers that equation to the state as a compatibility condition. Its small gauge variation alone gives no evidence that the direction is pure gauge. The fixed-input multiprecision check does not certify the upstream structural rank.
+
+Retain this pivot at stage four while keeping the preceding thresholds and new-row tolerance unchanged. Both sections fix 14 multiplier combinations and add two fourth-stage rows. By stage eight the resulting row counts are 38 and 39, so this local repair does not close a common chain. The flat endpoint null mode, Dirac factor and Lorentzian response remain open. [Multiprecision and pivot checks](experiments/einstein_shared_multiplier_traces.py)
+
+### Upstream accumulation test of the stage-eight row count
+
+🟢 [Done] Keep the collar half-width $1/8$. Add compensated summation at quadrature assembly for the DeWitt kinetic matrix, spatial quadratic form, lapse and shift rows, trace gauge and collar load. Keep the same mesh, whitening, quadrature nodes and rank thresholds. Compare the ordinary and compensated runs at eight cells per side, retaining the weak multiplier at stage four and transporting the two frame sections into the same chart. The fourth-stage multiprecision SVD is applied to the matrices from each run.
+
+| Assembly | Average-frame weak singular value | Inner-frame weak singular value | Stage-eight rows, average / inner |
+|---|---:|---:|---:|
+| Ordinary accumulation | $2.01478921\times10^{-7}$ | $2.01478923\times10^{-7}$ | 38 / 39 |
+| Compensated accumulation | $2.01478908\times10^{-7}$ | $2.01478909\times10^{-7}$ | 38 / 38 |
+
+The compensated bracket ranks are 34 and 34 at stage eight. The count difference is sensitive to upstream floating-point accumulation. Even in the equal-count run, the stage-seven transported homogeneous defect is $3.56\times10^{-7}$ and the affine defect is $1.89\times10^{-6}$. New rows still enter at stage eight. Equality of these counts leaves closure and common constraint transport unresolved.
+
+The compensated run improves accumulation of double-precision summands. Spline evaluation, Gram whitening, individual quadrature products and the affine chain still use double precision. The 65-digit audit covers the small fourth-stage multiplier product and SVD. The experiment identifies a rounding-sensitive count but does not establish whether the remaining transport defect is a model inconsistency. Reproduce with `python3 -B experiments/einstein_shared_multiplier_traces.py --cells 8` and with `--compensated` added. [Assembly](experiments/einstein_matched_mesh_sewing.py) · [Chain comparison](experiments/einstein_shared_multiplier_traces.py)
+
+### Multiprecision Gram assembly and affine propagation
+
+🟢 [Done] Keep collar half-width $1/8$ and use multiprecision Cox–de Boor evaluation, Gauss–Legendre integration and Cholesky factorization for the radial tensor Gram matrix. At eight cells per face the 65-digit relative Gram factorization defects are $1.15\times10^{-66}$ and $7.62\times10^{-67}$. Use the resulting factors to whiten the face assembly. Round each factor to double on entry to the existing ADM matrix assembly. The physical action, boundary trace maps and primary basis still contain double-precision inputs. The Gram defect measures the factorization arithmetic.
+
+Hold the rank thresholds fixed and propagate the affine preservation system at 45 and 65 decimal digits. Use multiprecision Gram eigensystems for the rectangular multiplier and residual row maps, with the original singular-value cutoffs applied to the squared spectra. Keep the source and its derivative in the same sine/cosine representation. Round only the saved histories for the frame-transport diagnostic. [Spline and preservation arithmetic](experiments/einstein_multiplier_precision.py)
+
+| Chain arithmetic with the same 65-digit Gram factors | Stage-seven homogeneous transport defect | Stage-seven affine transport defect |
+|---|---:|---:|
+| Double | $3.54384\times10^{-7}$ | $1.87078\times10^{-6}$ |
+| 45 digits | $3.55163\times10^{-7}$ | $1.87464\times10^{-6}$ |
+| 65 digits | $3.55163\times10^{-7}$ | $1.87464\times10^{-6}$ |
+
+At eight cells both multiprecision sections still add two rows at stage eight. Raising chain precision from 45 to 65 digits does not reduce the error on these inputs. Reproduce with `python3 -B experiments/einstein_shared_multiplier_traces.py --cells 8 --compensated --gram-digits 65 --chain-digits 65` and substitute 45 or 0 for the final flag value.
+
+### Multiprecision kinetic integrand and one-sided derivative trace
+
+🟢 [Done] Keep the curvature collar prescription at half-width $1/8$. Independently assemble the bare DeWitt kinetic block without rounding the spline quadrature or the Gram factor. Integrate the raw Gram matrix $G$ and the metric trace Gram matrix $G_{\rm tr}$ separately. For the Cholesky factor $L$, form $D=32(I-L^{-1}G_{\rm tr}L^{-T}/2)$ in multiprecision. Evaluate the angular metric trace and its one-sided radial derivative directly from the quartic spline recurrence at the sphere and whiten them with the same multiprecision factor. This checks the kinetic integrand and these boundary rows before projection onto the lapse and primary constraint spaces.
+
+At eight cells per face, the 45- and 65-digit inner and outer bare embedding coefficients agree to the displayed digits at $-0.3635537822739483250308615$ and $0.4275101923431420048019391$. The shared radial quadratic coefficient is $-0.0658398633091813914383915786358$ at both precisions. The bare coefficient reproduces the earlier double-precision value. This calculation leaves the remaining ADM integrands, the constrained range inverse, and the primary matrix upstream of the affine chain to be converted. It provides no new stage-seven affine transport estimate. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 8 --digits 45 65`.
+
+### Multiprecision smearing lifts and oriented Green charges
+
+🟢 [Done] At fixed collar half-width $1/8$, build the $C^2$ lapse and $C^1$ shift spline knot and jet maps in multiprecision. Project the seam jet rows into the outer-wall kernel and invert their two-by-two Gram matrices to obtain the unit jets. Check the wall clamps and the unit jet values. Evaluate both derivative orders for the lapse Hessian by differentiated spline recursion and the first derivative for the shift Lie gradient. Integrate the four lifted rows against the bare Cartesian tensors, and whiten the pairings with the same multiprecision Cholesky factor as the kinetic matrix. Independently assemble the four oriented Green charge rows from the one-sided metric and momentum traces. These rows and their quadrature products remain in multiprecision in this diagnostic. [Smearing and charge assembly](experiments/einstein_multiplier_precision.py)
+
+At eight cells per side the minimum squared seam singular values in the wall kernel are 0.374060980977037 for the lapse and 0.0588378317107599 for the shift. The unit jet and wall defects are at arithmetic precision. This audit evaluates the four released directions. It leaves the full proper smearing spaces, their coupled primary reduction, and the kinetic inverse on its range to be wired into the affine chain. There is no new stage-seven estimate from these multiprecision rows.
+
+### Complete lapse projector and kinetic range inverse
+
+🟢 [Done] Retain half-width $1/8$ for the curvature collar. Extend the two unit lapse jets by an orthonormal basis of the quartic smearing kernel with value and derivative zero at the seam and the wall. Assemble all common lapse Hessian pairings in multiprecision, add the moving-face terms to the first two rows, and use a multiprecision QR factorization to construct their configuration kernel. Project the two-face kinetic form with its embedding velocity cross terms onto that kernel. Keep eigenvalues with absolute magnitude above $10^{-12}$ times the largest absolute eigenvalue and invert only that range.
+
+At two radial cells per side there are nine independent lapse rows and the restricted kinetic block is 65-dimensional with nullity eight at both 45 and 65 digits. Its range inverse has Frobenius norm 2236.199150712774669 at both precisions. The norm of $KK^+-P_{\rm range}$ decreases from $4.31\times10^{-43}$ to $9.96\times10^{-63}$. The kernel basis satisfies the lapse rows to substantially smaller error. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --full-lapse`. [Full lapse and range calculation](experiments/einstein_multiplier_precision.py)
+
+The new kernel uses all common lapse tests and changes the number of kinetic null directions relative to the earlier unit-jet-only chart. This inverse is currently checked in isolation. It has yet to be used to reconstruct the full primary matrices with both shift, frame and boundary-flux sectors. No stage-seven transport comparison with these inputs is available.
+
+### Full lapse kinetic null momenta in both frame sections
+
+🟢 [Done] At fixed collar half-width $1/8$, carry the eight null eigenvectors of the two-cell complete lapse kinetic form into the phase space as eight primary momentum rows. Use the common radial and tangential unit-jet shifts. Reconstruct the bulk momentum before shift elimination, and impose the dressed flux differences, time and tangential charge definitions, the area–boost charges, frame identifications and shift momenta. The two shift quadratic terms vanish to arithmetic precision. With primary singular-value threshold $10^{-10}$, both frame sections have 26 independent rows and Poisson rank 14 at 45 and 65 digits. The 12 bracket nulls are primary directions awaiting preservation or gauge classification.
+
+Verify the primary frame map by combining the common translation with the opposite tangential charge adjustments. Evaluate its leakage into the inner primary rows on the orthogonal projector onto the average primary tangent. All operations here retain multiprecision. The rows use the complete lapse tests and the two shared shift jets. The proper shift constraints, multiprecision spatial Hamiltonian and full collar source still need to be connected to this chart for the preservation chain. This primary result leaves the stage-seven affine transport and the flat-endpoint response open. [Primary assembly](experiments/einstein_multiplier_precision.py)
+
+### Multiprecision spatial action and sourced first preservation
+
+🟢 [Done] Integrate the ADM spatial quadratic form in the same one-sided tensor spline basis as the kinetic matrix, and transform it using the multiprecision Gram factor. Add the oriented moving-tube potential and its spatial metric cross term in the embedding chart. Compute the fixed proper-distance collar source by integrating the radial primitive on each crossed element and splitting the collar at the marked sphere. Keep the collar half-width $1/8$ and include the two embedding displacements in the source. Their coefficients sum to 8.15255251153272 in the regulated units.
+
+Project the resulting Hamiltonian and source preservation terms along the null directions of the existing full-lapse primary matrix. The calculation retains the two unit-jet shifts and the eight kinetic null momentum rows. At two cells per side, the homogeneous rank is three at threshold $10^{-6}$ and the affine source norm is 0.829560380673 in both frames at both 45 and 65 digits. The additional proper shift smearing rows have yet to be incorporated in the dynamical chart. Thus this is a first-preservation calculation for the unit-jet shift model, prior to transport of the complete chain. [Spatial and collar assembly](experiments/einstein_multiplier_precision.py)
+
+### Complete shift tests and unfixed multiplier propagation
+
+🟢 [Done] Keep the source half-width $1/8$. Extend the two unit-jet shift lifts by both Cartesian shift families with coefficient functions in the common seam and outer-wall value kernel. Integrate these rows with the multiprecision spline quadrature and Gram factor. Give each shift slot a primary zero momentum and use the full gradient map to reconstruct face momenta in the flux and charge conditions. The configuration lapse kernel and eight kinetic null momentum directions are unchanged by adding the shift slots at the two-cell cutoff.
+
+For each common-frame section use its gauge rows as restrictions on the histories and retain multiplier flow from the unfixed primary rows alone. Propagate the affine equations in multiprecision with fixed rank thresholds, including the previous $10^{-8}$ fourth-stage multiplier threshold and $10^{-6}$ for the other multiplier and new-row decisions. Use the same common translation and tangential charge compensation when comparing the two sections. [Full shift and affine assembly](experiments/einstein_multiplier_precision.py)
+
+At two radial cells per side, both sections have 66 independent primary rows and bracket rank 14. The map from free primary multiplier directions to the gauge conditions has rank three in both sections. The primary transport defect decreases from $3.30\times10^{-44}$ at 45 digits to $5.05\times10^{-64}$ at 65 digits. By contrast, the stage-seven transport defect is $7.96931\times10^{-5}$ for the homogeneous rows and $7.40548\times10^{-4}$ for the affine source at both precisions to the displayed accuracy. Both sections have 82 rows at stage seven and add two more at stage eight. The precision test shows a persistent disagreement with the prescribed rank thresholds despite common row counts. This leaves rank truncation and the higher-stage constraint prescription to be investigated.
+
+Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --full-lapse`.
+
+### Pullback of the multiplier equations before rank selection
+
+🟢 [Done] At half-width $1/8$, extend the average-to-inner section map to an invertible shear of the full regulated space. The extension uses half of the relative frame coordinates and agrees with the previous map on the average section. Pull back the inner constraint rows, Hamiltonian drift, source drift and primary multiplier flows before applying the singular-value thresholds. Orthonormalize multiplier directions in the same Euclidean metric after pullback. At two cells per side and 45 digits the pulled-back full primary multiplier span has leakage 0.31664695 outside the average-section unfixed primary flow span. The full off-section multiplier distributions differ, even though the primary surface and its restricted symplectic form pass transport. This leakage depends on the chosen off-section extension and does not itself identify a physical mismatch. [Common-chart propagation](experiments/einstein_multiplier_precision.py)
+
+| Preservation stage | Affine transport defect with separate rank selection | Defect with common-chart rank selection |
+|---:|---:|---:|
+| 3 | $1.57354\times10^{-9}$ | $1.36887\times10^{-16}$ |
+| 7 | $7.40548\times10^{-4}$ | $4.47222\times10^{-11}$ |
+| 8 | $1.07410\times10^{-3}$ | $6.25809\times10^{-11}$ |
+
+The common-chart test reduces the stage-seven defect by a factor of about $1.66\times10^7$ at unchanged thresholds. This isolates the large discrepancy to the separate-coordinate elimination procedure, with the state and multiplier metrics transformed together. The comparison does not yet distinguish effects of the off-section extension from effects of keeping or discarding individual singular directions. Both sections still add two rows at stage eight, leaving common closure and the flat-endpoint kernel open. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart`.
+
+### Primary-normal multiplier comparison and later preservation stages
+
+🟢 [Done] At fixed collar half-width $1/8$, compare the two off-section multiplier flow images in the quotient by the kernel of the unfixed physical primary matrix. Apply that matrix to the original and pulled-back flow columns and compare the ranges in both directions. At two radial cells per side and 45 digits the original ambient flow leakage is 0.31664695. The two physical-primary normal images both have rank eight at threshold $10^{-10}$ and the two directional span defects are $2.48\times10^{-45}$ and $2.46\times10^{-45}$. This means that the ambient difference vanishes in the quotient by flows tangent to the unfixed primary surface. Its classification in the final constraint surface remains open.
+
+Continue the common-chart chain at the same thresholds. In the two sections the number of fixed multiplier combinations remains 16 from stage eight to twelve. Two independent rows are added at every tested stage from nine to twelve.
+
+| Stage | Independent rows in each section | Affine transport defect |
+|---:|---:|---:|
+| 8 | 84 | $6.25809\times10^{-11}$ |
+| 9 | 86 | $2.87101\times10^{-10}$ |
+| 10 | 88 | $2.75588\times10^{-10}$ |
+| 11 | 90 | $6.14338\times10^{-10}$ |
+| 12 | 92 | $5.70353\times10^{-10}$ |
+
+The homogeneous transport defect at stage twelve is $1.23426\times10^{-10}$. These matching rank counts and small transport defects do not constitute closure because new rows still enter. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 12`. [Primary-normal and later-stage audit](experiments/einstein_multiplier_precision.py)
+
+### Preservation through stage twenty
+
+🟢 [Done] Keep the collar half-width $1/8$, two radial cells per face, 45-digit arithmetic and the same common chart and rank thresholds. Through stage twenty both sections still add two independent rows per stage, and the number of fixed multiplier combinations stays at 16. The affine consistency stop is not triggered in this window.
+
+| Stage | Independent rows in each section | Homogeneous transport defect | Affine transport defect |
+|---:|---:|---:|---:|
+| 12 | 92 | $1.23426\times10^{-10}$ | $5.70353\times10^{-10}$ |
+| 13 | 94 | $2.68685\times10^{-10}$ | $1.84414\times10^{-9}$ |
+| 16 | 100 | $2.79496\times10^{-10}$ | $2.00230\times10^{-9}$ |
+| 20 | 108 | $2.52102\times10^{-10}$ | $5.11005\times10^{-9}$ |
+
+The last added pair still passes the prescribed independence criterion, so no closure stage is identified. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 20`. [Preservation chain](experiments/einstein_multiplier_precision.py)
+
+### Preservation after stage twenty
+
+🟢 [Done] Keep the collar half-width $1/8$, two cells per face, 45-digit arithmetic, common chart and the same rank thresholds. Cache the Hamiltonian, source and multiplier products of the accumulated rows, evaluating those products only for each newly added pair. Use the multiplier-coordinate Gram matrix to reconstruct the resolved left singular directions and project their complement from the preservation conditions. Compute the independence and affine checks after subtracting the accumulated constraint rows and their source terms. [Incremental products and residual checks](experiments/einstein_multiplier_precision.py)
+
+Both gauges fix 16 multiplier combinations and add two independent rows at every stage from 21 through 36. Within each chain the discarded equations satisfy the affine compatibility tolerance $10^{-6}$ at every tested stage. The largest residual singular value is about 0.478587 at stage 36, and the measured residual rank is two. Neither chain closes.
+
+| Stage | Independent rows in each section | Homogeneous transport defect | Affine transport defect |
+|---:|---:|---:|---:|
+| 20 | 108 | $2.52\times10^{-10}$ | $5.11\times10^{-9}$ |
+| 24 | 116 | $3.45\times10^{-10}$ | $7.25\times10^{-9}$ |
+| 28 | 124 | $5.45\times10^{-10}$ | $2.40\times10^{-8}$ |
+| 32 | 132 | $1.06\times10^{-9}$ | $8.71\times10^{-7}$ |
+| 36 | 140 | $3.53\times10^{-9}$ | $4.80\times10^{-3}$ |
+
+The late affine transport error grows substantially while the homogeneous row spaces remain close. Per-section source compatibility and agreement of the sources across sections are separate checks. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 36`.
+
+### Rowwise affine amplification and the stage-39 stop
+
+🟢 [Done] Keep the half-width $1/8$, two cells per side, 45 digits, common coordinate map and rank thresholds. Decompose each transported affine residual into the rows present at the previous stage and the newly added pair. Within each pair order the normalized rows by increasing residual singular value. The following norms refer to the sine/cosine components of individual rows, with the transported coefficients compared in the inner-frame row basis.
+
+| Stage | Error on first new row | Error on second new row |
+|---:|---:|---:|
+| 33 | $9.72\times10^{-6}$ | $3.09\times10^{-7}$ |
+| 34 | $4.11\times10^{-6}$ | $7.31\times10^{-6}$ |
+| 35 | $5.77\times10^{-5}$ | $3.20\times10^{-6}$ |
+| 36 | $6.74\times10^{-5}$ | $4.79\times10^{-3}$ |
+| 37 | $0.3314$ | $1.00\times10^{-4}$ |
+| 38 | $0.01459$ | $3.01655$ |
+
+The second row at stage 36 accounts for about 99.9 percent of the squared total affine defect. The row carrying the largest defect switches at stage 37. These row identifications depend on the specified singular-vector basis. A low-rank residual eigensolve uses double-precision seeds and verifies the singular subspace and discarded residual in multiprecision, with a full multiprecision eigensolve as fallback.
+
+At stages 37 and 38 both gauges add two independent rows, reaching 144 rows. Stage 39 leaves no homogeneous residual singular value above $10^{-6}$. The source compatibility defects are $7.91282\times10^8$ and $7.93346\times10^8$, respectively, in the normalized residual equations. Both runs stop on affine incompatibility. Exhaustion of homogeneous rows does not establish closure for this source prescription. At stage 38 the homogeneous transport defect is $2.27\times10^{-16}$ and the affine defect is approximately 3.01704. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 42`. [Rowwise source audit](experiments/einstein_multiplier_precision.py)
+
+### Affine compatibility before normalization
+
+🟢 [Done] Keep the half-width $1/8$, two radial cells per face, common coordinates, 45-digit arithmetic and the same singular-value thresholds. Let $R$ denote the residual operator after eliminating primary multiplier directions and subtracting the accumulated constraint rows. Let $f$ be the corresponding sine/cosine source matrix after subtracting the source already implied by those rows. Record $\|R\|_F$, each of the two source norms entering that subtraction, $\|f\|_F$, the retained singular values and the projections of $f$ onto their left singular vectors. Each new normalized row divides its projected source by the corresponding singular value. The previous stages retain their orthonormal row coordinates.
+
+| Stage | Average-frame retained singular values | Inverse gains |
+|---:|---:|---:|
+| 35 | $(0.06236,2.09984)$ | $(16.04,0.476)$ |
+| 36 | $(0.03842,0.47859)$ | $(26.03,2.089)$ |
+| 37 | $(0.05081,1.43486)$ | $(19.68,0.697)$ |
+| 38 | $(0.06615,1.10520)$ | $(15.12,0.905)$ |
+
+The inner-frame gains agree at the shown scale. Convert the transported error of a normalized inner row back to the current preservation equation by multiplying it by its inner singular value. For the dominant second row at stage 36 the error before normalization is $2.29\times10^{-3}$, which becomes $4.79\times10^{-3}$. For the dominant first row at stage 37 it is $1.68\times10^{-2}$, which becomes 0.3314. For the dominant second row at stage 38 the error is 3.334 before normalization and 3.017 afterward. The large late error therefore also enters the source before the current row normalization.
+
+At stage 39 the residual operator Frobenius norm is $1.76288\times10^{-15}$ in both sections, and no singular value is retained. The source defects before any new singular-value division are $7.91282\times10^8$ and $7.93346\times10^8$. Dividing each residual by the sum of the two subtracted source norms gives 0.58196 and 0.58209. The stage-39 incompatibility is resolved on the scale of its own right-hand-side terms. This audit uses the prior accumulated orthonormal rows and the specified rank cutoffs. It establishes incompatibility of that finite, thresholded source problem. It leaves open whether a different source with the required gauge and boundary variations, or a structurally different reduction of the same action, restores compatibility. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 39`. [Pre-normalization diagnostics](experiments/einstein_multiplier_precision.py)
+
+### Homogeneous closure and compatibility of the collar source
+
+🟢 [Done] At the same collar half-width $1/8$, two-cell mesh, common chart, 45-digit arithmetic and fixed rank thresholds, calculate the constraint ranks and stopping stage from the homogeneous operators alone. In a separate affine column calculation, replay every left projection, previous-row subtraction and retained singular-value rescaling on the sine and cosine coefficients. These source columns enter neither the rank tests nor the homogeneous stop.
+
+For a stage with row matrix $C$, write $Cz=j b(t)$, $\dot z=Az-jd(t)+F\lambda$, and let $Q$ project off the resolved range of $CF$. Differentiating the constraints gives $QCAz=jQ(Cd+\dot b)$. Subtract the accumulated constraints to obtain
+$$R=QCA(I-C^TC),\qquad f=Q(Cd+\dot b)-QCA C^Tb.$$
+Here $C$ has orthonormal rows. Once no additional homogeneous singular value is retained, compatibility requires the unresolved coefficient $f$ to vanish within tolerance. For the prescribed sine source and its generated cosine terms, this means both coefficient columns must vanish. This derives a necessary source condition from the closed homogeneous chain. [Homogeneous and source audit](experiments/einstein_multiplier_precision.py)
+
+| Gauge section | Homogeneous closing test | Independent rows | Multiplier rank | Sine defect | Cosine defect |
+|---|---:|---:|---:|---:|---:|
+| Average | 39 | 144 | 16 | $4.46795\times10^8$ | $6.53071\times10^8$ |
+| Inner | 39 | 144 | 16 | $4.50440\times10^8$ | $6.53071\times10^8$ |
+
+In both sections $\|R\|_F$ is approximately $1.76\times10^{-15}$. The current collar source includes its embedding variation and violates both coefficient conditions in each section. Thus homogeneous closure is achieved at the tested thresholds, while the source does not define a compatible affine extension at those thresholds. This is a statement about the prescribed finite action, smearing and numerical rank convention.
+
+Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 39 --homogeneous-audit`.
+
+### Compatibility map for the three collar source components
+
+🟢 [Done] At the same half-width $1/8$, two cells per face, common coordinates, 45 digits and rank thresholds, split the source into the local angular-metric curvature term, the bulk primitive enforcing proper distance and the normal embedding displacement. The local term is evaluated on each collar sphere and integrated against the fixed collar profile. It is the boundary geometric contribution of each sphere. Replay the homogeneous constraint rows on the three source columns with independent amplitudes. For each amplitude retain both sine and cosine coefficients. At closure the corresponding columns of the compatibility map are the unresolved affine residuals, stacked in the two harmonic components. This test varies the three terms within the fixed collar profile and time dependence.
+
+Apply the same independent variations to the spatial shift Ward identity, including the anchor shift with its geometric sign. In each face the Ward matrix has rank two and its kernel is the ray $(1,1,1)$. The completed source defects on the entire shift test space are below $5.1\times10^{-44}$ in this calculation. This identifies the relative weights of the geometrically transported collar in this three-parameter family. It also verifies a different condition from preservation under the complete constraint dynamics.
+
+At stages one through three the separate local and distance components have nonzero unresolved source terms with equal norms, approximately 0.328 at stage one and 0.542 at stages two and three. They cancel at geometric weighting, leaving a defect below $1.3\times10^{-41}$ in either gauge. The homogeneous replay intentionally keeps the individual columns even when an individual component violates these earlier conditions. A full-rank terminal map is a sufficient obstruction for this source family.
+
+| Gauge section | Local angular term | Bulk proper-distance term | Embedding term | Geometric sum |
+|---|---:|---:|---:|---:|
+| Average | $7.68648\times10^8$ | $3.06840\times10^7$ | $8.05144\times10^6$ | $7.91282\times10^8$ |
+| Inner | $7.70654\times10^8$ | $3.07640\times10^7$ | $8.07366\times10^6$ | $7.93346\times10^8$ |
+
+These are norms of compatibility-map columns and of their vector sum. The smallest unscaled compatibility singular value is approximately 0.55872 in each section. Each terminal map has full column rank. Therefore no nonzero linear combination of these three fixed-profile components satisfies even the terminal condition of either section. In particular the geometric ray, which passes the spatial shift Ward check, fails Hamiltonian preservation. The test leaves other collar shapes, source time profiles and covariant boundary completions open. Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 39 --homogeneous-audit --split-source`. [Compatibility columns and Ward test](experiments/einstein_multiplier_precision.py)
+
+### Radial profiles with complete first-order embedding variation
+
+🟢 [Done] Keep two radial cells per side, 45 digits, the common chart, and all preservation rank thresholds. For $x=8(r-1)$ use the four profiles $(1-x^2)P_k(x)$ on $|x|\leq1$, for $k=0,1,2,3$, and zero outside. For each, jointly assemble the local angular curvature term, the radial primitive for fixed proper distance and the normal embedding displacement. The zeroth profile reproduces the original source. All four pass the spatial shift Ward check on both faces with residual below $5.0\times10^{-44}$.
+
+On the static flat reference the first-order ADM lapse deformation of the spatial metric is $2N K_{ij}=0$. Displacing the time of the cut leaves the static reference geometry invariant. A boost of the normal frame leaves its induced metric invariant. The reference-subtracted curvature couples linearly to the metric perturbation and radial embedding, so a change of the external temporal envelope under an infinitesimal time displacement multiplies a first-order perturbation and enters at second order. Consequently the independent time and boost displacements supply no further linear source coefficients in this reference problem. Check their directional derivatives and the Poisson brackets with the time and area frame-charge rows directly in the regulated chart. All vanish. These are first-order frame Ward tests, while Hamiltonian preservation imposes the terminal affine compatibility map. [Profile and frame variation calculation](experiments/einstein_multiplier_precision.py)
+
+At stage 39, the terminal compatibility maps for the four real profile amplitudes have rank two separately in both frame sections. Their two leading singular values are approximately $(8.2294\times10^8,2.5004\times10^5)$ and $(8.2509\times10^8,2.5142\times10^5)$, respectively. The smallest two singular values in each section are below $3\times10^{-17}$. When the two maps are stacked, their column-normalized singular values are $(1.9999993,1.66392\times10^{-3},3.35508\times10^{-11},1.05291\times10^{-26})$. Undoing the scaling in the numerical rank interpretation gives a shared candidate direction at the prescribed absolute tolerance. A common terminal compatibility direction still requires a check of the transported affine constraint surfaces and the flat endpoint preparation.
+
+The unscaled joint singular spectrum is approximately $(1.1653\times10^9,3.5459\times10^5,6.7204\times10^{-3},2.4746\times10^{-18})$. At the existing tolerance the shared kernel is one-dimensional. A unit coefficient vector in increasing Legendre order, up to overall sign, is $(0.1372952620140125,0.4985671044351472,0.5825237099678700,0.6270940764581703)$. Its realized source covector has norm 1.13063. Its radial weight changes sign in the collar, so it represents a signed geometric curvature smearing.
+
+Transport the affine rows for this particular source, which agree to $5.05\times10^{-11}$ at the closed stage. The flat configuration can be prepared in either section by solving for the free endpoint momenta and shifts. The affine endpoint residuals are $2.12\times10^{-37}$ and $1.80\times10^{-37}$. These tests establish a compatible sourced preparation at the specified tolerance. The 144-row bracket in the average section still has rank 96 at threshold $10^{-10}$. Therefore the full row determinant is singular. An independent physical endpoint kernel requires identifying and fixing or quotienting the residual characteristic directions, including their action on the flat endpoint state. The full Dirac measure, common radial endpoint nullity and Lorentzian amplitude have not been extracted.
+
+Reproduce with `python3 -B experiments/einstein_multiplier_precision.py --cells 2 --digits 45 --full-lapse --common-chart --max-stage 39 --homogeneous-audit --radial-profiles`.
+
+### Characteristic directions and the flat endpoint polarization
+
+🟢 [Done] Keep the collar half-width $1/8$, the compatible signed radial profile, two cells per face and the fixed rank thresholds. Construct an orthonormal tangent basis $V$ of the closed constraints and restrict the symplectic form $\Omega=-J^{-1}$ to it. Pull back the inner Poisson tensor to the common chart before forming its symplectic form. The tangent has dimension 50 and the restricted form has rank two in both sections. Its 48-dimensional kernel consists of characteristic directions. Test the Hamiltonian and affine source variation along the kernel, including the time derivative of the affine origin. The Hamiltonian cross defects are below $2.2\times10^{-14}$ and the affine defects below $1.6\times10^{-15}$ in the double-precision endpoint diagnostic.
+
+The flat endpoint map has rank 23 on the characteristic subspace. Thus 25 characteristic directions act within the fixed flat endpoint and 23 change its representative. The flat endpoint tangent has zero-dimensional image in the physical two-dimensional quotient. It specifies both members of one conjugate pair. The classical affine endpoint is feasible, but the configuration eigenstate requires a one-dimensional Lagrangian endpoint subspace in this quotient. A point fixing both conjugate coordinates does not specify such a quantum state. The Lorentzian configuration kernel is not calculated for this endpoint prescription.
+
+🟢 [Done] Test a unit common radial displacement with its oriented corner charge shifts. Its closed-constraint residual is 1.44222051 in both sections. The differential of the summed radial coordinate has norm below $7.8\times10^{-16}$ on the characteristic directions and below $2.1\times10^{-16}$ on the physical quotient. The common radial displacement does not survive as an independent linearized zero mode on this grid.
+
+🟢 [Done] Compare the reduced Dirac (Liouville) density $\sqrt{|\det\Omega_{\rm phys}|}$ on orthonormal quotient coordinates. In the common chart the log density is $-6.44810054$ in both sections, with a gap of $1.79\times10^{-13}$ after applying the coordinate Jacobian. This check concerns the phase-space measure. It does not include a quantum endpoint normalization. The double-precision homogeneous generator gives eigenvalue magnitudes $5.63\times10^{-7}$ and $5.37\times10^{-7}$, so these small values do not establish an independent dynamical zero or a Lorentzian response match.
+
+### Flat-centered Gaussian packets on the Dirac quotient
+
+🟢 [Done] Prepare the normalized endpoint state $\psi(q)=\pi^{-1/4}\exp(-q^2/2)$ in a common configuration polarization with $\hbar=1$. Project the two average-frame quotient directions onto the inner-frame quotient in the common chart. Convert the second coordinate to canonical momentum using the pullback of $\Omega$ so the reduced Liouville density is included in the change of variables. Center both packets on the class of the flat affine solution at their respective endpoints. Use the same symmetric phase-space action and zero initial packet phase in both transported charts.
+
+For the collar source $\lambda d\sin(\pi t)$, write $z=Ex+\lambda a(t)$ with $E$ the canonical lift and $a$ a lift of the affine constraint origin. Substitution into the symmetric action gives the linear Hamiltonian coefficient $\lambda E^T(Ha+\Omega\dot a-d\sin(\pi t))$ and scalar coefficient $\lambda^2[a^T(Ha+\Omega\dot a)/2-a^T d\sin(\pi t)]$. The scalar term enters the Lorentzian phase. Propagate the Weyl-ordered Gaussian on $0\le t\le 1$ and compute its overlap with the final packet. The quadratic model gives $\log A(\lambda)=\log A(0)+\lambda^2\chi/2$. The oscillator ground-state phase and pure $q$ and $p$ drives reproduce their analytic overlaps within $10^{-10}$.
+
+For a radial comparison use `python3 -B experiments/einstein_multiplier_precision.py --cells N --digits 45 --full-lapse --common-chart --max-stage 100 --homogeneous-audit --radial-profiles` with $N=2,3$. Closure and the existence of a jointly compatible source are checked separately for each mesh. A comparison of gauge sections within each mesh requires a common source on that mesh. A continuum extrapolation of an absolute response also requires matching the source profile and packet polarization across meshes.
+
+The driven oscillator reproduces the response obtained by integrating the time-ordered two-point function, with a complex Hessian error of $6.4\times10^{-14}$. A pure translation of an independent constrained pair reproduces its symplectic phase Hessian $i\pi$ to $4.5\times10^{-16}$.
+
+🟢 [Done] With two cells per face, the transported Liouville density is $0.00158352715859$ in both gauges. The average-frame values are $A(0)=0.0427655547434-0.0426099785357i$, $A(1)=0.0433565759313-0.0420084095568i$ and $\chi=-1.04083924321\times10^{-6}+0.0279387967824i$. The absolute inter-gauge gaps are $3.43\times10^{-14}$ or less for both amplitudes and $3.96\times10^{-16}$ for the source Hessian. Use 45 digits for the constraint chain and double precision for the quotient and state evolution.
+
+🟢 [Done] With three cells per face, both gauges close at stage 55 with 200 independent rows, multiplier rank 16, and a single physical canonical pair. The joint source compatibility residual is $1.41\times10^{-15}$ and the transported affine constraint defect is $1.01\times10^{-11}$. The transported Liouville density is $0.000505482871696$ in both gauges, with a log-density gap of $6.53\times10^{-13}$. The average-frame values are $A(0)=0.811930938523-0.305207074530i$, $A(1)=0.806121481271-0.285209923779i$ and $\chi=-0.0285908385551+0.0390024403018i$. The respective inter-gauge gaps are $6.32\times10^{-10}$, $6.06\times10^{-10}$ and $5.60\times10^{-11}$.
+
+🟠 [Next] Match the signed source and physical packet polarization across radial meshes before extrapolating the response. The compatible source weights were redetermined at each mesh. Their normalized coefficient vectors have an absolute inner product of $0.86634$, so the two calculations used distinct radial source profiles. The unit-width packet polarization was also defined separately on each mesh. The present refinement checks gauge agreement on each mesh. A continuum comparison should derive a common source and define packet width through a shared physical observable, then repeat the amplitude test.
+
+### Common radial source across mesh refinements
+
+🟢 [Done] Rule out a common unit source in the original four-profile span at the existing unscaled residual tolerance $10^{-6}$. For each mesh $i$, let $C_i$ be the stacked two-gauge compatibility map and $v_i$ its last right singular vector. Write $s_i$ for the next singular value. For every unit coefficient vector $w$, $\|C_iw\|^2\ge s_i^2(1-|v_i^Tw|^2)$. The largest eigenvalue of $v_2v_2^T+v_3v_3^T$ is $1+|v_2^Tv_3|$, giving the lower bound
+
+$$
+\sqrt{\|C_2w\|^2+\|C_3w\|^2}\ge\min(s_2,s_3)\sqrt{1-|v_2^Tv_3|}.
+$$
+
+The measured values $s_2=0.00672043447366$, $s_3=0.0350268839914$ and $|v_2^Tv_3|=0.8663409064$ give a conservative joint residual bound of $2.45695\times10^{-3}$. At least one mesh must therefore have a residual of $1.73732\times10^{-3}$ or greater. This obstruction concerns the four declared Legendre profiles and the regulated preservation maps.
+
+🟢 [Done] Extend the collar basis through Legendre degree seven in $x=8(r-1)$, with the same half-width $1/8$ and the same embedding completion for each profile. Export each mesh's unscaled compatibility matrix and source Gram matrix with the assembly precision. Stack the matrices in the original coefficient units, find a common approximate kernel and report the residual and drive norm separately on every mesh. Synthetic maps with and without a common kernel reproduce the expected outcomes.
+
+The spatial shift Ward residual for every basis profile is below $9.2\times10^{-16}$ on both meshes. The time and boost frame-charge Ward bracket is zero at the assembly precision. On the three-cell outer face, increasing the radial quadrature from 20 to 24 nodes changes the eight completed load columns in Frobenius norm by $5.38\times10^{-44}$ and the embedding coefficients by $4.42\times10^{-45}$.
+
+Reproduce each mesh with `python3 -B experiments/einstein_multiplier_precision.py --cells N --digits 45 --full-lapse --common-chart --max-stage 100 --homogeneous-audit --radial-profiles --profile-count 8 --save-profile-map /tmp/grav-profile8-N.json`, replacing both `N` values with 2 or 3. Combine the results with `python3 -B experiments/einstein_multiplier_precision.py --compare-profile-maps /tmp/grav-profile8-2.json /tmp/grav-profile8-3.json`.
+
+🟢 [Done] Implement a fixed-coefficient run with `--profile-weights`. It tests whether the equal-time source observable $Q=d^Tz$ annihilates the characteristic directions of the closed constraint surface. If it descends to the one-pair quotient and $\{Q,\{Q,H\}\}$ is resolved, use $P=\{Q,H\}/\{Q,\{Q,H\}\}$ so $\{Q,P\}=1$. Use the same Gaussian width in $Q$ on every mesh and test the transport of both coordinate rows before evaluating the packet. A rotated oscillator basis reproduces the full complex amplitude, and a vanishing double bracket rejects the proposed polarization. The ADM observable still requires these checks with a common source.
+
+🟢 [Done] The eight-column matrix stacked across the two meshes and both gauges has rank six at the $10^{-6}$ tolerance. The sixth singular value is $4.16\times10^{-4}$ and the last two are $4.63\times10^{-16}$ and $9.31\times10^{-18}$. Restricting the matrix to successive Legendre prefixes gives minimum singular values $2.00\times10^4$, $1.47\times10^{-2}$, $1.62\times10^{-4}$ and $4.48\times10^{-16}$ for degrees three through six. Degree six is the lowest of these prefixes with a common compatible unit source.
+
+The following coefficients, in order from $P_0$ to $P_7$, give the degree-six source. The two-gauge terminal residuals are $1.30\times10^{-18}$ and $4.48\times10^{-16}$ on the two- and three-cell meshes. The assembled drive norms are 0.10858 and 0.13984. For any unit coefficient vector, the Frobenius bounds on the stacked pre-closure residuals are $1.44\times10^{-9}$ and $2.10\times10^{-8}$, computed from the log of all stages that added rows. These bounds also cover the selected source. Combining the measured affine transport defects of the five local compatible basis vectors with the full operator bound on their orthogonal complement gives transport defect bounds of $1.58\times10^{-11}$ and $3.23\times10^{-12}$ for the fixed coefficients.
+
+```text
+-0.095954223540682521902093795737683975229
+-0.080499687278618349693512244011476305239
+-0.48340263348391323494740956318392520232
+-0.18846922459025106069017584881678642732
+-0.70187249959820230439221391020125593705
+-0.19326555565755773848927640709396151178
+-0.43027578593277043609700665613363015337
+0
+```
+
+🟢 [Done] Replay the fixed degree-six source on the two-cell mesh. The affine flat endpoint residual is below $9.3\times10^{-38}$ in both gauges and the affine transport defect is $1.14\times10^{-12}$. The equal-time curvature covector annihilates the characteristic directions at the diagnostic tolerance, but its projection on the physical pair has norms $1.43\times10^{-17}$ and $7.77\times10^{-18}$. The corresponding double brackets have magnitudes below $8.0\times10^{-32}$. Thus this source observable cannot set the Gaussian width on the tested quotient. This test concerns the instantaneous observable used for calibration. The time-dependent affine terms can still contribute to the amplitude.
+
+🟢 [Done] Implement the independent unit-sphere master trace as an optional packet observable. The existing Regge–Wheeler reconstruction simplifies to $\Psi=r[c+3d+(h-rc')/2-3b]/3$. The expression agrees symbolically with the transformed metric formula and its variation under a general linearized even spatial shift is zero. At the unit sphere it is $(2I-5E)/3$, where $I=c+3d$ and $E$ is the stored metric energy row. Use `--packet-observable master` to test its jump on the closed tangent, its characteristic derivative and its double bracket before using it to set the width.
+
+🟢 [Done] On the two-cell mesh the independent surface master trace matches across the seam with tangent defects below $4.8\times10^{-14}$ and characteristic derivatives below $2.5\times10^{-14}$. Its physical projections have norms $5.36\times10^{-15}$ and $3.18\times10^{-15}$ in the two gauges. The double bracket is below $1.54\times10^{-26}$, so the surface master trace also fails the canonical normalization test.
+
+🟢 [Done] Implement `--packet-observable bulk-master`. Assemble the sampled field $\Psi(r)$ in the same radial quadrature and Gram-normalized tensor basis as the ADM action. Report its $L^2(dr)$ projection norm on both the characteristic and physical spaces independently of the single proposed calibration row. For that row use $Q=\int_0^2[r(2-r)]^3\Psi(r)\,dr$, with the weight fixed on both meshes. A polynomial control with $\Psi=r^3/6$ on the inner interval gives errors below $3.3\times10^{-17}$ in the field norm and $9.6\times10^{-18}$ in the moment.
+
+An end-to-end source-free control on one cell per face produces one canonical pair and a sampled master field with physical projection norms $3.16\times10^{-15}$ and $2.26\times10^{-15}$ in the two gauges. The moment's double bracket remains below $2.08\times10^{-29}$, so the kernel correctly rejects the bulk calibration in this control.
+
+🟢 [Done] Replay the same coefficients on the three-cell mesh. The affine flat endpoint defect is below $1.13\times10^{-33}$, the affine transport defect is $3.22\times10^{-12}$ and the transported log Dirac density gap is $6.53\times10^{-13}$. The physical curvature projections have norms $3.56\times10^{-17}$ and $1.60\times10^{-17}$ in the two gauges. Both double brackets lie below $1.21\times10^{-30}$. Refinement from two to three cells therefore leaves the curvature calibration unresolved at numerical zero. The cross-mesh Lorentzian amplitude at a common physical packet width remains open.
+
+Continue the bulk-field qualification in [Bulk master field through constraint preservation](#bulk-master-field-through-constraint-preservation).
+
+### Bulk master field through constraint preservation
+
+🟢 [Done] Track the sampled master map $F$ through the homogeneous tangent spaces in the common phase-space chart. For the orthonormal constraint rows $C_j$ after stage $j$, compute the singular values of $F(I-C_j^\mathsf{T}C_j)$ with a fixed cutoff of $10^{-10}\|F\|_2$ throughout the chain. Record rank changes and the terminal norm. This tests reachable master configurations before restriction to the symplectic quotient. A synthetic control with two independent field rows and two successive constraints recovers the rank sequence $2,1,0$.
+
+🟢 [Done] Add an independent master profile to the stage audit. Use $\Psi=r^3(1-r^2)^3$ on the inner ball and zero on the shell. The spatial Regge–Wheeler reconstruction $K=\Psi'+3\Psi/r$ and $H=6\Psi/r-2K+rK'$ satisfies the flat ADM scalar constraint symbolically. The profile and the seam values of $H,K,K'$ vanish there. In the original quartic spline parameterization, $K/r^2$ is cubic in $r^2$ and $(H-K)/r^4$ is quadratic, so the metric belongs to the declared approximation space. Compare the sampled unit profile to the image of the tangent map at each preservation stage. The reported error is its relative least-squares residual in $L^2(dr)$.
+
+🟢 [Done] With two cells per face, both gauges start with reachable master rank 24. Stage 15 reduces that rank to 23, and each subsequent stage removes one direction through stage 38. The relative operator norm is $5.44\times10^{-3}$ at stage 37 and at most $2.23\times10^{-16}$ after stage 38. Stage 39 detects closure without adding rows. The disappearance of the sampled field occurs on the constraint tangent before the symplectic quotient is formed.
+
+The norms of the sampled field on the surviving physical pair are $3.03\times10^{-15}$ and $1.74\times10^{-15}$ in the average and inner gauges, respectively. The fixed moment fails the canonical test in both gauges, with double brackets below $1.84\times10^{-30}$. The same degree-six source and flat state preparation remain compatible.
+
+The independently reconstructed ball profile is reachable at primary stage 0 in both gauges, with residual $2.67\times10^{-15}$ or less. It first falls outside the reachable field space at stage 15, with a residual of $9.64\times10^{-3}$ in both gauges. Its residual is one by stage 38. This tests reachability allowing the other canonical variables to vary. The rank decrease and loss of the test profile come from homogeneous preservation; the fixed source changes the affine right-hand side.
+
+🟢 [Done] With three cells per face, both gauges start at reachable rank 36. Stage 19 reduces it to 35, and each subsequent stage removes one direction through stage 54. The relative operator norm is $7.81\times10^{-3}$ at stage 53 and at most $2.59\times10^{-16}$ after stage 54. Stage 55 detects closure without adding rows.
+
+The field projection norms on the physical pair are $2.94\times10^{-15}$ and $2.87\times10^{-15}$ in the average and inner gauges. The moment double brackets are below $5.76\times10^{-29}$. The three-cell test reproduces the loss of the bulk master observable before the symplectic quotient. Each mesh leaves one canonical pair whose origin remains unidentified. The fixed bulk moment cannot normalize a common physical packet in these runs, so the Lorentzian amplitude comparison remains unresolved.
+
+Reproduce the mesh and control tests with the fixed eight coefficients above, the same 45-digit common-chart constraint run, and `--packet-observable bulk-master`. The sampled-field rank and final quotient diagnostics use double precision.
+
+🟠 [Next] Trace the new homogeneous rows at the first rank loss back to the projected ADM preservation equations. Compare their action on the independent ball profile and its canonical momentum against source-free master evolution with the same seam data. Determine which part of the equations eliminates the radiative data and identify the surviving canonical pair before using this regulator for a Lorentzian radiation response.
+
+### ADM origin of the first radiative constraint
+
+🟢 [Done] Implement row provenance without changing the homogeneous preservation equations. For the new rows at the first field-rank loss, take the singular vector of their image orthogonal to the surviving sampled field space. For its combination of new rows, keep the same parent row from the multiplier-elimination step and separately apply the ADM drift from the interior spatial curvature, embedding potential, inverse kinetic block and shift–momentum term. Project each term off the prior constraints. Their sum must reproduce the selected new row. Contractions with the minimum-norm lift of the unit ball profile are reported alongside the projected operator norms. These contractions refer to that numerical lift.
+
+🟢 [Done] Add an independent exact continuum control in [einstein_adm_radiative_control.py](experiments/einstein_adm_radiative_control.py). Reconstruct the strong momentum tensor from $P_\Psi=\Psi=r^3(1-r^2)^3$ in the ball with zero shell data. Its two divergence constraints and its normal and tangential momentum fluxes vanish at the appropriate bulk and seam locations. The momentum reconstruction returns the prescribed $P_\Psi$. In units with $\dot\gamma_{ij}=2(\pi_{ij}-\delta_{ij}\operatorname{tr}\pi/2)$, the master velocity is $\dot\Psi=P_\Psi/6$. The linear Einstein tensor gives $\dot P_\Psi=6(\Psi''-6\Psi/r^2)$ on the open ball. This checks the local source-free vector field on the independent configuration and momentum data.
+
+Here $\mathcal T h=\delta\operatorname{tr}h$. The stored bulk tensor matrix $32(I-\mathcal T/2)$ is a momentum Hessian. The code inverts it before restricting the velocity form to the lapse tangent, then inverts the restricted form on its range. Thus the bare bulk trace convention agrees with ADM. A deliberately reversed Legendre control gives a nonzero scalar-constraint derivative, which the exact control detects. Replacing the stored momentum coefficient $1/2$ by one in a two-cell diagnostic yields a shift Hessian norm of 0.0412. The standard shift-multiplier reduction assumes that Hessian is zero, so the altered case cannot serve as an alternative preservation chain.
+
+With two cells per face, both gauges give the same first-loss witness at stage 15 up to the choice of projected representative. Its contraction with the unit ball profile is 1.09238. The average-gauge decomposition is 0.955880 from bulk spatial curvature and 0.136496 from the embedding potential. The inner-gauge values are 0.956608 and 0.135768. The inverse kinetic and shift–momentum terms have projected row norms below $3\times10^{-42}$. Reconstruction of the selected row from its parent ADM terms holds to $2\times10^{-45}$. This identifies the immediate source of the new row. Its parent already incorporates earlier preservation equations and multiplier elimination.
+
+With three cells per face the stage 19 witness contracts with the unit profile to 0.266744. The average-gauge contributions are 0.266436 from bulk spatial curvature and 0.000308 from the embedding potential. The inner-gauge values are 0.266443 and 0.000301. The inverse kinetic and shift–momentum row norms are below $1.6\times10^{-40}$. These values use the same fixed source and normalization of the sampled unit profile. They distinguish the spatial force that generates the row from the preceding condition whose preservation was imposed.
+
+The independent ball profile has a reachability residual below $3.64\times10^{-15}$ at stage 0 on the three-cell mesh. That residual first rises at stage 19 to $1.59\times10^{-2}$ in both gauges and reaches one at stage 54. The exact ADM force benchmark and the projected force integral agree for this profile at the primary stage. The diagnostic therefore locates a failure in the sequence of preservation equations applied to the force. It leaves the choice of which earlier regulated equation to revise open.
+
+For the initial-data check, embed the independent tensors in the Gram-normalized finite phase space by quadrature. The sample field fits the analytical profile to about $3\times10^{-15}$, and the independent bulk momenta and metric give the same canonical pairing $\int_0^1\Psi P_\Psi\,dr=1024/969969$ in the common chart. The projected spatial force tested against $\Psi$ is $-192/12155$ in the regulated bulk time convention. The reported master velocity is compared with $(8/3)P_\Psi$ using the same convention. The phase-space fit and the equation for the master velocity are checked separately from the first-loss row test.
+
+🟢 [Done] Both gauges reproduce the single projected force integral at the displayed precision. The relative master-velocity discrepancies are $1.00\times10^{-3}$ at two cells and $8.33\times10^{-4}$ at three cells. The initial metric data satisfy the primary constraints to numerical precision. The bare independent momentum lift has a normalized primary defect of about $1.1\times10^{-5}$. Its unnormalized defect is localized in the frame-charge rows, with norms $3.07\times10^{-4}$ and $3.49\times10^{-4}$ on the two meshes. The shift and flux-matching rows have residuals below $4.2\times10^{-20}$. An auxiliary completion at fixed bulk canonical data reduces the primary residual to numerical precision. The primary frame-charge equations determine the required charges, and the bulk Hamiltonian is independent of those charge momenta. These are initial-vector-field tests rather than finite-time propagation comparisons.
+
+The explicit charge-only lift on the two-cell mesh reduces the initial residual below $9.8\times10^{-19}$ in both gauges and leaves the full homogeneous time derivative unchanged. This separates the frame-charge adjustment of the independently reconstructed momentum from the later obstruction.
+
+With two cells per face, fixing each canonical sector in turn and taking the image in the physical quotient gives ranks $0,1,1$ in both gauges. The sectors are the lapse-tangent metric and radial-displacement block with its conjugate momenta, the independent time/tangential/boost frames with their charges, and the explicit shift block. This uses the dimension of the image of the restricted tangent in the quotient, so characteristic changes of representative are allowed. Both physical directions require the lapse-tangent block. At least one direction also needs an independent frame component and at least one needs a shift component. The primary shift momenta vanish, so the shift block contributes no symplectic area. A nonzero class has a frame-free representative because the frame-fixed image has rank one. Pair that class with a transverse class and the nonzero symplectic area comes entirely from the lapse-tangent block.
+
+The resolved two-cell sector map in both gauges gives rank one when either the original spatial metric or original spatial momentum is fixed. Fixing the radial displacement with its momentum leaves rank two. For the three frame pairs, fixing time and its charge leaves rank one, while fixing the tangential or boost pair individually leaves rank two. The quotient obstructions from the full frame block and the shift block are parallel with absolute unit-vector overlap 1 at the displayed precision. Since the time pair already accounts for the rank-one frame obstruction, the same quotient direction requires the time-frame and shift components. This identifies a nonradiative metric–momentum pair with a time-frame/shift accompaniment in the finite action. Each fixing test is applied separately.
+
+🟢 [Done] Repeat the three-sector test at three cells per face. Both gauges again give ranks $0,1,1$, with field projection norms below $3.36\times10^{-15}$ on the physical pair. The fixed degree-six source has compatibility residual $4.48\times10^{-16}$. The finer split of the original metric, radial and time-frame maps was tested on the two-cell mesh. The three-cell result confirms the sector-level origin of the surviving pair.
+
+To reproduce, run the fixed-coefficient, 45-digit `bulk-master` experiment at two and three cells per face. A primary-only run with `--max-stage 0` checks the independently embedded tensors and their initial projected evolution. The stage 15 or 19 trace is available as soon as that stage is reached. Allow closure with `--max-stage 100` for the canonical-sector test. The symbolic ADM benchmark is executable separately.
+
+🟠 [Next] Track the ancestry of the momentum-side parent row through the earlier time-frame, flux and shift equations. Test whether those equations define boundary evolution or impose an extra constraint on the source-free radiative Cauchy data. Use the exact ADM wave control as the retention test for any revised closure. Repeat the original metric and frame sub-block split on the finer mesh before assigning a continuum interpretation to the surviving pair.
+
+### Primary ancestry of the radiative exclusion row
+
+🟢 [Done] Record the two linear maps used when a preservation stage adds rows. With $C$ the older rows and $D$ the homogeneous ADM drift, express the new rows as $A C D+B C$. Here $A$ is the singular-vector transform after removing the allowed multiplier image, and $B=-A C D C^\mathsf{T}$ removes the previous row span. Starting from the first-loss witness, substitute these maps backwards to express it as a polynomial in $D$ applied to the primary rows. Report each original equation group's derivative-coefficient norm and its reconstructed row norm. Resolve redundancy among original primary rows by a minimum Euclidean norm lift after normalizing each row. The group decomposition depends on that convention. The sum is checked against the original witness in multiprecision.
+
+Add a smooth control with $\Psi=r^3\exp[-1/(1-r^2)]$ on the ball and zero on the shell. All spatial derivatives vanish at the seam. The homogeneous master equation maps each even time derivative to powers of $\partial_r^2-6/r^2$, so all initial time derivatives of the seam traces also vanish when $P_\Psi$ has the same profile. The earlier piecewise polynomial control has finite seam regularity. Its second time derivative of $\Psi'$ is $-48$ at the ball seam and its fourth time derivative of $\Psi$ is $-864$. It tests the independently reconstructed phase data, while the smooth control separates higher seam compatibility from loss in the finite constraint chain. Measure its primary approximation error separately, then track the additional loss of its normalized projection into the primary field space.
+
+The unfixed ADM rows obey $\chi_{T,-}+\chi_{T,+}-C_E=P_{T,-}+P_{T,+}$, where $C_E=E_--E_+$. The right-hand side annihilates the free ADM drift on the assembled two-cell model. Its brackets with the two oriented tangential charge rows are $-0.6$ and $+0.6$. The sum of common time and boost charges commutes with all unfixed primary rows in this check. Thus the differentiated energy matching row can be moved into the time-charge rows in the free-drift ancestry. Under the multiplier-driven equations the isolated common time charge can change through the tangential charge multipliers. Use that algebra before interpreting large opposite terms as an independent energy boundary condition.
+
+In the unnormalized geometric primary basis the three time/energy rows set $P_{T,-}+P_{T,+}=0$. Its first preservation equation is $0.6(\lambda_{X,+}-\lambda_{X,-})=0$, with the multipliers of the two oriented tangential frame-charge rows denoted by $\lambda_{X,\pm}$. As a linear combination of the first preservation equations it supplies a multiplier condition. Higher descendants of other combinations still require their own tests.
+
+🟢 [Done] At two cells both gauge witnesses reconstruct from the original primary groups with error below $5.4\times10^{-35}$ in the 45-digit run. In the normalized primary representation the frame-charge and energy-matching contributions have norms $3.25\times10^8$ each, while their sum with the remaining contributions has unit norm. The shift and flux-matching contributions have norms $8.88\times10^5$ and $6.85\times10^5$. These are norms of pieces in a cancelling sum. The common time-charge identity supplies an exact reorganization of their differentiated terms.
+
+🟢 [Done] In both two-cell gauges the smooth profile's primary approximation residual is $5.71341\times10^{-3}$. Its normalized primary projection first loses reachability at stage 15, where the additional residual is $7.41101\times10^{-3}$. This test measures the change in the finite configuration space. It does not construct a separate fully discretized smooth momentum lift.
+
+🟢 [Done] Use the common time-charge identity to replace every positive-order energy derivative in the ancestry by the corresponding sum of time-charge derivatives. Both two-cell gauges reproduce the witness with error below $5.4\times10^{-35}$. The remaining zeroth-order energy piece has norm 6.40624. The regrouped time-charge piece has norm $3.80260\times10^5$, while shift and flux matching remain at $8.88162\times10^5$ and $6.85081\times10^5$. The tangential and boost charge pieces have norms $9.92643\times10^3$ and $8.36674\times10^4$. A small reconstructed row still results from several cancellations. The time-energy identity and the primary charge brackets also hold on the assembled three-cell model.
+
+🟢 [Done] Check the other two primary identities directly in the assembled two- and three-cell ADM matrices. Write $C_{\mathrm{tan}}=F_{X,-}-F_{X,+}$. The oriented tangential charge equations obey $\chi_{X,-}+\chi_{X,+}+9.6C_{\mathrm{tan}}=P_{X,-}+P_{X,+}$ with residual below $8.7\times10^{-45}$. The common tangential charge has zero free drift and zero brackets with the unfixed primary rows in both assemblies. For the shift-momentum primary map $R_\beta$, the free-drift identity $R_\beta D=-C_{\mathrm{shift}}$ has zero residual. This permits the tangential flux and the positive-order shift-momentum contributions to be regrouped with the charge and shift equations respectively. The shift identity refers to the free drift, and the multiplier terms still enter the preservation system.
+
+🟢 [Done] Project the original normalized primary groups into the primary row span retained by the actual preservation algorithm before evaluating their derivative polynomial. Keep a separate raw-row reconstruction as a numerical control. In both three-cell gauges the discarded primary component has norm $3.51\times10^{-15}$. The raw reconstruction error grows to $2.83\times10^{-8}$ by stage 19. Using the retained span gives errors of $2.08\times10^{-34}$ and $1.37\times10^{-34}$ in the average and inner gauges. This is an ancestry-audit correction. It leaves the preservation run and source unchanged.
+
+🟢 [Done] At three cells the charge regrouping reconstructs the same witness within $1.55\times10^{-34}$ in both gauges. The smooth profile's primary approximation residual is $3.98446\times10^{-3}$. The additional residual of its normalized primary projection first exceeds the threshold at stage 19 and is $1.59806\times10^{-2}$ in both gauges. A smooth continuum starting profile does not guarantee that its finite projection preserves all continuum seam jets.
+
+🟠 [Next] Use the time, tangential-charge and shift identities together in an augmented preservation calculation that retains the allowed multiplier equations. Trace the independent radial flux and shift rows through the first-loss stage. This separates the recording of large cancelling derivative terms from testing which regulated equations genuinely constrain the radiative initial data.
+
+### Multiplier feasibility at the first radiative loss
+
+🟢 [Done] Implement a direct check of the augmented equation $C(Dz+M\lambda)=0$ at the first radiative rank loss. With $U$ spanning the retained image of $CM$, solve the multiplier equations on $U$, then measure the remaining defect on its orthogonal complement. Independently check whether any $z\in\ker C$ can reproduce the sampled field while satisfying $(I-UU^\mathsf{T})CDz=0$. This second check allows the complete prior tangent, including the radial and frame variables. Compare three cutoffs for the multiplier image while retaining the existing cutoff for added constraint rows.
+
+🟢 [Done] Add the optional common-charge primary basis. It replaces the energy and tangential flux matching rows by the common time and tangential charges using invertible row operations. The radial matching row and both shift equations remain in the system. Run preservation again from the rewritten equations to test the finite implementation's invariance, keeping the source coefficients and homogeneous closure tolerances fixed. The shift identity $R_\beta D=-C_{\rm shift}$ is a relation in the free drift. The augmented preservation equation retains the term $R_\beta M\lambda$.
+
+🟢 [Done] Both two-cell gauges retain multiplier rank 16 at stage 15 for cutoffs $10^{-4}$, $10^{-6}$ and $10^{-8}$. The weakest retained singular value is about $1.49\times10^{-3}$ and the strongest discarded singular value is at most $2.19\times10^{-16}$ in the common-charge test. The augmented feasibility check reproduces the full prior tangent's unit-profile fit below $2.20\times10^{-12}$ before imposing consistency and the residual $9.63531\times10^{-3}$ afterwards. This result minimizes over all prior state representatives. The common-charge basis also reproduces the smooth-profile loss at this stage. For one minimum-norm representative, the original geometric basis has a resolved velocity defect below $1.88\times10^{-13}$ and an unresolved defect near 1.02.
+
+🟢 [Done] Both three-cell gauges retain multiplier rank 16 and add two constraints at stage 19 for the same cutoff scan. The weakest retained singular value is about $8.44\times10^{-4}$ and the strongest discarded value is below $1.03\times10^{-15}$. The minimized field residual rises from below $2.39\times10^{-12}$ to $1.58733\times10^{-2}$ when the augmented preservation equation is imposed. The normalized smooth projection loses $1.59806\times10^{-2}$. The original and common-charge runs have identical added-row counts and multiplier ranks at every measured stage in both gauges on both meshes. The maximum Frobenius residual of the assembled affine source maps is $1.49\times10^{-16}$ at two cells and $2.98\times10^{-13}$ at three cells, bounding the residual for the fixed unit coefficient vector through the tested stages.
+
+Reproduce with the fixed coefficients and the 45-digit common-chart bulk-master experiment above. Run through stage 15 or 19 for two or three cells respectively, adding `--primary-charge-basis` for the alternative equations and cutoff scan.
+
+🟠 [Next] Trace the independent radial matching and shift equations in the augmented system against the exact source-free ADM wave control. Test each boundary term on a radiative state and its time derivative before revising the closure. The basis and cutoff tests already reproduce the first loss, so repeating normalization or cutoff scans at that stage has lower priority.
+
+### Boundary evolution of independent radiative data
+
+🟢 [Done] Extend the symbolic ADM control to the oriented fluxes at the seam. On the independent metric datum, minus the linearized Einstein tensor has zero divergence and gives zero radial and tangential momentum flux derivatives at the seam. The momentum-only datum starts with zero matching flux and zero momentum force. This tests the first boundary derivatives for the declared polynomial initial data.
+
+🟢 [Done] Add a boundary-row diagnostic for the finite common chart. Evaluate the original radial matching, linear shift and shift momentum rows on the independently reconstructed metric datum and charge-completed momentum datum. Report the free drift, multiplier correction and full initial derivative separately. Track the compatibility of each original phase-space datum with the growing constraint span separately from the reachable master field, which allows other canonical variables to vary.
+
+🟢 [Done] Add opt-in diagnostic omissions for the radial matching equation or the linear shift rows. Separate changes to the starting row span from changes to the multiplier image. Keep the shift momenta when omitting the linear shifts so their preservation can regenerate the equations. Measure re-entry of the original omitted rows by orthogonal projection onto the growing constraint span. These runs are homogeneous sensitivity tests, with source compatibility export and physical packet response disabled.
+
+🟢 [Done] Add a comparison of archived homogeneous histories in the same coordinates. For a drift $D$, multiplier image $U$ and constraint tangent space $V_j$, the exact recurrence is $V_{j+1}=\{z\in V_j\mid Dz+u\in V_j\text{ for some }u\in U\}$. If the trial system has the same $D$, its multiplier image is contained in the reference image, and its tangent space at stage $k$ is contained in the initial reference space, inclusion must persist at stages $k+j$ and $j$. Save the histories with `--save-homogeneous-history` and compare them with `--compare-homogeneous-histories REFERENCE TRIAL --history-offset k`. The comparison takes norms of the row and multiplier projection defects in the common coordinates.
+
+🟢 [Done] At half-width $1/8$, retain the common degree-six signed source and check the homogeneous initial derivatives. The radial matching and linear shift rows have full initial derivatives below $3.4\times10^{-15}$ in the average frame for the two- and three-cell independent metric and charge-completed momentum data. The free shift-momentum drift is the negative linear shift equation on both meshes. Its bracket with the primary constraints has Frobenius norm 1.36 and 1.38, so retaining the full multiplier term matters in later preservation equations. The original 18 removed linear shift rows reappear at stage 1 in both sections of the two-cell diagnostic that removes their rows and channels. This is a row space result for those linear shift equations.
+
+The two-cell average-frame reference has 76 independent rows at stage 4. The trial with the linear shift rows and channels initially omitted has 75 at stage 5. This dimension count precludes inclusion at that pair of stages. In both runs the underlying drift comes from the same Hamiltonian and the omission restricts the multiplier image. The shift-row recovery defect at stage 1 is about $2.0\times10^{-16}$ in the double-precision projection diagnostic. The reference and trial stages meet different multiplier cutoffs at the 4/5 comparison, so rank and row-space diagnostics are needed before attributing the difference to the radial matching equation or shift dynamics. The two-cell average-frame reference master rank reaches 23 at stage 15. The trial retains rank 24 through stage 22 in both frames. Its independent fixed metric and momentum data leave the constraint space at stages 6 and 7, respectively. This distinguishes reachability of the sampled master field from preservation of those particular phase-space data.
+
+The separated two-cell average-frame tests isolate the role of the initial row space. Removing just the shift rows leaves the allowed multiplier image unchanged and recovers all 18 rows at stage 1. Its stage-4 row count is 73, below the 74 of the reference at stage 3, and its master rank remains 24 through stage 22. Removing just the shift multiplier channels leaves all the initial equations in place. Its master rank first decreases to 23 at stage 15 and reaches 16 at stage 22. The sampled master-rank effect of the combined omission can therefore occur with the original multiplier image.
+
+🟢 [Done] Report the largest discarded and smallest retained multiplier singular values at every preservation step, together with an upper bound for discarded preservation-row singular values and the smallest retained value. A diagnostic run can use `--uniform-multiplier-cutoff 1e-6` or `1e-8` to keep the cutoff fixed under the stage offset. The uniform-cutoff run exports a homogeneous history and excludes source compatibility export and packet calculation.
+
+In the average frame, a uniform multiplier cutoff of $10^{-6}$ reproduces the 76/75 row counts at stages 4/5. The reference has no multiplier singular value between $10^{-8}$ and $10^{-6}$ on entry to stage 4. On entry to reference stage 5 and stage 6, it discards singular values $2.27\times10^{-7}$ and $4.53\times10^{-8}$, respectively. The stage-4 exception alone does not explain the inclusion failure.
+
+🟢 [Done] Locate the first measured inclusion failure in both frames. The archived 45-digit histories give multiplier inclusion and stage-0/1 constraint inclusion defects below $7\times10^{-16}$ in the double-precision comparison. At stages 2/3, the constraint defect is $1.1762\times10^{-6}$, followed by $3.7495\times10^{-3}$ at stages 3/4 and 1 at stages 4/5. The reference multiplier map entering stage 2 has a singular value of $1.9136\times10^{-7}$.
+
+🟢 [Done] Independently replay the homogeneous recurrence by full SVD with QR reorthogonalization from the archived initial rows, drift and multiplier image. The two archived drifts coincide in each common chart. At a uniform multiplier cutoff of $10^{-6}$, the replay reproduces the 45-digit inclusion defects. At $10^{-8}$, the largest inclusion defect through stages 15/16 is $3.15\times10^{-12}$ in the average frame and $2.93\times10^{-11}$ in the inner frame. The preservation-row cutoff stays at $10^{-6}$. Reproduce this sensitivity test with `--compare-homogeneous-replays REFERENCE TRIAL --history-offset 1 --max-stage 16`.
+
+🟠 [Next] Recompute the full two- and three-cell constraint histories in multiprecision with the weak multiplier directions resolved at every stage. Compare the sampled master rank, the independent phase data and the homogeneous closure with further cutoff and mesh changes. The double-precision replay establishes cutoff sensitivity of the row-space mismatch. Whether the radiative mode survives the completed ADM constraint chain, and its consequences for the physical measure and amplitude, remain open.
+
+### Uniform multiplier cutoff through closure
+
+🟢 [Done] Add a uniform $10^{-10}$ multiplier cutoff for comparison with $10^{-8}$. Keep the preservation-row cutoff at $10^{-6}$ and retain the original ADM equations and multiplier image. The archive comparison reports both terminal row-space projection defects. Reaching the stage limit alone does not establish closure.
+
+For each of $N=2,3$ radial cells per side, assemble at 55 decimal digits and use `--cells N --digits 55 --full-lapse --common-chart --max-stage 120 --homogeneous-audit --radial-profiles --profile-count 8 --packet-observable bulk-master --primary-charge-basis` with the fixed degree-six profile coefficients and `--uniform-multiplier-cutoff 1e-8` or `1e-10`. Archive each run with `--save-homogeneous-history`. Compare homogeneous closure, the two orthogonal row-space projection defects, the rank of the reachable bulk master field, and the projection residuals of the independently reconstructed metric and charge-completed momentum. A rank on the reachable field allows all compatible lifts and is a separate test from satisfying the constraints with a given phase-space representative.
+
+🟢 [Done] Add `--exact-products` for the long homogeneous runs. The dot products of represented dyadic entries accumulate as integers and round once at the working precision. Float SVD and pivoted QR suggest subspaces, which are accepted only after multiprecision residual and rank bounds. The full multiprecision eigensystem or SVD remains available if a candidate fails the checks. On the archived two-cell average-frame operators, the first five preservation stages match the ordinary 55-digit path in row count and have row-space projection defects below $3.4\times10^{-52}$.
+
+🟢 [Done] Close the two-cell average-frame homogeneous chain at uniform multiplier cutoff $10^{-8}$. Stage 73 adds no row, leaving 141 independent rows, multiplier rank 13, and a preservation residual of $2.74\times10^{-47}$. The bulk master rank is 24 initially, first falls to 23 at stage 26, and reaches zero at stage 72. The norm of the terminal restricted master map relative to its ambient norm is $2.59\times10^{-16}$. The independent metric and charge-completed momentum first fail at stages 6 and 7. Their terminal relative residuals are 0.1930 and 0.9990. The largest discarded multiplier singular value is bounded by $1.17\times10^{-49}$ along this chain, and the smallest retained value is $1.91\times10^{-7}$. Both cutoffs lie inside the measured gap at every stage.
+
+The independent two-cell average-frame run at uniform $10^{-10}$ also closes at stage 73 with 141 rows, multiplier rank 13, and zero bulk master rank. The operator closure residual is $1.66\times10^{-47}$ and the terminal restricted master norm is unchanged at $2.59\times10^{-16}$ relative to the ambient map.
+
+🟢 [Done] Close the two-cell inner-frame homogeneous chain at uniform $10^{-8}$. It also stops at stage 73 with 141 rows, multiplier rank 13, and zero bulk master rank. Its operator closure residual is $2.06\times10^{-47}$. The metric and charge-completed momentum fail at the same stages and with the same reported residuals as in the average frame. The largest discarded multiplier singular value is bounded by $6.52\times10^{-50}$ and the smallest retained value is $1.91\times10^{-7}$. The gap contains both cutoffs at every stage.
+
+🟢 [Done] The two-cell terminal row transport defect is $5.07\times10^{-47}$ and the affine transport defect is $1.04\times10^{-35}$ in the 55-digit comparison. The fixed signed degree-six source has an unscaled compatibility residual of $8.80\times10^{-8}$ in each frame, below the existing $10^{-6}$ affine criterion. The terminal geometric source column alone has residual $6.20\times10^{11}$.
+
+🟢 [Done] Close the three-cell average-frame homogeneous chain at $10^{-8}$. Stage 105 adds no row, leaving 197 constraints, multiplier rank 13 and operator residual $5.32\times10^{-11}$. The sampled master rank drops from 36 to zero, with terminal relative map norm $1.63\times10^{-13}$. The independent metric and charge-completed momentum first fail at stages 6 and 7 and have terminal relative residuals of 0.1930 and 0.9992. The multiplier spectrum stays separated across the two cutoffs throughout this chain. Its largest discarded singular value is bounded by $2.56\times10^{-11}$, and its smallest retained value is $8.81\times10^{-7}$.
+
+🟢 [Done] The independent three-cell inner-frame run at $10^{-10}$ also closes at stage 105 with 197 rows, multiplier rank 13, and zero bulk master rank. Its terminal map norm and the two independent phase-data results agree with the average frame at the reported precision. The operator residual is $5.32\times10^{-11}$. The largest discarded multiplier singular value is bounded by $2.56\times10^{-11}$ and the smallest retained value is $8.81\times10^{-7}$. Since the retained spectral projector is unchanged for either cutoff at every stage of both runs, the result is stable over this interval for each frame.
+
+🟢 [Done] The direct three-cell inner-frame run at $10^{-8}$ confirms the same stage 105 closure and phase-data results. Its terminal constraint subspace agrees with the $10^{-10}$ run to $6.86\times10^{-16}$ in the archived projection comparison. The multiprecision terminal transport defects between frames at $10^{-8}$ are $3.26\times10^{-24}$ for the rows and $9.94\times10^{-10}$ for the affine right-hand sides. On both meshes the first failure stage of the independent metric is 6 and that of the charge-completed momentum is 7. The sampled bulk master field retains some reachable directions at those stages, since a field can also be represented by other lifts.
+
+🟢 [Done] Evaluate the fixed signed source in both three-cell frames at $10^{-8}$ and independently in the inner frame at $10^{-10}$. The weighted affine compatibility residual is 0.149225738913 in all three evaluations, above the $10^{-6}$ criterion. Thus this source fails the joint compatibility requirement on the three-cell mesh even though the homogeneous chain closes.
+
+🟢 [Done] Implement `--rational-mesh` for the controlled knot comparison. Construct the radial nodes as integer ratios $i/3$ and the squared spline knots as $i^2/9$. Convert each ratio directly to working precision. Use the same nodes in the quadrature limits and collar primitives, and the same squared knots in the tensor and lapse/shift spline families. The binary-node mode remains available for the matched control.
+
+The archived binary-node inner-frame compatibility map has Frobenius norm $3.82\times10^{15}$. Its absolute fixed-source residual of 0.149 corresponds to $\|Cw\|/(\|C\|_{\mathrm F}\|w\|)=3.91\times10^{-17}$. Keep the absolute residual as the acceptance criterion and record the normalized value to measure amplification. A two-cell dyadic-node control gives identical radial Gram factors through both assembly paths.
+
+Use the 55-digit, $10^{-8}$ run above with `--cells 3 --rational-mesh --exact-products --max-stage 270` and the original eight `--profile-weights`. The two gauges can be run separately with `--audit-frame average` and `--audit-frame inner` and separate `--save-homogeneous-history` paths. The degree-six weights retain the zero coefficient of $P_7$.
+
+🟢 [Done] Close both rational-node chains at stage 105 with 197 independent rows and multiplier rank 13. The operator residuals are $7.59\times10^{-45}$ and $1.50\times10^{-44}$ in the average and inner frames. The maximum bidirectional row-space projection defect across the archived common-coordinate stages is $6.92\times10^{-16}$. The sampled master field still drops from rank 36 to zero by stage 104. The independent metric and charge-completed momentum still fail at stages 6 and 7.
+
+🟢 [Done] Isolate the effect of binary knot rounding with the signed source held fixed. The completed source shift Ward residual falls from order $10^{-16}$ to order $10^{-54}$. The terminal signed-source residual falls from 0.149225738913 to 0.0197544279229 in both frames, a reduction of about 87 percent. The terminal compatibility-map norm remains $3.82\times10^{15}$, and the normalized residual falls to $5.18\times10^{-18}$. The rational-node result remains above the absolute $10^{-6}$ criterion.
+
+### Terminal ADM compatibility of the fixed source
+
+The spatial metric source on each face is the sum of the angular curvature row and the radial proper-distance primitive. The same collar integrand supplies the normal embedding source. For each Legendre mode, assemble these terms as $S_k$ in the configuration space before the lapse projection. If $T$ maps the lapse tangent space to the original configuration and $q$ selects the configuration from phase space, the source covector is $q^{\mathsf T}T^{\mathsf T}S_k$. Its Hamiltonian vector is $F_k=Jq^{\mathsf T}T^{\mathsf T}S_k$ for the canonical Poisson matrix $J$. The drift $D=JH$ uses the ADM Hessian, including bulk spatial, embedding, kinetic and shift-momentum terms. The initial rows on the lapse tangent space impose the null kinetic momenta, shift equations and their primary momenta, dressed frame charges, matching and the chosen gauge. The allowed multiplier image $M$ is generated by the physical primary rows before gauge fixing. Both sectors are pulled back to the common chart.
+
+For one source take $v=(\sin \pi t,\cos \pi t)^{\mathsf T}$, $K=\bigl(\begin{smallmatrix}0&\pi\\-\pi&0\end{smallmatrix}\bigr)$, and $Cz+Qv=0$, where $C$ has orthonormal rows. Write $\dot z=Dz+M\lambda+Bv$ with $B=(F_k,0)$. If $P$ projects onto the orthogonal complement of the retained image of $CM$, differentiating the constraints eliminates the freely chosen multipliers. Substituting $z=-C^{\mathsf T}Qv+y$ with $Cy=0$ gives
+
+$$
+PCD(I-C^{\mathsf T}C)y + P(CB+QK-CD C^{\mathsf T}Q)v=0.
+$$
+
+The first term generates additional homogeneous constraints until its retained rank is zero. At closure the sine and cosine coefficients of the second term must vanish for the fixed linear combination of sources. Each newly retained left singular mode of the first term propagates the corresponding component of the second term into the next affine row, with both divided by the same singular value. The implementation separately evaluates the terminal condition from the assembled ADM drift, drive, and particular state.
+
+The same derivation gives a linear functional of the original ADM source before any harmonic rows are introduced. Encode the sine and cosine columns as $\widehat Q=Q_{\sin}+iQ_{\cos}$. Let $W_j$ map $F_k$ to $\widehat Q$ at stage $j$, and let $L_j$ be the row block of retained left singular vectors divided by their singular values. Starting with $W_0=0$, define
+
+$$
+U_j=P_j C_j + P_j(i\pi I-C_j D C_j^{\mathsf T})W_j,\qquad
+W_{j+1}=\begin{pmatrix}W_j\\ L_j U_j\end{pmatrix}.
+$$
+
+At closure $A_k=(\operatorname{Re}U_jF_k,\operatorname{Im}U_jF_k)^{\mathsf T}$, with each component stacked over the constraint rows. Thus the signed scalar in the next test is obtained by applying this terminal functional to $Jq^{\mathsf T}T^{\mathsf T}\sum_k S_kw_k$. All $W_j$ and $U_j$ depend on the homogeneous ADM constraints and drift. The source weights enter only through the final linear combination.
+
+🟢 [Done] Extract the dominant signed combination from the baseline rational-node archive. Let $A_k$ be the stacked terminal sine and cosine column for mode $k$ and set $\beta_k=A_0^{\mathsf T}A_k/\|A_0\|^2$. Then the component along $A_0$ is $\|A_0\|\sum_k\beta_kw_k$. The two frames give $\|A_0\|=3.72947851832290\times10^{15}$ and $\sum_k\beta_kw_k=5.29683381359146\times10^{-18}$ for the fixed weights. The component orthogonal to $A_0$ has norm below $5.4\times10^{-41}$ in the baseline archives. The obstruction lies in the cosine component at the reported precision.
+
+🟢 [Done] Implement an independent Gauss–Legendre order override with `--quadrature-order`. The default for eight profiles stays at 20 nodes per interval. Compare $(55,20)$ decimal digits and nodes with $(70,20)$ and $(55,28)$ while holding the rational mesh, collar, source weights and rank cutoffs fixed.
+
+The Gram, bulk spatial and bulk smearing integrands are piecewise polynomials in $r$. Quartic splines in $r^2$ give terms of degree at most 26 in these assemblies after cancellation of the factor $r^2$ against the spatial Hessian denominator. The proper-distance primitive integrates a polynomial on each split interval. Both quadrature orders cover these polynomial degrees. The remaining source integration includes inverse powers of $r$ on the collar, so its convergence still needs the independent order check.
+
+🟢 [Done] Evaluate the terminal ADM condition in both frames for each independent refinement. The direct particular-state evaluation agrees with the accumulated terminal forcing to $9.32\times10^{-40}$ or better at $(55,28)$ and $6.94\times10^{-55}$ or better at $(70,20)$ in the matrix norm. The retained constraint chain closes at stage 105 in all four runs with 197 rows and multiplier rank 13. The terminal archived row spaces of the two frames agree to $6.82\times10^{-16}$ in the bidirectional projection diagnostic for each refinement.
+
+| Decimal digits | Gauss nodes | Homogeneous residual, average / inner | Fixed-source residual, both frames | Terminal master rank |
+|---:|---:|---:|---:|---:|
+| 55 | 20 | $7.59\times10^{-45}$ / $1.50\times10^{-44}$ | 0.01975442792291574709 | 0 |
+| 70 | 20 | $3.99\times10^{-60}$ / $3.34\times10^{-59}$ | 0.01975442792291574709 | 0 |
+| 55 | 28 | $1.61\times10^{-44}$ / $4.20\times10^{-44}$ | 0.01975442792291574709 | 0 |
+
+🟢 [Done] The largest change from the baseline fixed-source norm is $6.13\times10^{-40}$ under precision refinement and $2.40\times10^{-32}$ under quadrature refinement. The nonzero signed cosine combination persists. This identifies an incompatibility between the fixed profile and the retained finite-mesh ADM equations at the tested cutoffs. The independent metric and charge-completed momentum still fail at stages 6 and 7. The relative norm of the terminal sampled master map is below $2\times10^{-16}$ in every run.
+
+### Nested radial and constraint-space refinement
+
+🟢 [Done] Add a nested rational four-cell mesh per face by preserving the three-cell nodes and inserting $5/6$ in the inner face and $7/6$ in the outer face. Both inserted nodes lie outside the collar $[7/8,9/8]$. The old spline pieces restrict to the subdivided elements, so the coarse lapse and shift spaces embed in the new test spaces with the same endpoint conditions and continuity. This keeps all test breaks on the tensor mesh.
+
+Use the three-cell archive as the $(3,3)$ reference, with the first count denoting tensor cells and the second lapse and shift test cells per face. Compare it with $(4,3)$ to isolate tensor refinement at fixed tests. Compare $(4,3)$ with $(4,4)$ to isolate test-space refinement at fixed tensor mesh. Assemble both new configurations with `--cells 4 --rational-mesh --nested-four --test-cells 3` or `--test-cells 4`, 55 decimal digits, 20 Gauss nodes, and the existing multiplier and preservation-row cutoffs. Keep the degree-six source coefficients and collar fixed.
+
+🟢 [Done] Verify the test-space inclusion in the assembled functions. A sampled fit using the values and derivatives of the coarse tests gives relative residuals $1.16\times10^{-15}$ for the lapse space and $1.50\times10^{-15}$ for the shift space. The lapse and shift dimensions increase from $(13,38)$ to $(17,50)$. The norms of the lapse-restricted shift Hessian are $1.27\times10^{-53}$ for $(4,3)$ and $1.21\times10^{-53}$ for $(4,4)$, consistent with retaining the existing multiplier treatment. The corresponding kinetic nullities are 12 and 16.
+
+For each closed chain, split its archived terminal compatibility map into sine and cosine blocks. Apply the same coefficient vector before taking either norm. Record the absolute cosine norm for comparison with the previous source criterion and the map-normalized cosine norm to track changes in the amplification through preservation. Compare the sampled master rank and the independent phase-data residuals separately.
+
+🟢 [Done] Close the $(4,3)$ chains at stage 137 in both frames with 229 independent rows and multiplier rank 13. The sampled master field drops from rank 48 to 4. The fixed-source cosine norm is $1.33031383956\times10^{17}$ in each frame, while the sine norm is below $4.2\times10^{-23}$. The leading compatibility column has norm $3.33\times10^{20}$ and its oriented normalized source coefficient is $3.99831\times10^{-4}$. Both the amplification and the normalized mismatch grow from the $(3,3)$ reference when the tensor mesh is refined at fixed tests.
+
+🟢 [Done] Close the $(4,4)$ chains at stage 137 in both frames with 253 independent rows and multiplier rank 13. The sampled master field drops from rank 48 to zero, with a terminal relative map norm of $4.63\times10^{-16}$. The fixed-source cosine norm is $1.39963671124\times10^{17}$ in each frame and the sine norm is below $3.9\times10^{-25}$. The independent metric and charge-completed momentum first fail at stages 6 and 7 for both four-cell settings. The two frames agree in the terminal bidirectional row-space projection to $1.12\times10^{-15}$ for $(4,3)$ and $8.39\times10^{-16}$ for $(4,4)$.
+
+| Tensor / test cells per face | Closure stage | Independent rows | Sampled master rank | Fixed-source cosine norm | Signed coefficient relative to the zeroth cosine column |
+|---|---:|---:|---:|---:|---:|
+| 3 / 3 | 105 | 197 | 0 | $1.97544\times10^{-2}$ | $5.29683\times10^{-18}$ |
+| 4 / 3 | 137 | 229 | 4 | $1.33031\times10^{17}$ | $3.99831\times10^{-4}$ |
+| 4 / 4 | 137 | 253 | 0 | $1.39964\times10^{17}$ | $3.99831\times10^{-4}$ |
+
+🟢 [Done] Separate the two refinement effects on the signed cosine equation. With fixed tensor cells, the normalized coefficient vector $\beta$ changes by less than $1.17\times10^{-54}$ in either frame. The increase in the absolute source norm by a factor of 1.05211 follows the increase of the zeroth cosine column from $3.32719\times10^{20}$ to $3.50057\times10^{20}$. The test-space refinement removes the four reachable sampled directions while preserving the normalized source compatibility equation at the measured precision.
+
+### Classification of the four sampled master directions
+
+🟢 [Done] Use the archived terminal constraints to restrict the canonical form. For an orthonormal tangent basis $N$ with $CN=0$, calculate $\Omega_N=N^{\mathsf T}J^{-1}N$. On the average frame the $(4,3)$ tangent has dimension 109 and symplectic rank 34, while the $(4,4)$ tangent has dimension 101 and symplectic rank 2. These ranks describe the full homogeneous phase space after quotienting its characteristic kernel.
+
+🟢 [Done] Add a phase-coordinate snapshot and an independent projection of the extra tests. Reassemble the coarse chart and verify its initial row space and Hamiltonian drift against the archive. In those coordinates export the fine lapse on the metric and on its velocity. For the fine shift row, differentiate the kinetic Legendre transform with respect to a fine shift at the coarse state, retaining the mixed fine/coarse shift Hessian. Restrict these covectors to $N$ and compare the sampled master map on their kernels. Test whether the master map annihilates the characteristic kernel of $\Omega_N$ before interpreting a bracket of the sampled observables.
+
+🟢 [Done] Evaluate the direct projections in both frames at coarse closure. The master map has four independent gauge-invariant components, with characteristic restriction below $1.47\times10^{-14}$ and reduced mutual bracket norm below $1.47\times10^{-14}$. Its restricted row space and that of the fine lapse metric tests agree to $6.19\times10^{-14}$ in the bidirectional projection. The mixed fine/coarse shift Hessian has norm $1.35\times10^{-53}$.
+
+| Added tests on the closed coarse tangent | Restricted test rank | Remaining sampled master rank |
+|---|---:|---:|
+| Lapse on the metric | 4 | 0 |
+| Lapse on the metric velocity | 4 | 4 |
+| Shift | 12 | 4 |
+| Lapse on the metric and velocity | 8 | 0 |
+| Both lapse tests and shift | 16 | 0 |
+
+Reproduce the direct projection with an archived $(4,3)$ state for each gauge and a matching coarse snapshot produced with `--project-refined-tests --max-stage 0`. Pass the snapshot and the average and inner closure archives in that order to `experiments/einstein_terminal_sector_projection.py`.
+
+🟢 [Done] Close the two single-sector chains in the average frame using `--refine-test-sector lapse` and `--refine-test-sector shift` with `--nested-four --test-cells 3`. Keep the source and tensor mesh fixed, using 55 digits, 20 Gauss nodes, and multiplier cutoff $10^{-8}$. Both homogeneous chains close at stage 137. Lapse refinement gives 233 independent rows and sampled master rank zero. Shift refinement gives 253 independent rows and sampled master rank four, with the terminal relative master-map norm unchanged at 0.273 to the reported precision.
+
+🟢 [Done] Match the canonical ranks from the direct projections to those from the full chains. On the coarse quotient the additional normalized test rows are invariant along the characteristic directions to $1.11\times10^{-15}$ and their joint reduced bracket norm is below $2.38\times10^{-16}$ in both frames. The eight independent lapse metric and velocity tests and the twelve shift tests span sixteen joint rows. The measured symplectic ranks after imposing lapse, shift or both are respectively 18, 10 and 2. The single-sector closure computations reproduce the first two ranks in the average gauge. The signed-source residuals are $1.39963\times10^{17}$ for lapse refinement and $1.33031\times10^{17}$ for shift refinement.
+
+| Four-cell test configuration | Symplectic rank | Sampled master rank |
+|---|---:|---:|
+| Coarse lapse and shift | 34 | 4 |
+| Refined lapse only | 18 | 0 |
+| Refined shift only | 10 | 4 |
+| Refined lapse and shift | 2 | 0 |
+
+🟠 [Next] Trace the four independent fine-lapse metric rows to the original bulk lapse smearing functions. Check the corresponding relation between lapse moments and the master field on a second rational tensor mesh and with the shift trial space held fixed.
+
+### Relational tests for conformal structure and physical scale
+
+🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
+
+🟢 [Done] Verify a local retarded-response difference in the shared-vacuum control. For the real one-excitation Hamiltonian $H_1$ and Hermitian bond operators $X_x$ that create a unit excitation from the vacuum, $i\langle[X_x(t),X_y]\rangle=-2\operatorname{Im}(e^{-iH_1t})_{xy}$ for $t>0$ and $\hbar=1$. For distinct bonds this is zero in the projector model. For nearest neighbors with hopping matrix element $-J$ it starts at $-2Jt+O(t^3)$. The identical vacuum, including all its equal-time reductions, therefore allows different retarded responses even before taking a continuum limit.
+
+🟠 [Next] Test causal reconstruction from dynamics. Use the existing bond-projector and positive-hopping Hamiltonians as a shared-vacuum control, measuring the retarded commutator $i\theta(t)\langle[A_x(t),B_y(0)]\rangle$ with a local bond excitation and a common time unit. The hopping control has a quadratic band edge at gap closure. Test the relativistic common-cone hypothesis in a candidate with propagating gapless clock and matter probes. Control operator overlap, volume, lattice spacing and time units. Require the same limiting cone after one common clock calibration. [Bravyi, Hastings and Verstraete](https://arxiv.org/abs/quant-ph/0603121)
+
+🟠 [Next] Test conformal scale against a physical clock and ruler. Introduce a nondynamical positive reference scale $\chi$ as a diagnostic, with $g_{\mu\nu}\mapsto e^{2\sigma}g_{\mu\nu}$ and $\chi\mapsto e^{-\sigma}\chi$. The metric $\bar g_{\mu\nu}=(\chi/\chi_*)^2g_{\mu\nu}$ is invariant for fixed reference value $\chi_*$. Define the sphere, collar and fixed generalized volume using $\bar g$ in the scale-redundant version of the test. Compare a simultaneous rescaling of $g$ and $\chi$ with a variation that changes $\bar g$ at fixed $\chi$. Derive the scale Ward identity from the same regulated bulk and boundary action, including any explicit breaking terms. Match the Ward residual and the independent physical response before proposing a dynamical scale field. This test uses the Einstein branch and its existing fixed-volume controls.
+
+For a clock variable held Weyl-inert, the local bulk test uses the functional-density combination $2g_{\mu\nu}\,\delta\Gamma/\delta g_{\mu\nu}-\chi\,\delta\Gamma/\delta\chi$. Vary the boundary terms and regulator as well. Check the identity first for a compactly supported scale variation and then for one that reaches the collar, keeping physical boundary data fixed. Compare elapsed clock periods and ruler lengths in dimensionless units when identifying physical scale changes.
+
+🔴 [Later] Test the inertial response of a localized wave packet with the same Hamiltonian that defines the causal cone. Determine the small-momentum dispersion and response to a conserved gravitational source using independently fixed clock and ruler units. Compare inertial and gravitational coupling via the soft-source response for more than one probe. Keep cosmology after these tests, where any expansion claim must be expressed through dimensionless clock and ruler observables.
 
 ## Established results
 

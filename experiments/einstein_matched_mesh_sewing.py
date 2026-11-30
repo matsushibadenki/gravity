@@ -41,7 +41,7 @@ def collar_anchor_coefficient(lower=.875, upper=1.125):
     return (upper-lower)/2*np.dot(weights,48*(1-64*(radius-1)**2)/radius**3)
 
 
-def assemble(edges, vector, lapse, *, trace_radius=1., tensor_continuity=1, verify_generators=False, sample_regions=None):
+def assemble(edges, vector, lapse, *, trace_radius=1., tensor_continuity=1, verify_generators=False, sample_regions=None, compensated=False, gram_digits=0):
     shape = splines(edges, tensor_continuity)
     n = len(shape.c)*4
     samples = []
@@ -52,13 +52,30 @@ def assemble(edges, vector, lapse, *, trace_radius=1., tensor_continuity=1, veri
     scalar = np.zeros((lapse.c.shape[1],n))
     trace_gauge = np.zeros_like(scalar)
     source = np.zeros(n)
+    corrections = {id(array):np.zeros_like(array)
+                   for array in (kinetic,spatial,shift,scalar,trace_gauge,source)}
+
+    def accumulate(total, term):
+        if compensated:
+            error = corrections[id(total)]
+            adjusted = term-error
+            rounded = total+adjusted
+            error[:] = (rounded-total)-adjusted
+            total[:] = rounded
+        else:
+            total += term
+
     nodes, weights = leggauss(20)
     for lo, hi in zip(edges[:-1], edges[1:]):
         for r, w in zip((lo+hi+(hi-lo)*nodes)/2, (hi-lo)*weights/2):
             sample_radii.extend([r]*4)
             components = tensor_rows(shape,r)[0]
             samples.append(np.sqrt(w*.8*r*r)*np.sqrt([1,12,2,12])[:,None]*components)
-    root = np.linalg.qr(np.vstack(samples), mode="r").T
+    if gram_digits:
+        from einstein_multiplier_precision import check_spline_gram
+        root = check_spline_gram(edges,shape,gram_digits)
+    else:
+        root = np.linalg.qr(np.vstack(samples),mode="r").T
     def white(rows):
         return solve_triangular(root, rows.T, lower=True).T
 
@@ -73,17 +90,17 @@ def assemble(edges, vector, lapse, *, trace_radius=1., tensor_continuity=1, veri
                 return (amplitudes*np.array([1,12,2,12]))@components
             mass = components.T@(np.array([1,12,2,12])[:,None]*components)
             factor = w*.8*s
-            kinetic += 32*factor*(mass-np.outer(h+2*c,h+2*c)/2)
+            accumulate(kinetic,32*factor*(mass-np.outer(h+2*c,h+2*c)/2))
             spatial_form = (np.outer(rc-h,rc-h)/2+6*np.outer(rc-h,b)-3*np.outer(rd,rd)
                             +12*np.outer(rd,b-d)+2*np.outer(h,c+3*d)
                             +6*np.outer(b,b)-6*np.outer(d,d))
-            spatial -= w*.8*(spatial_form+spatial_form.T)/16
+            accumulate(spatial,-w*.8*(spatial_form+spatial_form.T)/16)
             # Same test functions evaluated independently on each region.
             v, vs = vector(s), vector(s,nu=1)
             zero = np.zeros_like(v)
             f_shift = np.column_stack([2*v+4*s*vs,v+s*vs,-v,v])
             g_shift = np.column_stack([6*s*v+4*s*s*vs,s*v,2*s*v,zero])
-            shift += factor*angular(np.vstack([f_shift,g_shift]))
+            accumulate(shift,factor*angular(np.vstack([f_shift,g_shift])))
             f, fs, fss = lapse(s), lapse(s,nu=1), lapse(s,nu=2)
             lap = s*(14*fs+4*s*fss)
             # Hessian of f(r^2) Y_cart minus the Cartesian trace.
@@ -92,8 +109,8 @@ def assemble(edges, vector, lapse, *, trace_radius=1., tensor_continuity=1, veri
             if verify_generators:
                 generators.append(np.sqrt(factor*np.array([1,12,2,12]))[:,None]
                                   *np.vstack((amps,f_shift,g_shift)).T)
-            scalar += factor*angular(amps)
-            trace_gauge += factor*np.outer(-2*lap,h+2*c)
+            accumulate(scalar,factor*angular(amps))
+            accumulate(trace_gauge,factor*np.outer(-2*lap,h+2*c))
         # Proper-distance source with zeta(1)=0. Its support can cross
         # integration elements. Integrate the radial primitive piecewise.
         lower, upper = max(.875,lo), min(1.125,hi)
@@ -105,8 +122,8 @@ def assemble(edges, vector, lapse, *, trace_radius=1., tensor_continuity=1, veri
                 for a,e in zip(path[:-1],path[1:]):
                     for x,vw in zip((e+a+(e-a)*nodes)/2,(e-a)*weights/2):
                         primitive += vw*tensor_rows(shape,x)[0][0]
-                source += w*24*(1-64*(r-1)**2)/r**2*(
-                    components[2]+3*components[3]-np.sign(r-1)*primitive/r)
+                accumulate(source,w*24*(1-64*(r-1)**2)/r**2*(
+                    components[2]+3*components[3]-np.sign(r-1)*primitive/r))
     if verify_generators:
         targets = np.vstack(generators)
         coefficients = solve_triangular(root.T,np.vstack((scalar,shift)).T)
