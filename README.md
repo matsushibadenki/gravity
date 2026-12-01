@@ -234,6 +234,20 @@ QIEG studies whether entropy and spacetime geometry emerge from the same quantum
 
 - **Bulk lapse moments traced to inserted knots.** On two rational tensor subdivisions with the lapse and shift trial spaces fixed, four proper bulk lapse smearings reproduce the kernel of the sampled master map on the closed homogeneous tangent. The bidirectional defects are below $1.08\times10^{-15}$ in the average frame. The fixed signed source still fails terminal compatibility on both meshes. [Knot-moment check](roadmap.md#proper-lapse-moments-at-the-inserted-knots)
 
+- **Regular master data pass the initial bulk lapse test.** The scalar curvature vanishes for two independently reconstructed inner master profiles. The tensor Gram projection preserves all four knot moments because their lapse representatives belong to the tensor trial space. The profile outside that space acquires a seam mismatch, so its subsequent junction and time-preservation checks remain open. [Initial-data calculation](experiments/einstein_lapse_initial_data.py)
+
+- **Seam-matched master data and preservation.** With the seam traces matched, the two regular time-symmetric lifts pass the primary charge and flux conditions on both meshes. The first rejecting row is at stage 6 and contracts with the bulk spatial Hamiltonian. The sampled profiles remain reachable through stage 49 using the coarse tests. Imposing the four extra lapse moments moves the first rank loss to stage 42, with no further rank change from their first time derivatives. [Preservation audit](roadmap.md#preservation-of-seam-matched-master-initial-data)
+
+- **Erased clock record in a free-boson interval.** Rod-label and proper-arclength identifications give the same negative continuum extrapolation of the second Rényi response gap within the tested errors. Retaining four effective matter modes in a quantum filter narrows the finite-grid von Neumann bounds by 56 and 52 percent for one and three auxiliary clock modes, respectively. Both bounds still include zero. [Multimode calculation](experiments/free_boson_clock_ensemble.py)
+
+- **Signed von Neumann response.** A common-reference calculation bounds the occupation tail and verifies a negative response on three retained matter modes under both interval identifications at $a=1/64$ and $1/128$, with one and three auxiliary clock modes. The uncertainty from the remaining matter modes leaves the full response sign open. [Signed response calculation](experiments/free_boson_clock_entropy_response.py)
+
+- **Joint projection of all interval modes.** A shared Gaussian reference defines a ranked Fock projection and an energy bound on its complement. The full response intervals narrow at $a=1/32$ and $1/64$. Fixed rank 512 gives wider intervals than the earlier four-matter-mode filter at $a=1/128$, and the full sign is open. [Joint projection calculation](experiments/free_boson_clock_joint_loss.py)
+
+- **Pooled-density projection.** Selecting a common eigenspace inside a larger energy basis reduces the full response interval widths at fixed retained rank. At $a=1/64$ and rank 512, enlarging the candidate from 768 to 1024 gives a further 21 percent reduction with three auxiliary clock modes. At $a=1/128$, the earlier four-matter-mode intervals remain narrower, and both methods give intervals containing zero. [Candidate comparison and tail diagnostics](roadmap.md)
+
+- **Paired source-endpoint tail.** Bounds on the difference of complementary entropies narrow the full response interval by 21 and 42 percent at $a=1/128$ with one and three auxiliary clock modes, respectively, compared with separate Gibbs bounds in the same candidate space. The remaining uncertainty is dominated by the pinching loss and still permits both signs. [Paired-tail calculation](experiments/free_boson_clock_paired_tail.py)
+
 ## Open problems
 
 - Recompute multiprecision ADM closure with the weak multiplier directions resolved. Determine which radiative and flux data survive smooth gluing before choosing a physical endpoint packet. [Current preservation checks](roadmap.md#boundary-evolution-of-independent-radiative-data)

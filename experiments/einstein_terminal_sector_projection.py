@@ -6,6 +6,41 @@ from pathlib import Path
 import numpy as np
 
 
+def replay_compact(history_archive, control_archive):
+    """Replay a fitted state in the same canonical chart with a different row basis."""
+    from einstein_multiplier_precision import audit_compact_preservation
+
+    replayed = False
+    for frame in ("average", "inner"):
+        prefix = f"{frame}_"
+        state_key = prefix + "compact_state"
+        if state_key not in control_archive or prefix + "rows_0" not in history_archive:
+            continue
+        for name in ("drift", "poisson"):
+            key = prefix + name
+            if not np.array_equal(history_archive[key], control_archive[key]):
+                raise ValueError(f"{frame} archives disagree on the canonical {name} matrix")
+        for name in ("rows_0", "flow"):
+            key = prefix + name
+            first, second = history_archive[key], control_archive[key]
+            if name == "flow":
+                first, second = first.T, second.T
+            defect = max(np.linalg.norm(first - (first @ second.T) @ second),
+                         np.linalg.norm(second - (second @ first.T) @ first))
+            if defect > 1e-10:
+                raise ValueError(f"{frame} archives disagree on the {name} subspace")
+            print(f"Compact archive match ({frame}) {name}: {defect:.9g}")
+        stem = prefix + "rows_"
+        stages = sorted(int(name.removeprefix(stem)) for name in history_archive.files
+                        if name.startswith(stem))
+        history = [(history_archive[f"{stem}{stage}"], None) for stage in stages]
+        audit_compact_preservation(history, control_archive[prefix + "master"],
+                                   control_archive[state_key], frame)
+        replayed = True
+    if not replayed:
+        raise ValueError("no matching frame with a fitted compact state")
+
+
 def null_space(rows, cutoff):
     _, singular, right = np.linalg.svd(rows, full_matrices=True)
     rank = np.count_nonzero(singular > cutoff)
@@ -105,8 +140,46 @@ if __name__ == "__main__":
     parser.add_argument("inner", type=Path, nargs="?")
     parser.add_argument("--trace-knots", action="store_true",
                         help="audit a terminal archive with the four jump moments")
+    parser.add_argument("--seam-controls", type=Path,
+                        help="replay seam-matched states from a matching ADM archive")
+    parser.add_argument("--compact-control", type=Path,
+                        help="replay the fitted compact state from a matching ADM archive")
     args = parser.parse_args()
     with np.load(args.snapshot, allow_pickle=False) as snapshot:
+        if args.compact_control:
+            with np.load(args.compact_control, allow_pickle=False) as controls:
+                replay_compact(snapshot, controls)
+            raise SystemExit
+        if args.seam_controls:
+            import mpmath as mp
+
+            from einstein_multiplier_precision import audit_seam_controls
+
+            with np.load(args.seam_controls, allow_pickle=False) as controls:
+                replayed = False
+                for frame in ("average", "inner"):
+                    prefix = f"{frame}_"
+                    if prefix + "seam_control_3" not in controls or prefix + "rows_0" not in snapshot:
+                        continue
+                    recorded = [name for name in controls.files if name.startswith(prefix + "rows_")]
+                    for key in recorded + [prefix + name for name in (
+                        "master", "flow", "drift", "refined_lapse_metric", "refined_lapse_velocity"
+                    )]:
+                        if key not in snapshot or not np.array_equal(controls[key], snapshot[key]):
+                            parser.error(f"seam control and terminal archives disagree on {key}")
+                    stages = sorted(int(name.removeprefix(prefix + "rows_"))
+                                    for name in snapshot.files if name.startswith(prefix + "rows_"))
+                    history = [(snapshot[f"{prefix}rows_{stage}"], None) for stage in stages]
+                    states = [(power, controls[f"{prefix}seam_control_{power}"]) for power in (3, 8)]
+                    refined = {name: mp.matrix(snapshot[prefix + "refined_" + name].tolist())
+                               for name in ("lapse_metric", "lapse_velocity")}
+                    drift = snapshot[prefix + "drift"]
+                    audit_seam_controls(history, states, refined, mp.eye(drift.shape[0]), drift,
+                                        snapshot[prefix + "flow"], snapshot[prefix + "master"], frame)
+                    replayed = True
+                if not replayed:
+                    parser.error("no matching frame with seam-matched controls")
+            raise SystemExit
         if args.trace_knots:
             for frame in ("average", "inner"):
                 if f"{frame}_rows_0" in snapshot:

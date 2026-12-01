@@ -294,7 +294,7 @@ def spline_values(knots, s, *, left_limit=False, second=False):
 
 
 def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=None,
-                      profile_count=4, bulk_master=False, quadrature_order=None):
+                      profile_count=4, bulk_master=False, quadrature_order=None, seam_controls=False, compact_control=False):
     """Independently assemble the radial Gram and kinetic trace blocks."""
     with mp.workdps(digits):
         if shape is None:
@@ -319,6 +319,18 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
         master_samples, master_test, master_control, smooth_control = [], [], [], []
         independent_metric = mp.zeros(dimensions,1)
         independent_momentum = mp.zeros(dimensions,1)
+        control_loads = {}
+        if seam_controls and edges[-1] == 1:
+            from einstein_lapse_initial_data import seam_matched_metric
+
+            control_loads = {power: (seam_matched_metric(edges, power), mp.zeros(dimensions, 1))
+                             for power in (3, 8)}
+        compact_loads = []
+        if compact_control and edges[-1] == 1:
+            from einstein_compact_master_momentum import compact_phase_profiles
+
+            compact = compact_phase_profiles()
+            compact_loads = [mp.zeros(dimensions, 1) for _ in range(4)]
         generators = mp.zeros(smearings.lapse_count+smearings.shift_count,dimensions) if smearings is not None else None
         order = quadrature_order or max(20, profile_count + 12)
         nodes, weights = mp.gauss_quadrature(order, "legendre")
@@ -366,6 +378,9 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
                             d_value = a_value/2
                             independent_metric += factor*(h_value*h+2*k*c)
                             independent_momentum += factor*(a_value*h+12*b_value*b+2*c_value*c+12*d_value*d)
+                    for metric, load_control in control_loads.values():
+                        hh, _, kk, _ = metric(r)
+                        load_control[:, :] = load_control + factor*(hh*h+2*kk*c)
                     diff = rc-h
                     form = (diff@diff.T/2+6*diff@b.T-3*rd@rd.T
                             +12*rd@(b-d).T+2*h@(c+3*d).T+6*b@b.T-6*d@d.T)
@@ -417,6 +432,23 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
                         profiles = mp.matrix([legendre])
                         profile_load += (collar*(curvature-mp.sign(r-1)*primitive/r))@profiles
                         profile_anchor += (2*collar/r)*profiles
+        if compact_loads:
+            # Resolve the compact bump separately from the polynomial action.
+            left, right = mp.mpf(1)/4, mp.mpf(3)/4
+            cuts = sorted({left, right, *(x for x in edges if left < x < right),
+                           *(mp.mpf(i)/32 for i in range(9, 24))})
+            for lo, hi in zip(cuts[:-1], cuts[1:]):
+                for point, weight in zip(nodes, weights):
+                    r = (lo+hi+(hi-lo)*point)/2
+                    s = r*r
+                    basis, _ = spline_values(knots, s)
+                    factor = (hi-lo)*weight*s*mp.mpf(".4")
+                    for load_control, (a, b, c, d) in zip(compact_loads, compact(r)):
+                        coefficients = (s*(a+2*c), a+6*b-c+6*d, s*(2*a+6*b), s*s*a)
+                        for i, value in enumerate(basis):
+                            if value:
+                                for j, coefficient in enumerate(coefficients):
+                                    load_control[4*i+j] += factor*value*coefficient
         root = mp.cholesky(gram)
         defect = mp.norm(root@root.T-gram)/mp.norm(gram)
         print(f"mp{digits} spline Gram Cholesky relative defect={mp.nstr(defect,8)}")
@@ -464,7 +496,9 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
             return (inertia, kinetic, trace, radial_deriv, joint if generators is not None else None,
                     charge_rows, energy, transform@spatial@transform.T, transform@(load+distance_load),
                     anchor, smearings.lapse_count, transform@load, transform@distance_load,
-                    transform@profile_load, profile_anchor, master_bulk)
+                    transform@profile_load, profile_anchor, master_bulk,
+                    {power: transform@load for power, (_, load) in control_loads.items()},
+                    [transform@load for load in compact_loads])
         return np.array(root.tolist(),dtype=float)
 
 
@@ -863,6 +897,27 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
             pushforward = chart if common_chart and label == "inner" else eye
             metric_control = pullback@q.T@tangent.T@independent_metric
             momentum_control = pullback@p.T@tangent.T@independent_momentum
+            if faces[0][16]:
+                seam_controls = []
+                for power, metric in faces[0][16].items():
+                    assert mp.norm(metric) > mp.mpf("1e-10")
+                    lifted = mp.zeros(tangent.rows, 1)
+                    lifted[:metric.rows, :] = metric
+                    coordinates = tangent.T @ lifted
+                    face_state = q.T @ coordinates
+                    state = pullback @ face_state
+                    seam_controls.append((power, state))
+                    print(f"Seam control p={power} ({label}): lapse projection="
+                          f"{mp.nstr(mp.norm(lifted - tangent @ coordinates), 8)}, "
+                          f"primary norms={[(name, mp.nstr(mp.norm(rows @ face_state), 8)) for name, rows in primary_groups]}")
+            if faces[0][17]:
+                references = []
+                for index, load in enumerate(faces[0][17]):
+                    lifted = mp.zeros(tangent.rows, 1)
+                    lifted[:load.rows, :] = load
+                    coordinates = tangent.T @ lifted
+                    references.append(pullback @ ((p if index % 2 else q).T @ coordinates))
+                compact_state = audit_compact_flow(initial, drift, flow, field, references, label)
             phase_controls = audit_independent_evolution(label, initial, drift, flow, field, control,
                                         metric_control, momentum_control, nq, count,
                                         primary_groups, pushforward)
@@ -872,7 +927,33 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
             raw_groups = [(name, group@pushforward) for name, group in primary_groups]
             raw_groups.append(("frame-gauge", gauge@pushforward))
             first_loss = {2: 15, 3: 19}.get(masses[0].rows // 16)
+            seam_failures = set()
+            seam_ancestry = []
             def stage_audit(stage, rows, resolved, transform, new_rows):
+                if faces[0][16] and len(seam_failures) < len(seam_controls):
+                    parent_map = transform - (transform @ resolved) @ resolved.T
+                    seam_ancestry.append((parent_map, -(parent_map @ rows @ drift) @ rows.T))
+                    for power, state in seam_controls:
+                        rejection = new_rows @ state
+                        if power in seam_failures or mp.norm(rejection) <= mp.mpf("1e-8")*mp.norm(state):
+                            continue
+                        seam_failures.add(power)
+                        witness = rejection.T/mp.norm(rejection)
+                        parent = witness @ transform
+                        parent = (parent - (parent @ resolved) @ resolved.T) @ rows
+                        tangent_state = state - rows.T @ (rows @ state)
+                        terms = [(name, mp.nstr((parent @ part @ tangent_state)[0], 10))
+                                 for name, part in drift_parts]
+                        raw = np.array([row for _, group in raw_groups for row in group.tolist()],
+                                       dtype=float)
+                        parent_array = np.asarray(parent.tolist(), dtype=float).ravel()
+                        weights = np.linalg.lstsq(raw.T, parent_array, rcond=1e-10)[0]
+                        parent_error = np.linalg.norm(raw.T @ weights - parent_array)
+                        print(f"Seam first rejection ({label}) p={power} stage={stage}: "
+                              f"norm={mp.nstr(mp.norm(rejection), 10)}, terms={terms}, "
+                              f"parent outside primary span={parent_error:.9g}", flush=True)
+                        trace_primary_ancestry(f"{label} p={power}", rows, new_rows,
+                                               witness, seam_ancestry, raw_groups, drift)
                 if (omit_primary or uniform_multiplier_cutoff or first_loss is None
                     or not stage <= first_loss <= max_stage):
                     return
@@ -893,11 +974,18 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
                                    stage_audit=stage_audit,
                                    uniform_multiplier_cutoff=uniform_multiplier_cutoff,
                                    exact_products=exact_products))
+        if faces[0][17]:
+            audit_compact_preservation(histories[-1], field, compact_state, label)
         if history_output is not None:
+            if faces[0][17]:
+                history_output[f"{label}_compact_state"] = compact_state
             common_poisson = chart_inverse@poisson@chart_inverse.T if common_chart and label == "inner" else poisson
             history_output[f"{label}_poisson"] = np.asarray(common_poisson.tolist(), dtype=float)
             if master_fields:
                 history_output[f"{label}_master"] = field
+            if faces[0][16]:
+                for power, state in seam_controls:
+                    history_output[f"{label}_seam_control_{power}"] = np.asarray(state.tolist(), dtype=float)
             for name, block in refined_rows.items():
                 common_block = block@chart if common_chart and label == "inner" else block
                 history_output[f"{label}_refined_{name}"] = np.asarray(common_block.tolist(),dtype=float)
@@ -913,6 +1001,9 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
         if master_fields:
             audit_master_preservation(histories[-1], master_fields, label, master_controls, smooth_controls)
             audit_phase_preservation(histories[-1], phase_controls, label)
+            if faces[0][16]:
+                audit_seam_controls(histories[-1], seam_controls, refined_rows, pushforward,
+                                    drift, flow, field, label)
             if omit_primary:
                 original = dict(primary_groups)
                 omitted = (original["flux-matching"][0:1,:] if omit_primary == "radial"
@@ -1034,6 +1125,70 @@ def audit_common_frame_charges(frame_rows, energies, fluxes, charges, core, pois
               f"frame={mp.nstr(frame,9)}, total={mp.nstr(total,9)}", flush=True)
 
 
+def audit_compact_flow(initial, drift, flow, field, references, label):
+    """Compare projected continuum jets and the constrained ADM velocity."""
+    c, a, b = (np.asarray(item.tolist(), dtype=float) for item in (initial, drift, flow))
+    q, p, dq, dp = (np.asarray(item.tolist(), dtype=float).ravel() for item in references)
+    state = q + p
+    reference = dq + dp
+    free = a @ state
+    multipliers = np.linalg.lstsq(c @ b, -c @ free, rcond=1e-8)[0]
+    actual = free + b @ multipliers
+    error = actual - reference
+    print(f"Compact ADM flow ({label}): primary={np.linalg.norm(c @ state):.9g}, "
+          f"reference tangency={np.linalg.norm(c @ reference):.9g}, "
+          f"ADM tangency={np.linalg.norm(c @ actual):.9g}, "
+          f"relative phase error={np.linalg.norm(error)/np.linalg.norm(reference):.9g}, "
+          f"relative master velocity error={np.linalg.norm(field @ error)/np.linalg.norm(field @ dq):.9g}",
+          flush=True)
+
+
+    _, singular, right = np.linalg.svd(c, full_matrices=True)
+    tangent = right[np.count_nonzero(singular > 1e-10):].T
+    sampled = field @ tangent
+
+    def fit(vector):
+        target = field @ vector
+        coordinates = tangent.T @ vector
+        correction = np.linalg.lstsq(sampled, target - sampled @ coordinates, rcond=1e-10)[0]
+        return tangent @ (coordinates + correction)
+
+    fitted_q, fitted_p, fitted_dq, fitted_dp = map(fit, (q, p, dq, dp))
+    fitted = fitted_q + fitted_p
+    fitted_reference = fitted_dq + fitted_dp
+    raw = a @ fitted
+    left, singular, right = np.linalg.svd(c @ b, full_matrices=False)
+    active = singular > 1e-8
+    multipliers = -right[active].T @ ((left[:, active].T @ (c @ raw)) / singular[active])
+    actual = raw + b @ multipliers
+    error = actual - fitted_reference
+    print(f"Compact primary fit ({label}): primary={np.linalg.norm(c @ fitted):.9g}, "
+          f"metric correction={np.linalg.norm(fitted_q-q)/np.linalg.norm(q):.9g}, "
+          f"momentum correction={np.linalg.norm(fitted_p-p)/np.linalg.norm(p):.9g}, "
+          f"sample fit error={np.linalg.norm(field @ (fitted_q-q))/np.linalg.norm(field @ q):.9g}, "
+          f"reference velocity fit error={np.linalg.norm(field @ (fitted_dq-dq))/np.linalg.norm(field @ dq):.9g}, "
+          f"ADM tangency={np.linalg.norm(c @ actual):.9g}, "
+          f"relative phase error={np.linalg.norm(error)/np.linalg.norm(fitted_reference):.9g}, "
+          f"relative master velocity error={np.linalg.norm(field @ error)/np.linalg.norm(field @ fitted_dq):.9g}",
+          flush=True)
+    return fitted
+
+
+def audit_compact_preservation(history, field, state, label):
+    target = field @ state
+    previous = 0
+    for stage, (rows, _) in enumerate(history):
+        c = np.asarray(rows.tolist(), dtype=float)
+        sampled = field - (field @ c.T) @ c
+        left, singular, _ = np.linalg.svd(sampled, full_matrices=False)
+        reachable = left[:, singular > 1e-10*np.linalg.norm(field, 2)]
+        error = np.linalg.norm(target - reachable @ (reachable.T @ target))/np.linalg.norm(target)
+        print(f"Compact preservation ({label}) stage={stage}: "
+              f"new={np.linalg.norm(c[previous:] @ state):.9g}, "
+              f"total={np.linalg.norm(c @ state):.9g}, sample fit error={error:.9g}", flush=True)
+        previous = c.shape[0]
+
+
 def audit_independent_evolution(label, initial, drift, flow, field, control, metric, momentum, nq, count, primary_groups, pushforward):
     """Compare the discrete ADM vector field on independently reconstructed data."""
     def as_array(matrix):
@@ -1111,6 +1266,74 @@ def audit_phase_preservation(history, controls, label):
                       f"relative residual={residual:.9g}", flush=True)
         print(f"Phase preservation ({label}) {name}: terminal relative residual={residual:.9g}, "
               f"first failure={first_failure}", flush=True)
+
+
+def audit_seam_controls(history, controls, refined, pushforward, drift, flow, field, label):
+    """Measure lapse jets and the specific new rows that reject matched data."""
+    def array(matrix):
+        return np.asarray(matrix.tolist(), dtype=float)
+
+    a, b = array(drift), array(flow)
+    moment = array(refined["lapse_metric"] @ pushforward)[-4:]
+    expected_velocity = array(refined["lapse_velocity"] @ pushforward)[-4:]
+    print(f"Seam lapse velocity identity ({label}): "
+          f"drift={np.linalg.norm(moment @ a - expected_velocity):.9g}, "
+          f"multiplier={np.linalg.norm(moment @ b):.9g}")
+    previous = 0
+    master_cutoff = 1e-10*np.linalg.norm(field, 2)
+    reported_ranks = None
+    for stage, (rows, _) in enumerate(history):
+        c = array(rows)
+        u, singular, vh = np.linalg.svd(c @ b, full_matrices=True)
+        keep = singular > 1e-8
+        active = np.count_nonzero(keep)
+        free_lapse = moment @ b @ vh[active:].T
+        left_lapse, lapse_sigma, _ = np.linalg.svd(free_lapse, full_matrices=False)
+        resolved_lapse = left_lapse[:, lapse_sigma > 1e-10*np.linalg.norm(moment, 2)]
+        restricted = field - (field @ c.T) @ c
+        restricted_moment = moment - (moment @ c.T) @ c
+        _, m, vh_m = np.linalg.svd(restricted_moment, full_matrices=False)
+        imposed = vh_m[m > 1e-10*np.linalg.norm(moment, 2)]
+        conditioned = restricted - (restricted @ imposed.T) @ imposed
+        derivative_rows = moment @ a - (
+            ((moment @ b @ vh[:active].T) / singular[keep]) @ (u[:, :active].T @ c @ a)
+        )
+        derivative_rows -= resolved_lapse @ (resolved_lapse.T @ derivative_rows)
+        restricted_jet = derivative_rows - (derivative_rows @ c.T) @ c
+        restricted_jet -= (restricted_jet @ imposed.T) @ imposed
+        _, jet_sigma, jet_vh = np.linalg.svd(restricted_jet, full_matrices=False)
+        jets = jet_vh[jet_sigma > 1e-10*np.linalg.norm(moment @ a, 2)]
+        conditioned_jet = conditioned - (conditioned @ jets.T) @ jets
+        reachable, singular_field, _ = np.linalg.svd(restricted, full_matrices=False)
+        ranks = (np.count_nonzero(singular_field > master_cutoff),) + tuple(
+            np.count_nonzero(np.linalg.svd(block, compute_uv=False) > master_cutoff)
+            for block in (conditioned, conditioned_jet)
+        )
+        reachable = reachable[:, :ranks[0]]
+        if ranks != reported_ranks:
+            print(f"Seam master ranks ({label}) stage={stage}: base={ranks[0]}, "
+                  f"with four metric moments={ranks[1]}, with resolved time jets={ranks[2]}",
+                  flush=True)
+            reported_ranks = ranks
+        for power, state in controls:
+            z = array(state).ravel()
+            raw = a @ z
+            multiplier = -vh[:active].T @ ((u[:, :active].T @ (c @ raw)) / singular[keep])
+            dz = raw + b @ multiplier
+            new = c[previous:]
+            derivative = moment @ dz
+            unresolved = derivative - resolved_lapse @ (resolved_lapse.T @ derivative)
+            target = field @ z
+            target_error = np.linalg.norm(target - reachable @ (reachable.T @ target))
+            relative_target_error = target_error / np.linalg.norm(target)
+            print(f"Seam preservation ({label}) p={power} stage={stage}: "
+                  f"new={np.linalg.norm(new @ z):.9g}, total={np.linalg.norm(c @ z):.9g}, "
+                  f"tangency={np.linalg.norm(c @ dz):.9g}, "
+                  f"master={np.linalg.norm(restricted @ z):.9g}, "
+                  f"master target residual={relative_target_error:.9g}, "
+                  f"moments={moment @ z}, derivative={derivative}, "
+                  f"unresolved derivative={np.linalg.norm(unresolved):.9g}", flush=True)
+        previous = c.shape[0]
 
 
 def audit_omitted_row_recovery(history, omitted, label, name):
@@ -1813,6 +2036,8 @@ if __name__ == "__main__":
                         help="split the three-cell elements adjoining the seam at 5/6 and 7/6")
     parser.add_argument("--nested-knots", type=Fraction, nargs=2,
                         help="override the two rational seam-adjacent split nodes")
+    parser.add_argument("--compact-master-control", action="store_true")
+    parser.add_argument("--seam-master-controls", action="store_true")
     parser.add_argument("--trace-lapse-knots", action="store_true",
                         help="export the four added proper lapse moments in a jump basis")
     parser.add_argument("--refine-test-sector", choices=("lapse", "shift"),
@@ -1829,6 +2054,11 @@ if __name__ == "__main__":
         and Fraction(9,8) < args.nested_knots[1] < Fraction(4,3)
     )):
         parser.error("--nested-knots requires --nested-four and splits outside the collar")
+    if args.compact_master_control and not (args.full_lapse and args.packet_observable == "bulk-master"):
+        parser.error("--compact-master-control requires full lapse and bulk-master")
+    if args.seam_master_controls and not (args.trace_lapse_knots and args.full_lapse
+                                          and args.packet_observable == "bulk-master"):
+        parser.error("--seam-master-controls requires traced knots, full lapse and bulk-master")
     if args.trace_lapse_knots and not args.project_refined_tests:
         parser.error("--trace-lapse-knots requires --project-refined-tests")
     if args.refine_test_sector and (not args.nested_four or args.test_cells != 3):
@@ -1945,7 +2175,9 @@ if __name__ == "__main__":
                 face = check_spline_gram(edges,shape,digits,audit_kinetic=True,
                                                  smearings=smearings,profile_count=args.profile_count,
                                                  bulk_master=args.packet_observable == "bulk-master",
-                                                 quadrature_order=args.quadrature_order)
+                                                 quadrature_order=args.quadrature_order,
+                                                 seam_controls=args.seam_master_controls,
+                                                 compact_control=args.compact_master_control)
                 faces.append(face)
                 inertias.append(face[0])
                 if fine_test_faces is not None:
