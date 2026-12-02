@@ -1,0 +1,83 @@
+# Research objective, decisions and scope
+
+[Roadmap index](../../roadmap.md)
+
+## Research objective and current scope
+
+QIEG studies whether entropy and spacetime geometry emerge from the same quantum information structure. The microscopic inputs are a subsystem structure, a quantum state, and a self-adjoint Hamiltonian or constraint. The goal is to derive spatial geometry, causal dynamics, and a gravitational response with the same independently calculated coupling in one model.
+
+At low energies, a smooth Lorentzian metric, a local conformal vacuum, an orientation-independent area coefficient, and fixed-volume entanglement equilibrium give the linearized semiclassical Einstein equation. In natural units, the matching is $G_{\mathrm N}=1/(4\eta)$. Its covariant two-derivative completion is $G_{\mu\nu}+\Lambda g_{\mu\nu}=8\pi G_{\mathrm N}\langle T_{\mu\nu}\rangle$. The completion uses the additional assumption of a two-derivative metric effective theory. Microscopic equilibrium and the values of $\eta$ and $\Lambda$ remain open. [Jacobson, *Entanglement Equilibrium and the Einstein Equation*](https://arxiv.org/abs/1505.04753) · [Casini, Huerta, and Myers, spherical modular flow](https://arxiv.org/abs/1102.0440)
+
+## Status
+
+- 🟢 [Done] Implemented in the current workspace
+- 🟠 [Next] High-priority unfinished work
+- 🔴 [Later] Planned work after the nearest milestones
+- ⭕️ [Pending] On hold because it cannot be tested in the development environment
+
+## Current research decision
+
+Retain the microscopic emergence objective. Give the source-free vacuum Einstein benchmark the next calculation. Its reference dynamics are independently available in master variables, so it can distinguish a discretization error from a restriction imposed by the continuum junction or boundary state.
+
+The higher-derivative ball, curved collar, null-cut and relational-clock comparisons have explicit prerequisites and separate acceptance checks. [Review priorities](06_review_priorities.md)
+
+- 🟢 [Done] On two four-cell subdivisions the exactly represented regular $p=3$ lift passes the primary junction conditions and fails a stage 6 preservation row through the bulk spatial Hamiltonian. The sampled field is still reachable through stage 49 with coarse lapse tests. The first loss of master rank occurs at stage 50, or at stage 42 on imposing the four additional lapse moments. These are two knot placements at the same resolution. The continuum origin of the loss remains open. [Preservation results](02c_adm_constraint_closure.md#preservation-of-seam-matched-master-initial-data)
+- 🟠 [Next] Start with the exact $p=3$ profile, its independent conjugate momentum, and the same collar, wall and seam data in both formulations. Compare master evolution lifted into ADM variables against the ADM Hamiltonian flow after solving for allowed multipliers. Test both the derivative of the scalar and momentum constraints and the induced master velocity. Trace the first discrepancy to its bulk or surface term. Repeat on a genuinely finer nested tensor mesh with the lapse and shift test spaces held fixed, then vary the test space separately. Report normalized residuals and profile reachability against the independent reference. Use $p=8$ as a second control and track its reconstruction error separately.
+- 🟠 [Next] Use the result to choose the formulation. If the continuum junction admits the wave and the discrete discrepancy persists under refinement, revise the implicated tensor or constraint discretization and repeat the benchmark. If the continuum junction excludes it, identify the responsible boundary condition and select common admissible data. Resume the sourced comparison when both independent metric and momentum data give converging physical evolution. Require the fixed geometric source to satisfy its own terminal compatibility condition before using a sourced amplitude.
+- 🔴 [Later] With the vacuum and source checks passed, compare the cut and uncut measures and amplitudes on the same physical state. Then return to the clock-defined sphere at fixed generalized volume, including the constraint and state variations in the $r^4$ entropy response. The independent microscopic match of the area coefficient to the static gravitational coupling remains the project-level test.
+
+🟢 [Done] Check the continuum seam compatibility of the proposed vacuum controls with `python3 -B experiments/einstein_master_seam_jets.py`. For the flat quadrupole, let $D=\partial_r^2-6/r^2$. With zero exterior data and $u=r^3(1-r^2)^3$ on the inside, both $u$ and $u'$ match across the seam, but $(Du)'(1)=-48$ on the inside. This is a mismatch in the second time derivative of the radial master trace when $u$ is the displacement and in the third time derivative when $u$ is the independent initial velocity. The angular ADM metric trace $K=u'+3u/r$ also has second time derivative $-48$ on the inside in the time-symmetric test. The $p=8$ datum postpones the first master trace mismatch to derivative order eight for the displacement and nine for the velocity. These are smooth compatibility tests. A piecewise smooth wave with finite regularity can still transmit across the seam.
+
+🟠 [Next] Use an interior smooth packet with a positive support gap to the seam as the primary refinement control. Finite propagation gives an interval with vanishing continuum seam traces and embedding charges before the wave arrives. Compare the lifted master and ADM flows in that interval. Retain the polynomial profiles to measure sensitivity to finite seam regularity. The continuum trace mismatch and the finite-grid stage 6 and 50 rows require an explicit comparison before attributing the discrete rank losses.
+
+🟢 [Done] Establish a local refinement control with a smooth quadrupole packet supported in $[1/4,3/4]$ and an independent initial velocity supported on the same interval. The flat master propagation speed is one, so the packet has zero seam data for $|t|<1/4$ at the unit seam. The curvature-source collar retains half-width $1/8$. In the source-free control, reconstruct the ADM metric from the displacement, velocity, and master acceleration. The strong linearized scalar constraint vanishes identically for all three exact reconstructions. Interpolate the two tensor amplitudes independently with clamped cubic splines in $s=r^2$ on the support and extend them by zero. From 512 to 1024 radial cells the scalar residual per exact metric norm drops from $0.3531$ to $0.08547$ for the displacement, from $0.3960$ to $0.09578$ for the velocity reconstruction, and from $8.007$ to $1.779$ for the acceleration reconstruction. This gives a spatial resolution benchmark for the time derivatives. The constrained ADM Hamiltonian flow and the momentum constraint remain to be checked with the production tensor and multiplier spaces. Run `python3 -B experiments/einstein_compact_master_control.py`.
+
+🟢 [Done] Reconstruct the canonical momentum and its time derivative for the interior packet using the compact representative $a+2b=0$. Both strong momentum constraints and the master symplectic pairing hold symbolically. The radial kinetic density differs from $P^2/12$ by the derivative of $-rP^2/72$, which integrates to zero on the packet. This fixes $P=6\dot\Psi$ in the unit-speed master normalization. The seam fluxes vanish by support. From 512 to 1024 local cubic-spline cells the normalized radial constraint residual drops from $4.58\times10^{-6}$ to $5.58\times10^{-7}$ for $P$ and from $2.22\times10^{-4}$ to $2.47\times10^{-5}$ for $\dot P$. The angular residual decreases by the same factors. These calculations give the reference phase-space data for comparing the ADM Hamiltonian vector field in the production trial and multiplier spaces. Run `python3 -B experiments/einstein_compact_master_momentum.py`.
+
+🟢 [Done] Add `--compact-master-control` to the full-lapse bulk-master audit. Project the four continuum reference fields into the production ADM tensor Gram chart and use the same coarse lapse pullback for the state and its derivative. In the production normalization the kinetic and spatial Hamiltonians carry reciprocal factors 16 and $1/16$, so the reference canonical momentum is $3\dot\Psi/8$. Subdivide only the compact reference integrals at the packet endpoints, the tensor knots, and intervals of length at most $1/32$. In both production tensor meshes the raw load vectors change by less than $9\times10^{-9}$ in relative norm from 24 to 48 Gauss nodes per integration interval. Resolve the primary multiplier image by least squares and compare its tangency defect and sampled master velocity with the independently projected time derivatives.
+
+🟢 [Done] Compare three tensor cells with four nested tensor cells per face in the average frame, keeping the three-cell lapse and shift spaces fixed. Use 35 assembly digits and the homogeneous equations. The table reports Euclidean residuals in the production coordinates and relative flow errors against the projected master reference.
+
+| Tensor cells per face | Initial primary residual | Reference primary tangency residual | ADM primary tangency residual after the multiplier solve | Relative phase velocity error | Relative sampled master velocity error |
+|---|---:|---:|---:|---:|---:|
+| 3 | 0.399442 | 1.21513 | 1.61248 | 22.0651 | 1.00166 |
+| 4 | 0.0253738 | 0.469047 | 0.634717 | 10.7589 | 1.00345 |
+
+The projected states have nonzero initial primary residuals, so their flow comparison is off the primary constraint surface. The measured master velocity error stays near one even as the primary residual decreases. These runs use a primary-only comparison with `--max-stage 0`. Reproduce with `--compact-master-control --rational-mesh --full-lapse --common-chart --homogeneous-audit --packet-observable bulk-master --radial-profiles --profile-weights 1 0 0 0 --audit-frame average --uniform-multiplier-cutoff 1e-8 --exact-products --digits 35 --quadrature-order 24 --max-stage 0 --save-homogeneous-history ARCHIVE`. Use `--cells 3` or `--cells 4 --nested-four --test-cells 3`.
+
+🟢 [Done] Fit the projected compact reference in the null space of the primary matrix. Minimize the sampled master-field error first and then the Euclidean correction to each projected ADM vector among fits with the same error. Apply the construction independently to the metric, momentum, and both reference derivatives. The master-field sampling map tests the configuration. Record the correction to the canonical momentum separately.
+
+| Tensor cells per face | Initial primary residual after fitting | Relative metric correction | Relative momentum correction | Primary tangency residual after multiplier solve | Relative sampled master velocity error |
+|---|---:|---:|---:|---:|---:|
+| 3 | $2.44\times10^{-15}$ | 1.364 | 0.07086 | 13.205 | 0.99882 |
+| 4 | $2.50\times10^{-15}$ | 0.09624 | 0.01635 | 2.0533 | 1.00374 |
+
+The sampled field and its reference time derivative are preserved to relative error below $2.7\times10^{-15}$ by the primary fit. The initial metric correction falls under refinement, while a nonzero tangency residual remains after solving for the multipliers. The velocity comparison uses the minimum-norm resolved multipliers. The unresolved multiplier directions can change the sampled velocity, so the relative velocity error is tied to that choice. The tangency residual measures the part that no primary multiplier can remove at the chosen rank cutoff.
+
+🟢 [Done] Run the fitted compact state through eight preservation stages on both meshes. Stage 1 first rejects the specified states, with new-row norms $3.708$ and $0.3660$. Stage 6 adds residuals of $0.06645$ and $0.02859$. Another state can reproduce the same sampled master field through stage 8 on both meshes. Fitting stage 1 at fixed sampled field requires a relative state correction of $10.25$ and $1.542$, respectively, and reduces primary tangency below $2.3\times10^{-13}$. The correction uses the Euclidean norm in the production chart.
+
+🟢 [Done] Replay the fitted four-cell state on the closed homogeneous history. The replay requires identical exported drift and Poisson matrices, and the two initial constraint and multiplier spans agree to $2.25\times10^{-15}$. The projected sample target remains reachable through stage 49 to $2.4\times10^{-12}$. Its relative error rises to $0.1163$ at stage 50 and $0.9996$ at stage 136. Use `--max-stage 8` for the compact control archive and run `einstein_terminal_sector_projection.py TERMINAL --compact-control CONTROL` for the longer replay.
+
+🟢 [Done] Compare the projected sample target with direct continuum master samples at the same weighted radial nodes. The initial projected target has a relative error of $52.30$ and $28.61$ on the two meshes. Direct fitting to the analytic samples on the stage 1 tangent gives relative errors $0.03578$ and $0.01601$ and primary tangency below $1.6\times10^{-14}$. The same direct sample errors hold through stage 8. The closed four-cell history at 20 nodes gives a direct analytic displacement fitting error of $0.01603$ at stage 49, $0.01731$ at stage 50, and $0.9800$ at stage 136. This locates a loss of analytic packet reachability at the same stage as the first coarse master-rank loss. The direct fit controls only the sampled configuration. A separate continuum comparison of the momentum and full ADM time evolution remains open.
+
+🟠 [Next] Use the direct analytic displacement samples and an independent canonical momentum target in a joint constrained fit. Compare its time derivative and phase-space pairing to the continuum reference on the stage 1 and later tangents. Track the effect of tensor refinement on the stage 50 loss using the same lapse and shift trial spaces.
+
+## Established results
+
+| Test | Result |
+|---|---|
+| Nearest-neighbor Bell pairs | The diffusion window has spectral dimension three. Shortest paths converge locally to Manhattan distance. The diffusion metric is Euclidean, and the pullback of the BKM metric from single-vertex states is degenerate because those states are identical. |
+| Dynamics of a fixed vacuum | A sum of bond projectors and a hopping Hamiltonian can share the same unique vacuum while producing different propagation. At critical positive hopping, the dispersive branch closes quadratically and the vacuum becomes degenerate. |
+| Linearized gravity benchmark | First-class constraints leave two positive-energy transverse-traceless (TT) polarizations. The Hamiltonian constraint with a conserved matter source controls the static Newtonian response. A periodic Poisson problem requires a mean-zero density perturbation. An isolated positive mass uses asymptotically flat boundary conditions. |
+| Planar entropy | The nearest-neighbor area density is proportional to $\lVert n\rVert_1$ and varies by a factor of $\sqrt3$ with the unit normal $n$. An asymptotically uniform distribution of bond directions makes the planar entropy density and long-wavelength diffusion isotropic. The baseline coefficient is set by the chosen bond entanglement. |
+
+## Later and pending work
+
+- 🔴 [Later] Determine when dynamics selects a stable $3+1$-dimensional phase without a prescribed spatial lattice or dimension.
+- 🔴 [Later] Analyze nonconformal modular response, nonlinear constraint closure, and higher-curvature corrections. Higher derivatives can require changes to the entropy functional and the geometric quantity held fixed. [Bueno et al., *Entanglement equilibrium for higher order gravity*](https://arxiv.org/abs/1612.04374)
+- 🔴 [Later] Predict the area coefficient and effective action couplings from microscopic parameters, then calculate an observable deviation from general relativity.
+- ⭕️ [Pending] Observational or experimental testing of a quantitative QIEG-specific prediction.
+
+## Consistency checks for every stage
+
+Record the input geometry, symmetries, and fitted parameters. Check signs, units, and boundary conditions. For dimensionless entropy $[\eta]=L^{-2}$ and $G_{\mathrm N}=c^3/(4\hbar\eta)$ in SI units. Use the Section 1 limit protocol for curvature tests and document any justified exchange of limits. Recheck dependent conclusions after finding a contradiction. Preserve the nearest-neighbor anisotropy, the quadratic critical dispersion, and the TT and static linearized responses as reference cases.

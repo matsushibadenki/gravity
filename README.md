@@ -2,6 +2,20 @@
 
 QIEG studies whether entropy and spacetime geometry emerge from the same quantum information structure. The microscopic inputs are a subsystem structure, a quantum state, and a self-adjoint Hamiltonian or constraint. The goal is to derive spatial geometry, causal dynamics, and a gravitational response with the same independently calculated coupling in one model.
 
+```mermaid
+flowchart TD
+    A[Microscopic state and generator] --> B[Reconstructed geometry and dynamics]
+    A --> C[Regional entropy on a physical clock slice]
+    F[Vacuum ADM gluing control] -.-> C
+    B --> D[Entropy-response filter]
+    C --> D
+    D --> E[Joint static and radiative checks]
+```
+
+- [Current research and document index](roadmap.md)
+- [Physical decisions from the research review](docs/roadmap/06_review_priorities.md)
+- [Area-response filter and low-energy counterexample draft](docs/area_response_filter_draft.md)
+
 ## What we learned
 
 - Mutual-information distances, diffusion metrics, and dynamical propagation can disagree for the same vacuum. The nearest-neighbor Bell-pair grid has isotropic diffusion and an orientation-dependent entropy density.
@@ -10,6 +24,7 @@ QIEG studies whether entropy and spacetime geometry emerge from the same quantum
 - Clock conditioning and the regional algebra affect replica sewing. Exact synchronization gives canonical sewing. Tracing physical clocks can change the shell entropy and produce a volume term even without a spatial cut.
 - Separated slabs retain a distance-dependent information signal after local area subtraction. Complex-momentum branch points explain the distinct decay scales measured in the mixed and unmixed Gaussian sectors.
 - Moving a clock-defined ball can change its vacuum entropy even when the state perturbation preserves the entanglement on each fixed cut.
+- Matching static clock gaps leaves the motion of a released probe to be tested. A Rindler control has a clock-rate gradient and zero transported tidal response, and two Hamiltonians with identical static gaps give different release accelerations. [Clock and free-fall control](docs/roadmap/05_joint_response.md#clock-redshift-free-fall-and-tides)
 
 ## Established results and their scope
 
@@ -212,31 +227,31 @@ QIEG studies whether entropy and spacetime geometry emerge from the same quantum
 
 - **Einstein spatial action with independent boundary times.** The finite tensor calculation with the geometric spatial Hessian gives relative-time curvatures of 430.818 and 1429.827 at orders two and three. Integrating the allowed momenta reduces these coefficients to 0.125488 and 0.101850. The same radiative momentum probe couples at both orders. Including the rank-28 Dirac bracket gives consistent damped Lorentzian integrals and leaves near-zero modes in the open kernel. The continuum cancellation remains unresolved. [Open-time calculation](experiments/einstein_open_time_link.py)
 
-- **Identified residual spatial gauge histories.** The 10 and 14 open-link near-zero modes are static proper spatial diffeomorphisms. Fixed metric endpoints remove them all. The time Hessian residual decreases to 0.003876 at radial order 128, or 0.004011 when the proper smearing families are refined as well. The normalized radiative endpoint packet gives a cut-to-uncut complex amplitude ratio within $1.1\times10^{-10}$ of one at orders two through four. In the weak tensor model, the source-normalized amplitude with flat endpoints differs from the global-polynomial result at both tested cutoffs. [Derivations, endpoint assumptions and comparisons](roadmap.md#origin-of-the-null-modes-relative-time-refinement-and-same-state-composition)
+- **Identified residual spatial gauge histories.** The 10 and 14 open-link near-zero modes are static proper spatial diffeomorphisms. Fixed metric endpoints remove them all. The time Hessian residual decreases to 0.003876 at radial order 128, or 0.004011 when the proper smearing families are refined as well. The normalized radiative endpoint packet gives a cut-to-uncut complex amplitude ratio within $1.1\times10^{-10}$ of one at orders two through four. In the weak tensor model, the source-normalized amplitude with flat endpoints differs from the global-polynomial result at both tested cutoffs. [Derivations, endpoint assumptions and comparisons](docs/roadmap/02b_adm_sewing.md#origin-of-the-null-modes-relative-time-refinement-and-same-state-composition)
 
-- **Common radial mesh for the ADM amplitude.** At collar half-width $1/8$, the cut and uncut calculations use the same radial elements, proper gauge tests and endpoint state. Sewing all tensor values and first derivatives reproduces the uncut source-normalized Lorentzian amplitude to within $6\times10^{-13}$, including the residual shift and frame measures. With only the geometric junction rows, the gaps at 1, 2, 4 and 8 cells per side are 0.022445, 0.165794, 0.000173 and 0.238669. Refinement gives no evidence for a vanishing gap in that sequence. With independent time refinement to 12 links, the gaps at four and eight cells are 0.092960 and 0.128605. The relative-time secondary row also excludes one conforming direction. The geometric tangent space has 13 directions outside the common intersection, and its direct source projection lies in metric value and derivative jumps. [Mesh, endpoint states and results](roadmap.md#source-coupling-and-independent-radial-and-temporal-refinement)
+- **Common radial mesh for the ADM amplitude.** At collar half-width $1/8$, the cut and uncut calculations use the same radial elements, proper gauge tests and endpoint state. Sewing all tensor values and first derivatives reproduces the uncut source-normalized Lorentzian amplitude to within $6\times10^{-13}$, including the residual shift and frame measures. With only the geometric junction rows, the gaps at 1, 2, 4 and 8 cells per side are 0.022445, 0.165794, 0.000173 and 0.238669. Refinement gives no evidence for a vanishing gap in that sequence. With independent time refinement to 12 links, the gaps at four and eight cells are 0.092960 and 0.128605. The relative-time secondary row also excludes one conforming direction. The geometric tangent space has 13 directions outside the common intersection, and its direct source projection lies in metric value and derivative jumps. [Mesh, endpoint states and results](docs/roadmap/02b_adm_sewing.md#source-coupling-and-independent-radial-and-temporal-refinement)
 
-- **Smooth ADM variation and boundary response.** On the smooth seam the oriented boundary variations cancel. The independent relative-time direction in the broken model changes the bare momentum-flux jump and therefore lies outside the smooth variation space. Its preservation row accounts for the extra restriction found on smooth configurations. At fixed six time links the uncut susceptibility rises from 40.45 to 113.26 between four and sixteen radial cells per side, and the geometric amplitude gap grows from 0.0659 to 0.5643. Momentum traces and relative time respond indirectly to the curvature source. [Variational and numerical checks](roadmap.md#smooth-adm-variation-and-dynamical-boundary-response)
+- **Smooth ADM variation and boundary response.** On the smooth seam the oriented boundary variations cancel. The independent relative-time direction in the broken model changes the bare momentum-flux jump and therefore lies outside the smooth variation space. Its preservation row accounts for the extra restriction found on smooth configurations. At fixed six time links the uncut susceptibility rises from 40.45 to 113.26 between four and sixteen radial cells per side, and the geometric amplitude gap grows from 0.0659 to 0.5643. Momentum traces and relative time respond indirectly to the curvature source. [Variational and numerical checks](docs/roadmap/02b_adm_sewing.md#smooth-adm-variation-and-dynamical-boundary-response)
 
-- **Preservation of radiative data.** The independent polynomial ADM data give vanishing radial and tangential flux derivatives at the seam. Preservation recovers all 18 temporarily omitted linear shift equations at the first stage in both two-cell frames. An independent replay lowers the multiplier cutoff from $10^{-6}$ to $10^{-8}$ and reduces the largest constraint-inclusion defect through the reference's stage 15 from 1 to below $3\times10^{-11}$ in both frames. The physical status of the radiative direction still requires a multiprecision closure check. [Diagnostics and comparison procedure](roadmap.md#boundary-evolution-of-independent-radiative-data)
+- **Preservation of radiative data.** The independent polynomial ADM data give vanishing radial and tangential flux derivatives at the seam. Preservation recovers all 18 temporarily omitted linear shift equations at the first stage in both two-cell frames. An independent replay lowers the multiplier cutoff from $10^{-6}$ to $10^{-8}$ and reduces the largest constraint-inclusion defect through the reference's stage 15 from 1 to below $3\times10^{-11}$ in both frames. The physical status of the radiative direction still requires a multiprecision closure check. [Diagnostics and comparison procedure](docs/roadmap/02c_adm_constraint_closure.md#boundary-evolution-of-independent-radiative-data)
 
-- **Two-cell closure in both frames.** With a uniform multiplier cutoff of $10^{-8}$ and 55-digit arithmetic, both homogeneous chains stop at stage 73. The sampled bulk master rank drops from 24 to zero, and the independent metric and charge-completed momentum leave the constraint space at stages 6 and 7. An independent average-frame run at $10^{-10}$ agrees, and the multiplier spectrum places both cutoffs in a gap throughout both chains. [Closure and refinement checks](roadmap.md#uniform-multiplier-cutoff-through-closure)
+- **Two-cell closure in both frames.** With a uniform multiplier cutoff of $10^{-8}$ and 55-digit arithmetic, both homogeneous chains stop at stage 73. The sampled bulk master rank drops from 24 to zero, and the independent metric and charge-completed momentum leave the constraint space at stages 6 and 7. An independent average-frame run at $10^{-10}$ agrees, and the multiplier spectrum places both cutoffs in a gap throughout both chains. [Closure and refinement checks](docs/roadmap/02c_adm_constraint_closure.md#uniform-multiplier-cutoff-through-closure)
 
-- **Three-cell closure and source compatibility.** Both homogeneous chains stop at stage 105 with 197 independent constraints and zero sampled master rank. The retained multiplier projector is stable between $10^{-8}$ and $10^{-10}$. The fixed signed source passes the affine test on the two-cell mesh with residual $8.80\times10^{-8}$ per frame and fails in both three-cell frames with residual 0.149. [Finite-mesh results](roadmap.md#uniform-multiplier-cutoff-through-closure)
+- **Three-cell closure and source compatibility.** Both homogeneous chains stop at stage 105 with 197 independent constraints and zero sampled master rank. The retained multiplier projector is stable between $10^{-8}$ and $10^{-10}$. The fixed signed source passes the affine test on the two-cell mesh with residual $8.80\times10^{-8}$ per frame and fails in both three-cell frames with residual 0.149. [Finite-mesh results](docs/roadmap/02c_adm_constraint_closure.md#uniform-multiplier-cutoff-through-closure)
 
-- **Rational three-cell knots.** Forming the radial knots directly from integer ratios preserves stage 105 closure and zero sampled master rank in both frames. It reduces the fixed-source residual from 0.149 to 0.01975 in both frames. The residual remains above the $10^{-6}$ affine compatibility criterion. [Controlled knot comparison](roadmap.md#uniform-multiplier-cutoff-through-closure)
+- **Rational three-cell knots.** Forming the radial knots directly from integer ratios preserves stage 105 closure and zero sampled master rank in both frames. It reduces the fixed-source residual from 0.149 to 0.01975 in both frames. The residual remains above the $10^{-6}$ affine compatibility criterion. [Controlled knot comparison](docs/roadmap/02c_adm_constraint_closure.md#uniform-multiplier-cutoff-through-closure)
 
-- **Terminal ADM source compatibility.** The fixed-source residual is concentrated in a signed cosine condition derived from the original ADM drift and source. It remains $0.0197544279229$ when precision increases from 55 to 70 digits at fixed quadrature, and when Gauss quadrature increases from 20 to 28 nodes at fixed precision. Each independent refinement preserves stage 105 closure and zero sampled master rank in both frames. [Derivation and independent refinements](roadmap.md#terminal-adm-compatibility-of-the-fixed-source)
+- **Terminal ADM source compatibility.** The fixed-source residual is concentrated in a signed cosine condition derived from the original ADM drift and source. It remains $0.0197544279229$ when precision increases from 55 to 70 digits at fixed quadrature, and when Gauss quadrature increases from 20 to 28 nodes at fixed precision. Each independent refinement preserves stage 105 closure and zero sampled master rank in both frames. [Derivation and independent refinements](docs/roadmap/02c_adm_constraint_closure.md#terminal-adm-compatibility-of-the-fixed-source)
 
-- **Nested four-cell refinement.** At fixed three-cell lapse and shift tests, the four-cell tensor mesh closes at stage 137 with sampled master rank four and cosine residual $1.33\times10^{17}$. With the four-cell tests, both frames close at the same stage with sampled rank zero and residual $1.40\times10^{17}$. The normalized signed source condition agrees between the two four-cell tests at the working precision. [Separated refinement effects](roadmap.md#nested-radial-and-constraint-space-refinement)
+- **Nested four-cell refinement.** At fixed three-cell lapse and shift tests, the four-cell tensor mesh closes at stage 137 with sampled master rank four and cosine residual $1.33\times10^{17}$. With the four-cell tests, both frames close at the same stage with sampled rank zero and residual $1.40\times10^{17}$. The normalized signed source condition agrees between the two four-cell tests at the working precision. [Separated refinement effects](docs/roadmap/02c_adm_constraint_closure.md#nested-radial-and-constraint-space-refinement)
 
-- **Lapse and shift tests separated.** The four coarse-test master components are gauge-invariant and have vanishing mutual reduced brackets within numerical precision. The refined lapse metric tests span their restricted row space. The lapse-only closure removes all four components, and the shift-only closure retains them. The direct projections in both frames give symplectic ranks 18 with the fine lapse tests and 10 with the fine shift tests. [Canonical and sector checks](roadmap.md#classification-of-the-four-sampled-master-directions)
+- **Lapse and shift tests separated.** The four coarse-test master components are gauge-invariant and have vanishing mutual reduced brackets within numerical precision. The refined lapse metric tests span their restricted row space. The lapse-only closure removes all four components, and the shift-only closure retains them. The direct projections in both frames give symplectic ranks 18 with the fine lapse tests and 10 with the fine shift tests. [Canonical and sector checks](docs/roadmap/02c_adm_constraint_closure.md#classification-of-the-four-sampled-master-directions)
 
-- **Bulk lapse moments traced to inserted knots.** On two rational tensor subdivisions with the lapse and shift trial spaces fixed, four proper bulk lapse smearings reproduce the kernel of the sampled master map on the closed homogeneous tangent. The bidirectional defects are below $1.08\times10^{-15}$ in the average frame. The fixed signed source still fails terminal compatibility on both meshes. [Knot-moment check](roadmap.md#proper-lapse-moments-at-the-inserted-knots)
+- **Bulk lapse moments traced to inserted knots.** On two rational tensor subdivisions with the lapse and shift trial spaces fixed, four proper bulk lapse smearings reproduce the kernel of the sampled master map on the closed homogeneous tangent. The bidirectional defects are below $1.08\times10^{-15}$ in the average frame. The fixed signed source still fails terminal compatibility on both meshes. [Knot-moment check](docs/roadmap/02c_adm_constraint_closure.md#proper-lapse-moments-at-the-inserted-knots)
 
 - **Regular master data pass the initial bulk lapse test.** The scalar curvature vanishes for two independently reconstructed inner master profiles. The tensor Gram projection preserves all four knot moments because their lapse representatives belong to the tensor trial space. The profile outside that space acquires a seam mismatch, so its subsequent junction and time-preservation checks remain open. [Initial-data calculation](experiments/einstein_lapse_initial_data.py)
 
-- **Seam-matched master data and preservation.** With the seam traces matched, the two regular time-symmetric lifts pass the primary charge and flux conditions on both meshes. The first rejecting row is at stage 6 and contracts with the bulk spatial Hamiltonian. The sampled profiles remain reachable through stage 49 using the coarse tests. Imposing the four extra lapse moments moves the first rank loss to stage 42, with no further rank change from their first time derivatives. [Preservation audit](roadmap.md#preservation-of-seam-matched-master-initial-data)
+- **Seam-matched master data and preservation.** With the seam traces matched, the two regular time-symmetric lifts pass the primary charge and flux conditions on both meshes. The first rejecting row is at stage 6 and contracts with the bulk spatial Hamiltonian. The sampled profiles remain reachable through stage 49 using the coarse tests. Imposing the four extra lapse moments moves the first rank loss to stage 42, with no further rank change from their first time derivatives. [Preservation audit](docs/roadmap/02c_adm_constraint_closure.md#preservation-of-seam-matched-master-initial-data)
 
 - **Erased clock record in a free-boson interval.** Rod-label and proper-arclength identifications give the same negative continuum extrapolation of the second Rényi response gap within the tested errors. Retaining four effective matter modes in a quantum filter narrows the finite-grid von Neumann bounds by 56 and 52 percent for one and three auxiliary clock modes, respectively. Both bounds still include zero. [Multimode calculation](experiments/free_boson_clock_ensemble.py)
 
@@ -262,7 +277,7 @@ QIEG studies whether entropy and spacetime geometry emerge from the same quantum
 
 ## Open problems
 
-- Recompute multiprecision ADM closure with the weak multiplier directions resolved. Determine which radiative and flux data survive smooth gluing before choosing a physical endpoint packet. [Current preservation checks](roadmap.md#boundary-evolution-of-independent-radiative-data)
+- Recompute multiprecision ADM closure with the weak multiplier directions resolved. Determine which radiative and flux data survive smooth gluing before choosing a physical endpoint packet. [Current preservation checks](docs/roadmap/02c_adm_constraint_closure.md#boundary-evolution-of-independent-radiative-data)
 - Once the endpoint state is identified, complete the original ADM time-link integral with the physical geometric Hessian, a derived contour, the displaced collar source, and the geometric embedding measure. Compare the absolute amplitude and the finite source response with the master transfer for that state.
 - Derive the allowed low-energy states, physical regional algebra, and regulator matching in a single microscopic model that passes the entropy-response filter.
 - Match the smooth gravitational determinant and geometric boundary terms to the proper-distance collar. Determine the finite curvature and clock contributions independently and repeat the moving-ball test across perturbation profiles.
@@ -272,8 +287,34 @@ QIEG studies whether entropy and spacetime geometry emerge from the same quantum
 
 ## Research and reproduction
 
-The [research roadmap](roadmap.md) records assumptions, derivations, numerical results, and the entropy-response filter. The [experiments](experiments/) directory contains reproducible Python checks. The Gaussian matrix calculations require NumPy.
+The roadmap index links the historical calculations, current decisions and microscopic pass criteria. The experiments run from the repository root. [Research roadmap](roadmap.md) · [Experiments](experiments/)
 
-Run the latest moving-ball test with:
+Use Python 3.10 and install the reference test dependencies. Run the fast regression suite with:
 
-    python3 -B experiments/proper_distance_collar.py
+```sh
+python3 -m pip install -r requirements-test.txt
+OPENBLAS_NUM_THREADS=1 python3 -m pytest -m 'not slow'
+```
+
+Run the independent multiprecision control and the collar comparisons with:
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -m pytest -m slow
+python3 -B experiments/proper_distance_collar.py
+python3 -B experiments/curved_collar_action.py
+python3 -B experiments/tilted_collar_action.py
+python3 -B experiments/euclidean_boundary_symbol.py
+python3 -B experiments/embedded_euclidean_wall.py
+python3 -B experiments/curved_collar_boundary_domain.py
+python3 -B experiments/curved_collar_angular_domain.py
+```
+
+The tilted collar reproduces the smooth split-to-uncut action and first variation. A shrinking smooth cap also recovers the finite Hayward term of a crease. The Euclidean wall symbol identifies an obstruction for the local induced-metric and de Donder boundary data. The physical metric and ghost determinant remains open. [Tilted-collar and wall-symbol results](docs/roadmap/06_review_priorities.md#tilted-finite-time-caps)
+
+Including a normal embedding on the flat Euclidean wall removes the common displacement gauge and retains one invariant bending direction at zero bulk parameter. The flat shape momentum starts at quadratic order in this sector. Curved wall controls distinguish changes in induced metric from a genuine linear shape-momentum response. [Embedding and momentum checks](docs/roadmap/06_review_priorities.md#normal-wall-embedding-and-displacement-momentum)
+
+With both wall metrics, cap metrics and corner data fixed, the finite collar retains one planar bend and has a trivial spherical kernel after the ghost quotient in each gauge. The comparison uses the linearized Euclidean vacuum sector at nonzero time wave number, with orthogonal caps and flat bulk. [Coupled finite-collar boundary equations](docs/roadmap/06_review_priorities.md#coupled-finite-collar-boundary-equations)
+
+The extension to $\ell=1,2$ solves both angular parities with the same wall and corner data. Both even sectors have only ghost-generated zero directions before gauge fixing. Both odd sectors have trivial kernels. [Dipole and quadrupole sectors](docs/roadmap/06_review_priorities.md#dipole-and-quadrupole-sectors-with-orthogonal-caps)
+
+The GitHub workflow runs the fast suite for pushes and pull requests and adds the multiprecision control on scheduled and manual runs. [Research checks workflow](.github/workflows/research-checks.yml)

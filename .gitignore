@@ -1,3 +1,7 @@
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Python test artifacts
+__pycache__/
+.pytest_cache/

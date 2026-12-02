@@ -1,0 +1,60 @@
+# The entropy-response filter and joint response
+
+[Roadmap index](../../roadmap.md)
+
+## 3. Joint gravitational response in a single model
+
+### Entropy-response filter
+
+For the coupled clock–gravity candidate, use the regional algebra and normalized trace tested in the [cut-and-glue calculation](02_adm_and_master_variables.md#implementation-order-and-decision-criteria). The vacuum Einstein composition test calibrates the boundary prescription. The microscopic candidate must also satisfy the entropy and geometric response criteria below.
+
+This filter tests whether a candidate's microscopic entropy can be matched to its independently reconstructed geometry at the accuracy needed to start the joint gravitational response tests. The default target is the Einstein area term. A higher-derivative candidate may use a different geometric entropy functional and fixed quantity if both are specified independently before the comparison.
+
+1. **Fix the observables and region.** Specify the microscopic vacuum, the regional algebra and which clock and shell variables it contains, the conditioning and replica prescription, and any bulk subtraction or local counterterms. Define the region as a geodesic ball in the independently reconstructed spatial metric on a specified physical clock slice. In a spacetime model use the slice through the ball center associated with the chosen observer direction. Track the same physical center and keep the ball's physical volume fixed during each variation. A flat plane can calibrate the area coefficient and a slab can diagnose correlations, but the gate is evaluated on these balls.
+2. **Fix the normalization and perturbations.** Obtain $\eta_0>0$ from the vacuum area coefficient or a matched action calculation in the same regulator, without fitting it to perturbed-ball data or to the static force law. Define allowed perturbations independently through the candidate's generator and constraints. Test a nonzero scalar curvature or density response, a tensor response when the candidate has that sector, and available control perturbations that test spurious uniform or angular entropy responses. Include multiple ball centers, radii, and perturbation profiles or wavelengths. When a Lorentzian metric and observer family are available, include several observer directions and test uniformity on a declared domain. State explicitly which perturbations and directions the candidate can realize.
+3. **Measure the residual at fixed volume.** For the Einstein target, evaluate $R_{\rm UV}=\delta S_{\rm UV}|_V-\eta_0\,\delta A_h|_V$ under the Section 1 limit protocol. For a predeclared extension replace the area term and volume by the independently derived geometric entropy and fixed quantity. Report the signed residual, the coefficients of the $r^2$ and $r^4$ terms or bounds on them, and the numerical or analytic uncertainty. Require at least one independently computed nonzero geometric response at order $r^4$ so that a vanishing residual on symmetry-null tests cannot suffice.
+
+**Pass.** For the declared model and perturbation class, show $R_{\rm UV}=o(\eta_0 r^4/R_*^2)$ in the stated limit, with a bound or convergence analysis that resolves the $r^4$ coefficient and includes a nonzero geometric test. The same normalization and regional prescription must work across the test family. Numerical work must report the probed class and resolutions. An extension beyond that class requires its own test.
+
+**Fail.** A controlled nonzero $r^2$ or $r^4$ residual on an allowed perturbation rejects the candidate under the tested entropy functional and fixed-quantity prescription. A proposed change to that prescription requires independent justification and a new test across the same perturbation family.
+
+**Inconclusive.** Leave the gate open if the uncertainty can hide an $r^4$ residual, the result depends on an unresolved order of limits or regulator choice, the regional algebra or subtraction is ambiguous, or only symmetry-null or planar tests are available. Missing tensor or observer tests also keep the full gate open if those sectors are part of the candidate's intended scope.
+
+🟠 [Next] Extend the initial assessment to a candidate with independently specified dynamics and a controlled nonuniform entropy calculation. A pass advances the stated model and perturbation class to the joint response tests below. It does not establish the CFT modular balance, static coupling match, or massless TT dynamics; those checks remain part of Section 3.
+
+### Initial filter assessment
+
+| Candidate or comparison | Result under the stated prescription |
+|---|---|
+| Isotropic bond family with the Section 1 positive-hopping generator | **Fail**. The independently defined energy window contains the nonuniform tangent, and its fixed-volume response leaves a controlled nonzero $r^4$ residual. Other generators require their own admissibility test. |
+| Static shell comparison with an independent nonzero shell entropy and the Einstein area target | **Fail** for the admitted conserved source in the comparison. The integrated shell term survives at order $r^4$ for generic nonzero coupling and Fourier amplitude. This classifies the stated entropy functional, not a completed microscopic candidate. |
+| Linearly driven Gaussian shell with synchronized clock | **Inconclusive** for the full gate. The independent source-dependent shell entropy vanishes at fixed geometry. The minimal smooth effective-metric completion has mismatched leading Einstein coefficients for $v\ne1$. At $v=1$ the leading coefficients match and the isolated metric $R^2$ response is known; the projected connection has zero linear canonical response about the trivial flat frame. The full curved-ball trace and dynamical-clock tests remain open. |
+| Clock-tensor slab models | **Inconclusive** for the gravitational entropy filter. Spatial mutual information removes local area terms and therefore does not test the required fixed-volume ball coefficient. |
+
+No microscopic candidate has passed the full gate. Prioritize a model whose regional entropy and geometric vacuum response can be computed in the same regulator before extending the joint gravity comparison.
+
+### Joint response checks
+
+Check the candidate's vacuum, self-adjoint generator, clock convention, and preservation of the dynamical constraints.
+
+1. Check for exactly two gapless TT polarizations with positive energy and linear dispersion. Compare their limiting speed with that of matter in the same reconstructed geometry.
+2. Define the matter stress tensor independently and verify conservation. Compute the static density response and infer $G_{\mathrm N}$ from the Poisson coefficient.
+3. Compute the entropy area coefficient from the same vacuum. Test $4\eta G_{\mathrm N}=1$ and the fixed-volume entropy balance for multiple excitations and observer directions with the same normalization.
+4. Record where any mismatch occurs and revise the dependent conclusions. A model passes when the radiative, static, and entropy responses agree.
+
+### Clock redshift, free fall, and tides
+
+🟢 [Done] Establish an independent operational control for the joint response test. Use the static metric $ds^2=-N(x)^2dt^2+dx^2+dy^2+dz^2$ with $c=1$ and proper radial ruler $x$. A held clock has rate $N$ and signed proper acceleration $a_{\rm hold}=\partial_x\log N$ along $x$. At release from rest the trajectory initially has $d^2x/d\tau^2=-a_{\rm hold}$. The geodesic four-acceleration vanishes. The signed longitudinal tidal coefficient in the falling frame is $-N''/N=-\partial_x a_{\rm hold}-a_{\rm hold}^2$. A simple difference of coordinate accelerations omits part of this transport. [Reference calculation](../../experiments/static_clock_and_free_fall.py) · [Roura, quantum-clock redshift](https://arxiv.org/abs/1810.06744)
+
+Integrate the geodesic equations independently and project the displacement of initially parallel nearby geodesics onto the central, parallel-transported spatial basis. The finite separation is halved as a check. A constant-gradient Rindler lapse $N=1+0.25x$ has zero tidal response even though the clocks at fixed $x$ have distinct rates. Adding $0.18x^2$ preserves the rate and its first derivative at the center and yields the limiting tidal coefficient $-0.36$. At the shortest tested proper duration the projected values are zero to $2\times10^{-6}$ and $-0.35999436$, respectively. The untransported Rindler coordinate separation gives $+0.06250184$ on the same sample. These are kinematic reference geometries for a local probe, with the lapse specified independently of any field equation.
+
+Use two probe masses and two internal levels. For level $s=0,1$, put $M_s=m+s\omega$ and compare the autonomous Hamiltonians
+
+$$
+H_s^{\rm metric}=N(x)\sqrt{M_s^2+p^2},\qquad
+H_s^{\rm clock}=\sqrt{M_s^2+p^2}+s\omega[N(x)-1].
+$$
+
+Both give the same static gap $\omega N(x)$ and the same dispersion where $N=1$. The rate gradient is reconstructed from the gaps and checked against the held-observer acceleration. Both Hamiltonian trajectories conserve their energy. For $m=0.8$, $\omega=0.1$ and $N'(0)=0.25$, the first Hamiltonian gives release accelerations near $(-0.25,-0.25)$, while the second gives $(0,-0.02778)$. The mismatch shows why spectroscopy and release must be predicted separately by a candidate using the same generator. [Reproduction](../../experiments/static_clock_and_free_fall.py)
+
+🔴 [Later] Apply this control to a microscopic candidate after its regional algebra and low-energy modes are fixed. Calibrate the clock gaps, inertial dispersion, and ruler independently. With a single generator and a fixed physical source, compare the held-clock gradient, free release of two probes, and their transported relative acceleration over directions and resolutions. Require a flat accelerated control with a nonzero held-clock gradient and zero transported tidal response. Keep the measured tidal tensor distinct from information-transport speeds and entropy production. The existing comparisons of diffusion, mutual information, and retarded propagation already address the causal dynamics proposal. [Companion lattice controls](04_benchmarks_and_open_problems.md)

@@ -1,0 +1,151 @@
+import numpy as np
+import pytest
+import sympy as sp
+
+import area_response
+import curved_ball_entropy_filter
+import curved_collar_action
+import curved_collar_angular_domain
+import curved_collar_boundary_domain
+import einstein_master_seam_jets
+import embedded_euclidean_wall
+import euclidean_boundary_symbol
+import free_boson_clock_paired_tail
+import free_boson_clock_pinching_alignment
+import free_boson_clock_spectral_path
+import free_boson_clock_tangent
+import low_energy_curved_ball
+import proper_distance_collar
+import static_clock_and_free_fall
+import tilted_collar_action
+
+
+def test_reference_area_response():
+    area_response.check_curved_boundaries()
+    area_response.check_fixed_volume()
+
+
+def test_low_energy_area_response_counterexample():
+    low_energy_curved_ball.spectrum_check()
+    low_energy_curved_ball.normalization_check()
+    curved_ball_entropy_filter.main()
+
+
+def test_moving_vacuum_collar():
+    proper_distance_collar.collar_check()
+    proper_distance_collar.small_ball_check()
+
+
+def test_static_clock_free_fall_and_tides():
+    static_clock_and_free_fall.check()
+
+
+def test_curved_collar_action():
+    curved_collar_action.check()
+
+
+def test_tilted_collar_action():
+    tilted_collar_action.check()
+
+
+def test_euclidean_collar_boundary_symbol():
+    euclidean_boundary_symbol.check()
+
+
+def test_normal_wall_gauge_reduction():
+    embedded_euclidean_wall.check_embedded_symbol()
+    embedded_euclidean_wall.check_normal_canonical_pair()
+
+
+def test_normal_wall_shape_momentum():
+    embedded_euclidean_wall.check_flat_wall_momentum()
+    embedded_euclidean_wall.check_curved_wall_momentum()
+    embedded_euclidean_wall.check_curved_bending_momentum()
+
+
+def test_curved_wall_bending_and_induced_metric():
+    embedded_euclidean_wall.check_curved_induced_data()
+
+
+def test_coupled_collar_boundary_kernel_in_both_gauges():
+    curved_collar_boundary_domain.check()
+
+
+def test_dipole_and_quadrupole_collar_boundary_kernels():
+    curved_collar_angular_domain.check()
+
+
+def test_tilted_cap_normal_and_ghy():
+    x = sp.symbols("x", real=True)
+    lapse, radius, cap = [sp.Function(name)(x) for name in ("N", "f", "T")]
+    velocity = lapse*cap.diff(x)
+    norm = 1-velocity**2
+    normal = sp.Matrix([1/(lapse*sp.sqrt(norm)), velocity/sp.sqrt(norm)])
+    metric = sp.diag(-lapse**2, 1)
+    tangent = sp.Matrix([cap.diff(x), 1])
+    assert sp.simplify((normal.T*metric*normal)[0]+1) == 0
+    assert sp.simplify((tangent.T*metric*normal)[0]) == 0
+    volume = lapse*radius**2
+    cap_density = -2*radius**2*sp.sqrt(norm)*(volume*normal[1]).diff(x)/volume
+
+    profiles = (np.polynomial.Polynomial([1.2, 0.3, -0.08]), np.polynomial.Polynomial([1., 0.7, -0.2, 0.09]),
+                np.polynomial.Polynomial([0.7, 0.32, -0.10, 0.06]))
+    substitutions = {field: sum(c*x**i for i, c in enumerate(poly.coef))
+                     for field, poly in zip((lapse, radius, cap), profiles)}
+    points = np.linspace(-0.23, 0.31, 7)
+    expected = sp.lambdify(x, cap_density.subs(substitutions).doit(), "numpy")(points)
+    np.testing.assert_allclose(tilted_collar_action.cap_ghy_density(points, *profiles, 1), expected, atol=1e-13, rtol=0)
+
+
+@pytest.mark.parametrize("time_signature", [1, -1], ids=["euclidean", "lorentzian"])
+def test_curved_collar_scalar_from_metric(time_signature):
+    tau, x, theta, phi = sp.symbols("tau x theta phi", real=True)
+    coordinates = tau, x, theta, phi
+    lapse, radius = [sp.Function(name, positive=True)(x) for name in ("N", "f")]
+    metric = sp.diag(time_signature*lapse**2, 1, radius**2, radius**2*sp.sin(theta)**2)
+    inverse = metric.inv()
+    indices = range(4)
+    connection = {
+        (a, b, c): sp.simplify(sum(inverse[a, d]*(metric[d, c].diff(coordinates[b])
+                                               +metric[d, b].diff(coordinates[c])
+                                               -metric[b, c].diff(coordinates[d]))/2 for d in indices))
+        for a in indices for b in indices for c in indices
+    }
+    scalar = sum(inverse[b, b]*sum(
+        connection[a, b, b].diff(coordinates[a])-connection[a, b, a].diff(coordinates[b])
+        +sum(connection[a, a, c]*connection[c, b, b]-connection[a, b, c]*connection[c, b, a]
+             for c in indices) for a in indices) for b in indices)
+    density = lapse*radius**2*sp.simplify(scalar)
+    action = 2*lapse*(1+radius.diff(x)**2)+4*lapse.diff(x)*radius*radius.diff(x)
+    face = 2*lapse.diff(x)*radius**2+4*lapse*radius*radius.diff(x)
+    assert sp.simplify(density+face.diff(x)-action) == 0
+    trace = -sum(inverse[b, b]*connection[1, b, b] for b in (0, 2, 3))
+    assert sp.simplify(2*lapse*radius**2*trace-face) == 0
+    lapse_variation = sp.diff(action, lapse)-sp.diff(sp.diff(action, lapse.diff(x)), x)
+    assert sp.simplify(lapse_variation-density.subs(lapse, 1).doit()) == 0
+
+    # Compare the numerical bulk density directly to the metric-derived expression.
+    n_poly = np.polynomial.Polynomial([1.2, 0.3, -0.08])
+    f_poly = np.polynomial.Polynomial([1.0, 0.7, -0.2, 0.09])
+    numeric_density = density.subs({lapse: sum(c*x**i for i, c in enumerate(n_poly.coef)),
+                                    radius: sum(c*x**i for i, c in enumerate(f_poly.coef))}).doit()
+    points = np.linspace(-0.23, 0.31, 7)
+    np.testing.assert_allclose(curved_collar_action.curvature_density(points, n_poly, f_poly),
+                               sp.lambdify(x, numeric_density, "numpy")(points), rtol=0, atol=1e-13)
+
+
+def test_vacuum_master_seam_jets():
+    einstein_master_seam_jets.check()
+
+
+def test_gaussian_entropy_controls():
+    free_boson_clock_paired_tail.check()
+    free_boson_clock_pinching_alignment.check_alignment()
+    free_boson_clock_pinching_alignment.check_products()
+    free_boson_clock_spectral_path.check_spectral_path()
+    free_boson_clock_tangent.check_tangent()
+
+
+@pytest.mark.slow
+def test_gaussian_tangent_multiprecision():
+    free_boson_clock_tangent.check_tangent_high_precision()
