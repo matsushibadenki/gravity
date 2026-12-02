@@ -31,7 +31,9 @@ def outcome_rule(count, tensor=False):
     second, fourth = density @ z**2, density @ z**4
     radius = np.sqrt(fourth/second)
     p = second/radius**2
-    if tensor:
+    if tensor or count == 1:
+        # In one dimension the axis and corner nodes coincide. The product
+        # rule already stores their combined probability at each node.
         configurations = np.array(list(product((0, -1, 1), repeat=count)))
         probability = np.prod(np.where(configurations == 0, 1-p, p/2), axis=1)
     else:

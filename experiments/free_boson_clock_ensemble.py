@@ -236,41 +236,57 @@ def occupation_recurrence(occupations):
     rows, columns = np.indices((size, size)).reshape(2, -1)
     totals = numbers.sum(axis=1)
     degrees = totals[rows]+totals[columns]
+    maximum_degree = int(degrees.max())
+    if maximum_degree == 0:
+        return []
+    occupied_counts = np.count_nonzero(numbers, axis=1)
+    occupied_modes = np.zeros((size, occupied_counts.max()), dtype=int)
+    largest_mode = numbers.argmax(axis=1)
+    largest_occupation = numbers[np.arange(size), largest_mode]
     lower = np.zeros((size, modes), dtype=int)
     for state, number in enumerate(numbers):
-        for mode in np.flatnonzero(number):
+        occupied = np.flatnonzero(number)
+        occupied_modes[state, :len(occupied)] = occupied
+        for mode in occupied:
             parent = number.copy()
             parent[mode] -= 1
             lower[state, mode] = lookup[tuple(parent)]
     steps = []
-    for degree in range(1, int(degrees.max())+1):
+    for degree in range(1, maximum_degree+1):
         children = np.flatnonzero(degrees == degree)
         left, right = rows[children].copy(), columns[children].copy()
-        arguments = np.column_stack((numbers[left], numbers[right]))
-        pivots = np.argmax(arguments, axis=1)
-        cells = np.arange(len(children))
-        normalization = arguments[cells, pivots].copy()
-        arguments[cells, pivots] -= 1
-        left_pivot = pivots < modes
+        left_pivot = largest_occupation[left] >= largest_occupation[right]
+        pivots = np.where(left_pivot, largest_mode[left], modes+largest_mode[right])
+        normalization = np.maximum(largest_occupation[left], largest_occupation[right])
         left[left_pivot] = lower[left[left_pivot], pivots[left_pivot]]
         right[~left_pivot] = lower[right[~left_pivot], pivots[~left_pivot]-modes]
         parents = size*left+right
         # Most joint energy states excite only a few modes. Store only the
-        # nonzero terms of the recurrence on each occupation shell.
-        term_rows, term_columns = np.nonzero(arguments)
-        counts = np.bincount(term_rows, minlength=len(children))
+        # nonzero terms, without constructing a dense array of all mode pairs.
+        left_counts = occupied_counts[left]
+        counts = left_counts+occupied_counts[right]
+        term_rows = np.repeat(np.arange(len(children)), counts)
         slots = np.arange(len(term_rows))-np.repeat(np.cumsum(counts)-counts, counts)
         recurrence_columns = np.zeros((len(children), counts.max()), dtype=int)
         grandparents = np.zeros_like(recurrence_columns)
         second = np.zeros_like(recurrence_columns, dtype=float)
-        left_terms = term_columns < modes
+        left_terms = slots < left_counts[term_rows]
         term_left = left[term_rows].copy()
         term_right = right[term_rows].copy()
-        term_left[left_terms] = lower[term_left[left_terms], term_columns[left_terms]]
-        term_right[~left_terms] = lower[term_right[~left_terms], term_columns[~left_terms]-modes]
+        left_modes = occupied_modes[term_left[left_terms], slots[left_terms]]
+        right_slots = slots[~left_terms]-left_counts[term_rows[~left_terms]]
+        right_modes = occupied_modes[term_right[~left_terms], right_slots]
+        term_columns = np.empty_like(slots)
+        term_columns[left_terms] = left_modes
+        term_columns[~left_terms] = modes+right_modes
+        term_occupations = np.empty_like(slots)
+        term_occupations[left_terms] = numbers[term_left[left_terms], left_modes]
+        term_occupations[~left_terms] = numbers[term_right[~left_terms], right_modes]
+        term_left[left_terms] = lower[term_left[left_terms], left_modes]
+        term_right[~left_terms] = lower[term_right[~left_terms], right_modes]
         recurrence_columns[term_rows, slots] = term_columns
         grandparents[term_rows, slots] = size*term_left+term_right
-        second[term_rows, slots] = np.sqrt(arguments[term_rows, term_columns]/normalization[term_rows])
+        second[term_rows, slots] = np.sqrt(term_occupations/normalization[term_rows])
         steps.append((children, pivots, parents, grandparents, recurrence_columns,
                       1/np.sqrt(normalization), second))
     return steps
@@ -297,18 +313,23 @@ def gaussian_fock_projection(covariances, means, size, steps, active):
     linear = solved[:, :, -1] @ coordinates
     vacuum = np.exp(-0.5*(np.linalg.slogdet(husimi)[1]
                          + np.einsum("ij,ij->i", means, solved[:, :, -1]).real))
-    elements = np.zeros((len(means), size**2), dtype=complex)
+    projected = gaussian_fock_coefficients(quadratic, linear, vacuum, size, steps)
+    states = np.zeros((len(means), size+1, size+1), dtype=complex)
+    states[:, :size, :size] = (projected+projected.conj().transpose(0, 2, 1))/2
+    states[:, -1, -1] = 1-np.trace(projected, axis1=1, axis2=2).real
+    return states
+
+
+def gaussian_fock_coefficients(quadratic, linear, vacuum, size, steps):
+    """Expand Gaussian Bargmann kernels in a common occupation basis."""
+    elements = np.zeros((len(vacuum), size**2), dtype=complex)
     elements[:, 0] = vacuum
     # Differentiate the exponential once at the pivot and normalize by Fock factorials.
     for children, pivots, parents, grandparents, columns, first, second in steps:
         elements[:, children] = (linear[:, pivots]*elements[:, parents]*first
                                  + np.sum(quadratic[:, pivots[:, None], columns]*elements[:, grandparents]
                                           *second, axis=-1))
-    projected = elements.reshape(len(means), size, size)
-    states = np.zeros((len(means), size+1, size+1), dtype=complex)
-    states[:, :size, :size] = (projected+projected.conj().transpose(0, 2, 1))/2
-    states[:, -1, -1] = 1-np.trace(projected, axis1=1, axis2=2).real
-    return states
+    return elements.reshape(len(vacuum), size, size)
 
 
 def multimode_information(weights, covariances, centered, total, transform, cutoff):
@@ -318,9 +339,8 @@ def multimode_information(weights, covariances, centered, total, transform, cuto
     return filtered_information(weights, states[:-1], states[-1])
 
 
-def mixture_entropies(weights, covariances, means, tighten=False, joint_order=0, fock=None):
-    """Exact Renyi-2 entropy and concavity/Gaussian bounds for von Neumann entropy."""
-    size = covariances.shape[1]
+def mixture_purity_data(weights, covariances, means):
+    """Log mixture purity and average component Renyi-2 entropy."""
     contributions = []
     retained_renyi = 0.0
     for i, (covariance, mean) in enumerate(zip(covariances, means)):
@@ -332,7 +352,14 @@ def mixture_entropies(weights, covariances, means, tighten=False, joint_order=0,
                 retained_renyi -= weights[i]*overlap
             pair_weight = weights[i]*weights[j]*(1 if i == j else 2)
             contributions.append(np.log(pair_weight)+overlap)
-    renyi = -logsumexp(contributions)
+    return logsumexp(contributions), retained_renyi
+
+
+def mixture_entropies(weights, covariances, means, tighten=False, joint_order=0, fock=None):
+    """Exact Renyi-2 entropy and concavity/Gaussian bounds for von Neumann entropy."""
+    size = covariances.shape[1]
+    log_purity, retained_renyi = mixture_purity_data(weights, covariances, means)
+    renyi = -log_purity
     lower = weights @ np.array([general_entropy(v, 0, size//2) for v in covariances])
     centered = means-weights @ means
     within = np.einsum("i,ijk->jk", weights, covariances)
