@@ -17,7 +17,29 @@ import free_boson_clock_tangent
 import low_energy_curved_ball
 import proper_distance_collar
 import static_clock_and_free_fall
+import tilted_adm_charged_links
+import tilted_adm_constraint_regulator
+import tilted_adm_contour
+import tilted_adm_corner_wedge
+import tilted_adm_elastic_domain
+import tilted_adm_elastic_outgoing
+import tilted_adm_elastic_ultraviolet
+import tilted_adm_elastic_walls
+import tilted_adm_endpoints
+import tilted_adm_grid
+import tilted_adm_hessian
+import tilted_adm_monopole_measure
+import tilted_adm_proper_time_ghost
+import tilted_adm_proper_time_reference
+import tilted_adm_wall_order
+import tilted_adm_york_angular
+import tilted_adm_york_unswitched
+import tilted_adm_york_wall
 import tilted_collar_action
+import tilted_collar_angular_domain
+import tilted_collar_cutoff
+import tilted_collar_packet
+import tilted_wall_high_momentum
 
 
 def test_reference_area_response():
@@ -73,6 +95,102 @@ def test_coupled_collar_boundary_kernel_in_both_gauges():
 
 def test_dipole_and_quadrupole_collar_boundary_kernels():
     curved_collar_angular_domain.check()
+
+
+def test_static_and_complementary_collar_boundary_kernels():
+    curved_collar_angular_domain.check_remaining_time_sectors()
+
+
+def test_tilted_angular_boundary_kernels_and_dirichlet_vacuum():
+    tilted_collar_angular_domain.check()
+
+
+def test_tilted_packet_measure_preserves_unstable_pair_in_both_gauges():
+    tilted_collar_packet.check_refinement()
+
+
+def test_tilted_packet_proper_time_and_relative_ghost_determinant():
+    tilted_collar_cutoff.check()
+
+
+def test_tilted_wall_ward_rows_and_negative_heat_branch():
+    tilted_wall_high_momentum.check()
+
+
+def test_tilted_adm_constraint_first_contour():
+    tilted_adm_contour.check()
+
+
+def test_tilted_adm_common_gauge_grid_and_constraint_projection():
+    tilted_adm_grid.check()
+
+
+def test_bare_adm_hessian_and_tilted_cap_measure():
+    tilted_adm_hessian.check()
+
+
+def test_tilted_cap_joint_phase_and_bordered_transfer():
+    tilted_adm_endpoints.check()
+
+
+def test_tilted_charged_adm_links_and_cutoff_scope():
+    tilted_adm_charged_links.check()
+
+
+def test_independent_wall_clocks_and_causal_charge_order():
+    tilted_adm_wall_order.check()
+
+
+def test_york_wall_pressure_and_relative_cutoff():
+    tilted_adm_york_wall.check()
+
+
+def test_unswitched_york_packet_and_mass_subtractions():
+    tilted_adm_york_unswitched.check()
+
+
+def test_york_annulus_high_angular_instability():
+    tilted_adm_york_angular.check()
+
+
+def test_elastic_two_wall_constraint_and_uniform_angular_energy():
+    tilted_adm_elastic_walls.check()
+
+
+def test_elastic_wall_quadrupole_packet():
+    tilted_adm_elastic_walls.quadrupole_transfer()
+
+
+def test_elastic_unreduced_boundary_and_tilted_exceptional_harmonics():
+    tilted_adm_elastic_domain.check()
+
+
+def test_elastic_outgoing_causality_packet_and_signed_contour():
+    tilted_adm_elastic_outgoing.check()
+
+
+def test_elastic_surface_and_propagating_ultraviolet_subtractions():
+    tilted_adm_elastic_ultraviolet.check()
+
+
+def test_elastic_proper_time_references_and_reduced_log():
+    tilted_adm_proper_time_reference.check()
+
+
+def test_elastic_proper_time_ghost_and_metric_obstructions():
+    tilted_adm_proper_time_ghost.check()
+
+
+def test_tilted_monopole_constraint_first_measure():
+    tilted_adm_monopole_measure.check()
+
+
+def test_tilted_constraint_projected_history_regulator():
+    tilted_adm_constraint_regulator.check()
+
+
+def test_tilted_scalar_wedge_and_subcritical_ghost_exponents():
+    tilted_adm_corner_wedge.check()
 
 
 def test_tilted_cap_normal_and_ghy():

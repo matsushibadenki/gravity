@@ -42,6 +42,8 @@ Check the candidate's vacuum, self-adjoint generator, clock convention, and pres
 3. Compute the entropy area coefficient from the same vacuum. Test $4\eta G_{\mathrm N}=1$ and the fixed-volume entropy balance for multiple excitations and observer directions with the same normalization.
 4. Record where any mismatch occurs and revise the dependent conclusions. A model passes when the radiative, static, and entropy responses agree.
 
+Use the [relational position benchmarks](07_relational_position.md) when a candidate reconstructs the observer, center, or region from internal reference systems or quantum correlations. These checks calibrate the observables used in the entropy and causal comparisons.
+
 ### Clock redshift, free fall, and tides
 
 🟢 [Done] Establish an independent operational control for the joint response test. Use the static metric $ds^2=-N(x)^2dt^2+dx^2+dy^2+dz^2$ with $c=1$ and proper radial ruler $x$. A held clock has rate $N$ and signed proper acceleration $a_{\rm hold}=\partial_x\log N$ along $x$. At release from rest the trajectory initially has $d^2x/d\tau^2=-a_{\rm hold}$. The geodesic four-acceleration vanishes. The signed longitudinal tidal coefficient in the falling frame is $-N''/N=-\partial_x a_{\rm hold}-a_{\rm hold}^2$. A simple difference of coordinate accelerations omits part of this transport. [Reference calculation](../../experiments/static_clock_and_free_fall.py) · [Roura, quantum-clock redshift](https://arxiv.org/abs/1810.06744)

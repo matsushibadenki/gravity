@@ -255,6 +255,8 @@ flowchart TD
 
 - **Erased clock record in a free-boson interval.** Rod-label and proper-arclength identifications give the same negative continuum extrapolation of the second Rényi response gap within the tested errors. Retaining four effective matter modes in a quantum filter narrows the finite-grid von Neumann bounds by 56 and 52 percent for one and three auxiliary clock modes, respectively. Both bounds still include zero. [Multimode calculation](experiments/free_boson_clock_ensemble.py)
 
+- **Measured spatial reference in the clock chain.** The same relative position readout and rod-selected interval give matching probabilities and entropy responses in the laboratory and measured-rod coordinates across four lattice spacings. The finite-box continuum estimates are about 0.02587 for the record-conditioned von Neumann response and 0.02082 for the spatial-record-erased second Rényi response. [Moving-interval benchmark](docs/roadmap/07_relational_position.md#moving-interval-benchmark)
+
 - **Signed von Neumann response.** A common-reference calculation bounds the occupation tail and verifies a negative response on three retained matter modes under both interval identifications at $a=1/64$ and $1/128$, with one and three auxiliary clock modes. The uncertainty from the remaining matter modes leaves the full response sign open. [Signed response calculation](experiments/free_boson_clock_entropy_response.py)
 
 - **Joint projection of all interval modes.** A shared Gaussian reference defines a ranked Fock projection and an energy bound on its complement. The full response intervals narrow at $a=1/32$ and $1/64$. Fixed rank 512 gives wider intervals than the earlier four-matter-mode filter at $a=1/128$, and the full sign is open. [Joint projection calculation](experiments/free_boson_clock_joint_loss.py)
@@ -307,6 +309,29 @@ python3 -B experiments/euclidean_boundary_symbol.py
 python3 -B experiments/embedded_euclidean_wall.py
 python3 -B experiments/curved_collar_boundary_domain.py
 python3 -B experiments/curved_collar_angular_domain.py
+python3 -B experiments/tilted_collar_angular_domain.py
+python3 -B experiments/tilted_collar_packet.py
+python3 -B experiments/tilted_collar_cutoff.py
+python3 -B experiments/tilted_wall_high_momentum.py
+python3 -B experiments/tilted_adm_contour.py
+python3 -B experiments/tilted_adm_grid.py
+python3 -B experiments/tilted_adm_hessian.py
+python3 -B experiments/tilted_adm_endpoints.py
+python3 -B experiments/tilted_adm_charged_links.py
+python3 -B experiments/tilted_adm_wall_order.py
+python3 -B experiments/tilted_adm_york_wall.py
+python3 -B experiments/tilted_adm_york_unswitched.py
+python3 -B experiments/tilted_adm_york_angular.py
+python3 -B experiments/tilted_adm_elastic_walls.py
+python3 -B experiments/tilted_adm_elastic_domain.py
+python3 -B experiments/tilted_adm_elastic_causality.py
+python3 -B experiments/tilted_adm_elastic_outgoing.py
+python3 -B experiments/tilted_adm_elastic_ultraviolet.py
+python3 -B experiments/tilted_adm_proper_time_reference.py
+python3 -B experiments/tilted_adm_proper_time_ghost.py
+python3 -B experiments/tilted_adm_monopole_measure.py
+python3 -B experiments/tilted_adm_constraint_regulator.py
+python3 -B experiments/tilted_adm_corner_wedge.py
 ```
 
 The tilted collar reproduces the smooth split-to-uncut action and first variation. A shrinking smooth cap also recovers the finite Hayward term of a crease. The Euclidean wall symbol identifies an obstruction for the local induced-metric and de Donder boundary data. The physical metric and ghost determinant remains open. [Tilted-collar and wall-symbol results](docs/roadmap/06_review_priorities.md#tilted-finite-time-caps)
@@ -316,5 +341,43 @@ Including a normal embedding on the flat Euclidean wall removes the common displ
 With both wall metrics, cap metrics and corner data fixed, the finite collar retains one planar bend and has a trivial spherical kernel after the ghost quotient in each gauge. The comparison uses the linearized Euclidean vacuum sector at nonzero time wave number, with orthogonal caps and flat bulk. [Coupled finite-collar boundary equations](docs/roadmap/06_review_priorities.md#coupled-finite-collar-boundary-equations)
 
 The extension to $\ell=1,2$ solves both angular parities with the same wall and corner data. Both even sectors have only ghost-generated zero directions before gauge fixing. Both odd sectors have trivial kernels. [Dipole and quadrupole sectors](docs/roadmap/06_review_priorities.md#dipole-and-quadrupole-sectors-with-orthogonal-caps)
+
+The static and complementary time sectors also have trivial physical kernels after matching both caps. In the static dipole the cap corner conditions remove an additional relative translation and a relative rotation present in the wall equations alone. [Static and complementary time sectors](docs/roadmap/06_review_priorities.md#static-and-complementary-time-sectors)
+
+With tilted caps, a finite mixed-time calculation gives no physical bend among the tested modes after matching the induced metrics and corner data. The same Dirichlet wall data admit a growing physical even-quadrupole mode, which rules out a stationary positive Gaussian endpoint vacuum for this annulus. [Tilted caps and the Dirichlet vacuum obstruction](docs/roadmap/06_review_priorities.md#tilted-caps-and-the-dirichlet-vacuum-obstruction)
+
+The signed wall contribution makes the unstable pair part of a nondegenerate reduced symplectic form. A finite nonstationary Gaussian normalized in that measure gives matching amplitudes in both embedding gauges and no homogeneous bend zero mode in the packet equations. [Reduced tilted-cap measure and finite packets](docs/roadmap/06_review_priorities.md#reduced-tilted-cap-measure-and-finite-gaussian-packets)
+
+Summation of the stable quadrupole spectrum removes the radial proper-time cutoff for the reduced packet in a specified finite scheme. The relative normal ghost determinant cancels its trace factor on the tilted strip under the same cutoff. The full covariant metric and corner determinant remains open. [Proper-time removal and determinant scope](docs/roadmap/06_review_priorities.md#proper-time-removal-in-the-reduced-quadrupole-and-normal-ghost-sector)
+
+The full vector ghost trace converges at fixed positive proper time in the tested angular sector. The metric inner-wall bending branch instead develops unbounded negative spectral parameter. Localized modes satisfy the same tilted endpoint and corner conditions and rule out an ordinary metric heat evolution for this domain. [High-momentum Ward rows and metric heat obstruction](docs/roadmap/06_review_priorities.md#high-momentum-ward-rows-and-obstruction-to-the-metric-heat-trace)
+
+Direct ADM multiplier variation gives a nonzero constraint on the isolated negative covariant branch. In the tested constraint and wall blocks the Fourier projection and the continued physical Gaussian give the same tilted-packet amplitude in both gauges. [Constraint-first ADM contour](docs/roadmap/06_review_priorities.md#constraint-first-adm-contour-for-the-tilted-packet)
+
+The common tilted gauge grid retains the proper lapse, shift and wall and corner embedding rows. Correcting the wall first jet removes a coordinate near-zero direction. Joint radial and temporal refinement recovers the high-frequency constraint residual that a fixed grid loses. [Common tilted gauge grid](docs/roadmap/06_review_priorities.md#common-tilted-gauge-grid-and-order-of-constraint-projection)
+
+The independent Einstein–GHY expansion reproduces the lapse and shift constraints on the collar. Including their velocity images in the discretization eliminates a spurious multiplier Schur term. The bare tilted-cap symplectic form and the selected quadrupole packet transfer agree in both gauges. [Bare action and cap momentum](docs/roadmap/06_review_priorities.md#bare-einsteinghy-hessian-and-tilted-cap-momentum)
+
+The cap and Hayward joint variations determine the endpoint phase and the boundary measure in the retained chart. Transforming the same packet with this phase gives matching determinants and amplitudes after integrating the finite lapse, shift, embedding and ghost system. Radial and time refinement preserve a trivial physical bend kernel for the retained unstable pair. The unrestricted determinant and full-domain kernel remain open. [Tilted cap phase and corner measure](docs/roadmap/06_review_priorities.md#tilted-cap-phase-and-corner-measure)
+
+The charged-link comparison recovers the wall stress and the proper multiplier rows from the bare ADM action. It resolves the constraint signal of the negative wall branch through \(k=8192\), and extends the matched finite determinant and physical bend test to thirteen quadrupole configuration modes. The reduced cutoff limit applies at zero wall source. The Euclidean cap-ordered cross-wall response grows with the stable-mode cutoff, while an independent geometric-time ordering control stays bounded over the tested range. [Charged ADM links and radial cutoff](docs/roadmap/06_review_priorities.md#charged-adm-links-and-radial-cutoff)
+
+Independent wall clock variations preserve the pulled-back boundary source with its lapse Jacobian. The retarded quadrupole resolvent shows the cross-wall light-travel delay. Ordering the wall events before analytic continuation gives a convergent sourced reduced cutoff amplitude in both gauges. The unrestricted determinant still requires independent physical boundary fluctuations and the remaining off-shell bulk blocks. [Independent wall clocks and causal charge order](docs/roadmap/06_review_priorities.md#independent-wall-clocks-and-causal-charge-order)
+
+The York wall calculation allows an independent conformal size on each wall and fixes its outward mean curvature. The bare tilted cap and corner measure matches the signed wall oscillator form in both gauges. The unreduced Fourier wall determinant and the causal reduced relative determinant also agree between gauges. The absolute unrestricted York determinant remains open. [York wall deformation and causal cutoff](docs/roadmap/06_review_priorities.md#york-wall-deformation-and-causal-cutoff)
+
+The unswitched York calculation couples the quadrupole wall histories from cap to cap. The fixed-size kernel in the declared reduced normalization converges in both gauges. The all-angular causal limit is obstructed by a physical outer-wall branch whose growth increases as \(\ell^{1/3}\) in the same two-wall annulus. [Unswitched York transfer and angular instability](docs/roadmap/06_review_priorities.md#unswitched-york-transfer-and-angular-instability)
+
+The elastic boundary action gives the two conformal wall sizes independent dynamics at proper background half-width \(1/8\). Different material coefficients on the two walls give a uniform high-angular evolution norm for the physical radiation and preserve the radial light-travel delay. A derivative-free pressure spring retains the York instability, and equal material coefficients can give a faster inner-wall instability. The tested asymmetric action keeps one real negative-energy branch at high angular momentum and finite complex modes at low angular momentum. The static vacuum bend kernel is trivial for \(\ell\ge2\). Both gauges give the same reduced quadrupole packet limit and a nonzero endpoint history gap. The unrestricted ADM and ghost estimate, angular domain of dependence, and all-mode cutoff comparison remain open. [Elastic wall action](docs/roadmap/06_review_priorities.md#elastic-wall-action-and-uniform-angular-evolution)
+
+The unreduced elastic calculation matches the tilted boundary and corner geometry and the finite-frequency Faddeev–Popov determinant ratios. Matched tilted caps eliminate the monopole mass, the affine electric dipole charges and the axial spin in the tested vacuum kernel. The common coordinate frames remain as gauge directions. The inherited normal ghost chart loses \(\ell^{1/3}\) in the ordinary trace norm at the turning point and \(\ell^{2/3}\) near the first Neumann resonance. An outgoing normal condition restores a uniform ghost trace bound. The all-angular Lorentzian contour and cutoff-removed determinant require an estimate for the physical boundary system coupled to the ghost and corner conditions. [Unreduced elastic wall symbols](docs/roadmap/06_review_priorities.md#unreduced-elastic-wall-symbols-and-the-glancing-ghost)
+
+The outgoing normal gauge now shares the tilted corner data and quadrupole packet with the position gauge. A causal bulk-wave and wall-wave iteration controls the angular propagation of the local curvature and wall sizes. The position and outgoing gauges give the same radial cutoff limit for the quadrupole. Both real signatures and the tested complex mode planes admit a common real phase-space contour at finite cutoff. The isolated high-angular negative-energy branch has a convergent phase after four angular subtractions. The full determinant still needs a common subtraction for all metric and ghost towers, the angular cap-state normalization and the unreduced corner domain. [Outgoing elastic chart](docs/roadmap/06_review_priorities.md#outgoing-elastic-chart-and-angular-causality)
+
+The elastic ultraviolet calculation separates three positive and one negative localized wall branch from the propagating radial determinant. The independent radial discretization matches the even and odd relative resolvents. Both parity channels give the same oriented wall logarithm. A fixed-scale radial subtraction before the angular sum gives a mixed \(L^2\log L\) term in the reduced energy, and a joint smooth contour cutoff has a different verified divergence structure. The common four-dimensional metric and ghost subtraction remains open. [Wall and propagation ultraviolet coefficients](docs/roadmap/06_review_priorities.md#ultraviolet-separation-of-wall-modes-and-radial-propagation)
+
+The proper-time comparison restores the Dirichlet and odd references. The independently computed odd Robin logarithm matches the reduced spectral reconstruction, and the orthogonal scalar corner gives a separate normalization check. The critical outgoing ghost acquires an unbounded negative branch after Wick rotation. An outgoing coefficient of \(1/2\) preserves the tested Lorentzian packet and restores the smooth-wall ghost heat domain. A separate off-shell elastic metric branch still diverges and is excluded by the ADM constraints. The full determinant requires the regulated constrained system and its tilted-corner terms. [Proper-time reference and Wick-domain audit](docs/roadmap/06_review_priorities.md#proper-time-reference-and-wick-domain-audit)
+
+The tilted monopole mass chart recovers the canonical wall-area measure when the ADM edge pairing is included. In the retained quadrupole history the regulated physical Green block agrees in the wall-position and subcritical outgoing gauges. A local tilted Dirichlet wedge gives a separate leading joint-area term. The orthogonal warped shell and the intrinsic sphere product have different corner logarithms, providing a test for the missing extrinsic terms in the tilted calculation. [Constraint-first measure and tilted joint controls](docs/roadmap/06_review_priorities.md#constraint-first-measure-and-tilted-joint-controls)
 
 The GitHub workflow runs the fast suite for pushes and pull requests and adds the multiprecision control on scheduled and manual runs. [Research checks workflow](.github/workflows/research-checks.yml)

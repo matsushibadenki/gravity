@@ -78,16 +78,20 @@ def orbital_basis(ell, spin, odd, order):
 class CollarHarmonic:
     """Exact radial Helmholtz solutions in one angular parity."""
 
-    def __init__(self, ell, odd, walls, wave, angular_order):
+    def __init__(self, ell, odd, walls, wave, angular_order, complementary=False):
         self.ell, self.odd, self.walls, self.wave = ell, odd, walls, wave
+        self.complementary = complementary
+        self.scale = wave or 1.
         self.q = ell * (ell + 1)
         angular = "L" if ell > 1 else ""
         vector = "E" if odd else "BE"
         tensor = ("J" if odd else "RJS") + angular
         self.metric_names = ("" if odd else "A") + vector + tensor
-        self.ghost_names = "W" if odd else "UVW"
+        spatial_ghost = "W" if odd else "VW"
+        time_ghost = "U" if not odd and wave and not complementary else ""
+        self.ghost_names = time_ghost + spatial_ghost
         self.metric_bases = self.bases((("" if odd else "A"), vector, tensor), angular_order)
-        self.ghost_bases = self.bases((("" if odd else "U"), "W" if odd else "VW"), angular_order)
+        self.ghost_bases = self.bases((time_ghost, spatial_ghost), angular_order)
         self.size = 2 * len(self.metric_names) + (0 if odd else 2)
 
     def bases(self, groups, order):
@@ -120,18 +124,18 @@ class CollarHarmonic:
         return tuple(np.stack([data.get(name, np.zeros(size)) for name in "UVW"]) for data in (g, dg))
 
     def chi(self, face):
-        return np.eye(self.size)[self.size - 2 + face] / self.wave
+        return np.eye(self.size)[self.size - 2 + face] / self.scale
 
     def wall(self, face):
         r, k = self.walls[face], self.wave
         (a, b, e, rr, j, s, tensor), (da, db, _, dr, dj, ds, _) = self.metric(r)
         gauge_tangent = k * e + dj + (3 * j + (2 - self.q) * tensor / 2 - (a + rr) / 2) / r
         if self.odd:
-            return np.vstack((e, tensor, gauge_tangent / k))
+            return np.vstack((e, tensor, gauge_tangent / self.scale))
         induced = np.stack((a, e, s + 2 * self.chi(face) / r, tensor))
         ft = db + (2 * b - self.q * e) / r + k * (rr + 2 * s - a) / 2
         fr = k * b + (dr - da - 2 * ds) / 2 + (2 * (rr - s) - self.q * j) / r
-        return np.vstack((induced, np.stack((ft, fr, gauge_tangent)) / k))
+        return np.vstack((induced, np.stack((ft, fr, gauge_tangent)) / self.scale))
 
     def cap(self, r):
         """Local cap pullback after eliminating its spatial coordinate map."""
@@ -146,7 +150,7 @@ class CollarHarmonic:
         radial_slope = (-s - r * ds + self.q * tangential_slope) / 2
         return np.stack((rr + 2 * radial_slope, j + tangential_slope + (radial - tangential) / r))
 
-    def caps(self):
+    def cap_pullback(self):
         rows = [self.cap(r) for r in np.linspace(*self.walls, 9)]
         if self.ell == 1:
             # The dipole tensor harmonic vanishes. Integrate the equation
@@ -158,8 +162,24 @@ class CollarHarmonic:
                 r = (outer + inner + (outer - inner) * point) / 2
                 (_, _, _, _, j, s, _), _ = self.metric(r)
                 integrands.append(j / r if self.odd else j - s / 2)
-            rows.append(np.stack((weights @ np.stack(integrands),)))
+            integral = (outer - inner) / 2 * (weights @ np.stack(integrands))
+            rows.append(integral[None, :])
         return np.vstack(rows)
+
+    def corner_angles(self):
+        """Linearized corner angle up to orientation, for static and shifted-phase modes."""
+        if self.odd:
+            return np.empty((0, self.size))
+        return np.stack([self.metric(r)[0][1] - self.wave * self.chi(i) for i, r in enumerate(self.walls)])
+
+    def caps(self):
+        if self.complementary:
+            # The spatial pullback is proportional to sin(kt) and vanishes at both caps.
+            return self.corner_angles()
+        pullback = self.cap_pullback()
+        if self.wave == 0:
+            return np.vstack((pullback, self.corner_angles()))
+        return pullback
 
     def lie_derivative(self, r):
         (u, v, w), (du, dv, dw) = self.ghost(r)
@@ -176,14 +196,14 @@ class CollarHarmonic:
         metric = np.linalg.solve(basis[present, :2 * len(self.metric_names)], generated[present])
         if self.odd:
             return metric
-        return np.vstack((metric, *[-self.wave * self.ghost(r)[0][1] for r in self.walls]))
+        return np.vstack((metric, *[-self.scale * self.ghost(r)[0][1] for r in self.walls]))
 
     def gauge_maps(self):
         tangential = np.vstack([self.ghost(r)[0][[0, 2]] for r in self.walls])
         residual = null_space(normalized_rows(tangential), rcond=1e-11)
         if self.odd:
             return residual, ()
-        fixed_position = np.stack([self.wave * self.chi(i) for i in (0, 1)])
+        fixed_position = np.stack([self.scale * self.chi(i) for i in (0, 1)])
         fixed_metric = np.stack([self.metric(r)[0][3] for r in self.walls])
         return residual, (fixed_position, fixed_metric)
 
@@ -205,8 +225,28 @@ class CollarHarmonic:
         return np.stack((time_curvature + angular_curvature, momentum))
 
 
-def check_case(ell, odd, walls, wave, angular_order=8):
-    problem = CollarHarmonic(ell, odd, walls, wave, angular_order)
+def check_static_dipole(problem, wall, lift):
+    """Identify the one extra mode on each wall-only dipole sector."""
+    inner, outer = problem.walls
+    tangent = np.stack([problem.ghost(r)[0][2] for r in problem.walls])
+    wall_modes = lift.copy()
+    if not problem.odd:
+        # The dipole angular strain allows a compensating normal embedding.
+        wall_modes[-2:] += tangent
+    wall_nullity = problem.size - np.linalg.matrix_rank(wall, tol=1e-10)
+    assert wall_nullity == np.linalg.matrix_rank(wall_modes, tol=1e-10)
+    assert wall_nullity == (1 if problem.odd else 3)
+    np.testing.assert_allclose(wall @ wall_modes, 0, rtol=0, atol=2e-11)
+    np.testing.assert_allclose(problem.corner_angles() @ wall_modes, 0, rtol=0, atol=2e-11)
+    caps = problem.cap_pullback()
+    np.testing.assert_allclose(caps[:-1] @ wall_modes, 0, rtol=0, atol=2e-11)
+    expected = tangent[1] / outer - tangent[0] / inner if problem.odd else tangent[1] - tangent[0]
+    np.testing.assert_allclose(caps[-1] @ wall_modes, expected, rtol=0, atol=2e-11)
+    assert np.linalg.norm(expected) > 1e-6
+
+
+def check_case(ell, odd, walls, wave, angular_order=8, complementary=False):
+    problem = CollarHarmonic(ell, odd, walls, wave, angular_order, complementary)
     lift = problem.ghost_lift()
     residual, fixings = problem.gauge_maps()
     for r in np.linspace(*walls, 7)[1:-1]:
@@ -215,18 +255,20 @@ def check_case(ell, odd, walls, wave, angular_order=8):
     full = np.vstack((walls_matrix, normalized_rows(problem.caps())))
     ghost = lift @ residual
     np.testing.assert_allclose(full @ ghost, 0, rtol=0, atol=2e-11)
-    # The wall equations alone have full row rank on these samples.
-    wall_minimum = np.linalg.svd(walls_matrix, compute_uv=False)[-1]
-    assert wall_minimum > 1e-6
-    assert problem.size - walls_matrix.shape[0] == residual.shape[1]
+    if wave or ell == 2:
+        # The sampled wall equations suffice in these sectors.
+        assert problem.size - np.linalg.matrix_rank(walls_matrix, tol=1e-10) == residual.shape[1]
+    else:
+        check_static_dipole(problem, walls_matrix, lift)
     spectrum = np.linalg.svd(full, compute_uv=False)
-    assert (spectrum < 1e-10).sum() == residual.shape[1] == (0 if odd else 2)
+    assert problem.size - np.count_nonzero(spectrum >= 1e-10) == residual.shape[1] == (0 if odd else 2)
     if odd:
         return [spectrum[-1]] * 2
 
-    bends = np.stack([problem.bending(i) for i in (0, 1)])
-    np.testing.assert_allclose(bends @ lift, 0, rtol=0, atol=2e-11)
-    np.testing.assert_allclose(bends @ null_space(full, rcond=1e-10), 0, rtol=0, atol=2e-11)
+    if wave:
+        bends = np.stack([problem.bending(i) for i in (0, 1)])
+        np.testing.assert_allclose(bends @ lift, 0, rtol=0, atol=2e-11)
+        np.testing.assert_allclose(bends @ null_space(full, rcond=1e-10), 0, rtol=0, atol=2e-11)
     shapes = np.vstack([problem.shape_response(i) for i in (0, 1)])
     np.testing.assert_allclose(shapes[::2] @ lift, 0, rtol=0, atol=2e-10)
     np.testing.assert_allclose(shapes @ ghost, 0, rtol=0, atol=2e-10)
@@ -253,6 +295,27 @@ def check():
     return results
 
 
+def check_remaining_time_sectors():
+    results = {}
+    for sector, waves in (("static", (0.,)), ("complementary", (1., 3., 8.))):
+        complementary = sector == "complementary"
+        for ell in (1, 2):
+            for odd in (False, True):
+                samples = []
+                for radius in (1.4, 3., 10.):
+                    walls = (radius - 1/8, radius + 1/8)
+                    for wave in waves:
+                        args = (ell, odd, walls, wave)
+                        current = check_case(*args, complementary=complementary)
+                        refined = check_case(*args, angular_order=10, complementary=complementary)
+                        np.testing.assert_allclose(current, refined, rtol=1e-10, atol=1e-12)
+                        samples.append(current)
+                results[sector, ell, odd] = np.min(samples, axis=0)
+    return results
+
+
 if __name__ == "__main__":
     for (degree, odd), minimum in check().items():
-        print(f"ell={degree} {'odd' if odd else 'even'}", *(f"{value:.6e}" for value in minimum))
+        print(f"original ell={degree} {'odd' if odd else 'even'}", *(f"{value:.6e}" for value in minimum))
+    for (sector, degree, odd), minimum in check_remaining_time_sectors().items():
+        print(f"{sector} ell={degree} {'odd' if odd else 'even'}", *(f"{value:.6e}" for value in minimum))

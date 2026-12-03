@@ -10,6 +10,10 @@ def radial_basis(radius, walls, wave, degree, planar=False):
     if planar:
         values = np.exp(wave*np.array([radius-outer, inner-radius]))
         return values, wave*values*np.array([1., -1.])
+    if wave == 0:
+        powers = np.array([degree, -degree-1])
+        values = np.array([radius/outer, radius/inner])**powers
+        return values, powers*values/radius
     scales = np.array([spherical_in(degree, wave*outer), spherical_kn(degree, wave*inner)])
     values = np.array([spherical_in(degree, wave*radius), spherical_kn(degree, wave*radius)])/scales
     derivative = wave*np.array([spherical_in(degree, wave*radius, derivative=True),
