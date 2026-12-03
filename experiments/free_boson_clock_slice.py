@@ -31,38 +31,60 @@ def clock_slice(clock_modes, omega, mean_modes, a, difference, rate=1, target=0)
     raise RuntimeError("clock slice did not converge")
 
 
-def slice_observables(stiffness, a, t, keep, steps):
-    """Transport field positions and normal momenta to the mean clock slice."""
+def slice_observables(stiffness, a, t, keep, steps, speeds=(1., 0.8), frequency_scale=1.):
+    """Pull back canonical covectors for a nearest-neighbor chain with on-site mixing.
+
+    Keep a leading site count, select global site indices, or supply mode rows.
+    """
     sites = len(t)
-    size = 2*sites
+    species = len(speeds)
+    size = species*sites
+    selection = np.arange(keep) if np.isscalar(keep) else np.asarray(keep)
     i = np.arange(sites)
     neighbor = (i+1) % sites
     forward = diags([-np.ones(sites), np.ones(sites-1), [1]],
                     [0, 1, -(sites-1)], shape=(sites, sites), format="csr") / a
     difference = periodic_difference(sites, a)
-    speed2 = np.repeat([1., 0.8**2], sites)
-    t_both = np.tile(t, 2)
-    tilt = np.tile(difference @ t, 2)
+    speed_squared = np.square(speeds)
+    speed2 = np.repeat(speed_squared, sites)
+    all_times = np.tile(t, species)
+    tilt = np.tile(difference @ t, species)
     link_weight = (t+t[neighbor])/2
     weighted_gradient = forward.T @ diags(link_weight) @ forward
-    potential = stiffness.diagonal()-2*speed2/a**2
-    mixing = t*stiffness[i, sites+i]
-    mixed_mass = diags([mixing, t_both*potential, mixing], [-sites, 0, sites], format="csr")
-    spatial = block_diag((weighted_gradient, 0.8**2*weighted_gradient), format="csr") + mixed_mass
-    covectors = np.zeros((2*size, 2*keep))
-    covectors[:keep, :keep] = np.eye(keep)
-    covectors[size:size+keep, keep:] = np.eye(keep)
-    both_difference = block_diag((difference, difference), format="csr")
+    offsets = np.arange(1-species, species)*sites
+    local = [stiffness.diagonal(offset).copy() for offset in offsets]
+    local[species-1] -= 2*speed2/a**2
+    masses = diags([all_times[:len(values)]*values for values in local], offsets, format="csr")
+    spatial = block_diag([coefficient*weighted_gradient for coefficient in speed_squared],
+                         format="csr") + masses
+    count = len(selection)
+    covectors = np.zeros((2*size, 2*count))
+    columns = np.arange(count)
+    if selection.ndim == 1:
+        covectors[selection, columns] = 1.
+        covectors[size+selection, count+columns] = 1.
+    else:
+        covectors[:size, :count] = selection.T
+        covectors[size:, count:] = selection.T
+    # Balance the kinetic and gradient blocks by a canonical similarity.
+    # Convert covectors back to the original coordinates after transport.
+    scale = np.sqrt(frequency_scale)
+    covectors[:size] /= scale
+    covectors[size:] *= scale
+    all_differences = block_diag([difference]*species, format="csr")
     # On t_s=s*t(x), p=(1-c^2*s^2*t'^2)*d_t Q+c^2*s*t'*Q'.
     # Evolve the corresponding s-Hamiltonian with canonical midpoint steps.
     for step in reversed(range(steps)):
         s = (step+0.5)/steps
-        inverse = diags(t_both/(1-speed2*(s*tilt)**2))
-        mixed = diags(speed2*s*tilt) @ both_difference
+        inverse = diags(all_times/(1-speed2*(s*tilt)**2))
+        mixed = diags(speed2*s*tilt) @ all_differences
         kinetic_mix = inverse @ mixed
         hessian = spatial + mixed.T @ kinetic_mix
-        generator = bmat([[-kinetic_mix, inverse], [-hessian, kinetic_mix.T]], format="csr")
+        generator = bmat([[-kinetic_mix, frequency_scale*inverse],
+                          [-hessian/frequency_scale, kinetic_mix.T]], format="csr")
         covectors = expm_multiply(generator.T/steps, covectors, traceA=0)
+    covectors[:size] *= scale
+    covectors[size:] /= scale
     return covectors
 
 

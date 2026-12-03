@@ -1,6 +1,6 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 3 December 2026
+Updated 4 December 2026
 
 ## Current research decision
 
@@ -38,7 +38,11 @@ Updated 3 December 2026
 - 🟠 [Next] Extend the projected regulator to the unreduced radiative lattice. Match the extrinsic tilted-joint terms and the metric and oblique-ghost corner coefficients in the same cutoff before the all-mode determinant comparison. [Constrained continuum comparison](docs/roadmap/06_review_priorities.md#constraint-first-measure-and-tilted-joint-controls)
 - 🟢 [Done] Add a reference control that compares static clock redshift, free fall, and transported tides under the joint-response protocol. [Clock and free-fall control](docs/roadmap/05_joint_response.md#clock-redshift-free-fall-and-tides)
 - 🟢 [Done] Compare the same finite-resolution spatial readout and moving interval in laboratory and measured-rod coordinates on the zero-reading clock slice. The position distribution, record-conditioned von Neumann response, and spatial-record-erased Rényi 2 response agree between frames under refinement. [Moving-interval benchmark](docs/roadmap/07_relational_position.md#moving-interval-benchmark)
-- 🟠 [Next] Extend the relational interval comparison to a dynamically coupled spatial reference and a nonuniform clock slice. Add finite tests of correlation-derived distance and causal propagation. [Relational position and emergent geometry](docs/roadmap/07_relational_position.md)
+- 🟢 [Done] Match the relative position distribution, the clock surface, and the proper-width moving interval response in both frames with a dynamically coupled spatial reference. Compare independently varied readout noises and retain subcell endpoint motion. [Dynamical rod benchmark](docs/roadmap/07_relational_position.md#dynamical-rod-on-a-nonuniform-clock-slice)
+- 🟢 [Done] Certify a spacelike Gaussian record domain and bound the omitted tail. Match the record-averaged and erased responses in both frames, with a nonzero erased Rényi 2 gap on the fixed-rank interval algebra. [Coupled record averaging and erasure](docs/roadmap/07_relational_position.md#averaging-and-erasing-the-coupled-records)
+- 🟢 [Done] Resolve the rod-record integral at proper endpoint crossings. Match the erased response at fixed 12- and 16-mode cutoffs under lattice refinement. [Endpoint quadrature and increasing mode rank](docs/roadmap/07_relational_position.md#endpoint-quadrature-and-increasing-mode-rank)
+- 🟢 [Done] Check finite-delay relative position repeatability with both measurement disturbances and the same physical instrument in both frames. [Relative position repeatability](docs/roadmap/07_relational_position.md#relative-position-repeatability-after-a-delay)
+- 🟠 [Next] Control the final lattice modes with an independent interval identification and uniform record quadrature. Add finite tests of correlation-derived distance and causal propagation. [Relational position and emergent geometry](docs/roadmap/07_relational_position.md)
 - 🔴 [Later] Test layer-derived dimension and spinor Lorentzian kinematics against independent geometry and gravity controls. [Graph dimension](docs/roadmap/07_relational_position.md#correlation-geometry-and-causal-dynamics) · [Spinor kinematics](docs/roadmap/07_relational_position.md#spinor-kinematics-and-a-gravitational-test)
 
 ## Research index
