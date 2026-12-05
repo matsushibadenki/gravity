@@ -267,3 +267,31 @@ def test_gaussian_entropy_controls():
 @pytest.mark.slow
 def test_gaussian_tangent_multiprecision():
     free_boson_clock_tangent.check_tangent_high_precision()
+
+
+def test_compact_phase_probe_separates_reachable_state_from_reachable_flow():
+    from einstein_compact_phase_audit import audit_history, bounded_correction
+
+    eye = np.eye(4)
+    poisson = np.block([[np.zeros((2, 2)), np.eye(2)],
+                        [-np.eye(2), np.zeros((2, 2))]])
+    constraints = eye[[1]]
+    multipliers = eye[:, [3]]
+    measured = eye[[0, 2]]
+    references = eye[:, [0, 2]]*np.array([1., .5])
+    targets = np.array([[1., .5], [.5, -2.]])
+    hamiltonian = np.diag([2., 0., 1., 0.])
+    consistent = audit_history([constraints], measured, targets, references,
+                               poisson@hamiltonian, multipliers, poisson, 1, .5, "control", 1e-8)
+    np.testing.assert_allclose(consistent[0], [0., 0., 0., 0., 0., .5, 0.], atol=1e-13)
+
+    # The gauge velocity becomes the independent canonical momentum. Its
+    # multiplier only shifts the conjugate charge and cannot fix this defect.
+    hamiltonian[2, 3] = hamiltonian[3, 2] = 1.
+    obstructed = audit_history([constraints], measured, targets, references,
+                               poisson@hamiltonian, multipliers, poisson, 1, .5, "control", 1e-8)
+    assert obstructed[0, 2] > .99
+    np.testing.assert_allclose(obstructed[0, 3:], 0., atol=1e-13)
+
+    correction = bounded_correction(np.eye(2), np.array([[3., 0.], [4., 0.]]), [1., 0.])
+    np.testing.assert_allclose(correction, [[.6, 0.], [.8, 0.]], atol=1e-14)

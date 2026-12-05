@@ -493,12 +493,27 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
                 master_bulk = (sample_rows, mp.matrix(master_test).T @ sample_rows,
                                mp.matrix(master_control), transform@independent_metric,
                                transform@independent_momentum, mp.matrix(smooth_control))
+            compact_probe = None
+            if compact_control:
+                from einstein_compact_phase_audit import compact_observations
+
+                def basis_at(r):
+                    s = r*r
+                    values, derivatives = spline_values(knots, s)
+                    maps = ((s, 1, 2*s, s*s), (s, -mp.mpf('.5'), 0, 0),
+                            (0, mp.mpf('.5'), s/2, 0), (0, mp.mpf('.5'), 0, 0))
+                    h, c, b, d = (mp.matrix([[v*a for v in values for a in row]]) for row in maps)
+                    rc = mp.matrix([[2*s*a for v, dv in zip(values, derivatives)
+                                     for a in (v+s*dv, -dv/2, 0, 0)]])
+                    return rc, h, c, (b, d)
+
+                compact_probe = compact_observations(edges, transform, basis_at, nodes, weights)
             return (inertia, kinetic, trace, radial_deriv, joint if generators is not None else None,
                     charge_rows, energy, transform@spatial@transform.T, transform@(load+distance_load),
                     anchor, smearings.lapse_count, transform@load, transform@distance_load,
                     transform@profile_load, profile_anchor, master_bulk,
                     {power: transform@load for power, (_, load) in control_loads.items()},
-                    [transform@load for load in compact_loads])
+                    [transform@load for load in compact_loads], compact_probe)
         return np.array(root.tolist(),dtype=float)
 
 
@@ -642,6 +657,15 @@ def audit_lapse_range(faces, *, common_chart=False, max_stage=8, homogeneous_aud
                        exact_products=exact_products, audit_frame=audit_frame, fine_test_faces=fine_test_faces)
 
 
+def canonical_rows(covectors, configuration_count, shift_count):
+    """Apply the signed canonical Poisson row permutation exactly."""
+    shift = 2*configuration_count
+    charge = shift+shift_count
+    return mp.matrix(covectors[configuration_count:shift, :].tolist()
+                     +(-covectors[:configuration_count, :]).tolist()
+                     +covectors[charge:, :].tolist()+(-covectors[shift:charge, :]).tolist())
+
+
 def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_chart=False, max_stage=8, homogeneous_audit=False, split_source=False, radial_profiles=False, primary_charge_basis=False, omit_primary=None, omission_target="both", history_output=None, uniform_multiplier_cutoff=None, exact_products=False, audit_frame=None, fine_test_faces=None):
     """Assemble frame, shift and kinetic-kernel rows in a single mp chart."""
     count = tangent.cols
@@ -697,6 +721,8 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
     poisson[2*nq+shift_count:,2*nq:2*nq+shift_count] = -mp.eye(shift_count)
     frame_rows, fluxes, energies = [],[],[]
     raw_metric, raw_momentum, radial_phase_space = [], [], []
+    compact_fields, compact_momenta, compact_q, compact_p = [], [], [], []
+    compact_pairing = 0
     offset = 0
     for i,(sign,face,mass,gradient) in enumerate(zip((1,-1),faces,masses,gradients)):
         n = mass.rows-1
@@ -711,6 +737,13 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
             raw_metric.extend(metric.tolist())
             raw_momentum.extend(full_momentum[:n,:].tolist())
             radial_phase_space.extend(embedding.tolist()+full_momentum[n:,:].tolist())
+            if face[18] is not None:
+                probe_q, probe_p, exact_q, exact_p, pairing = face[18]
+                compact_fields.extend((probe_q@metric).tolist())
+                compact_momenta.extend((probe_p@full_momentum[:n,:]).tolist())
+                compact_q.extend(exact_q.tolist())
+                compact_p.extend(exact_p.tolist())
+                compact_pairing += pairing
         # Recover the normalized bare trace amplitudes from the Green rows.
         radial = charge[2:3,:]/(mp.mpf("1.6")*sign)@momentum+(6*t-2*eta)/16
         tangential = charge[3:4,:]/(mp.mpf("9.6")*sign)@momentum+(-t+eta)/16
@@ -830,7 +863,7 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
         _, multiplier_singular, multiplier_right = mp.svd(multiplier_rows)
         rank = sum(value > mp.mpf("1e-10") for value in multiplier_singular)
         multiplier_basis = multiplier_right[:rank,:]
-    allowed_flow = poisson@multiplier_basis.T
+    allowed_flow = canonical_rows(multiplier_basis.T, nq, shift_count)
     multiplier_map = unfixed@allowed_flow
     if exact_products:
         free_flow = exact_matrix_product(allowed_flow, primary_null_basis(multiplier_map, primary_cutoff).T)
@@ -848,6 +881,12 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
     chart = eye-translation@relative/2
     chart_inverse = eye+translation@relative/2
     assert mp.norm(chart_inverse@chart-eye) < 100*mp.eps
+    shear = relative/2
+
+    def transform_drift(matrix):
+        pushed = matrix-(matrix@translation)@shear
+        return pushed+translation@(shear@pushed)
+
     for label,gauge in (("average",(frames[:3,:]+frames[3:,:])/2),("inner",frames[:3,:])):
         if audit_frame is not None and audit_frame != label:
             continue
@@ -859,16 +898,22 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
         print(f"Gauge-preserving multiplier rank ({label})="
               f"{sum(x>mp.mpf('1e-10') for x in gauge_sv)}")
         initial = basis
-        drift,forcing,flow = poisson@hamiltonian,poisson@drive,allowed_flow
+        drift = canonical_rows(hamiltonian, nq, shift_count)
+        forcing = canonical_rows(drive, nq, shift_count)
+        flow = allowed_flow
+        common_poisson = poisson
         if split_source:
-            forcing = poisson@split_drive
+            forcing = canonical_rows(split_drive, nq, shift_count)
         if radial_profiles:
-            forcing = poisson@profiled_drive
+            forcing = canonical_rows(profiled_drive, nq, shift_count)
         if common_chart and label == "inner":
             initial = basis@chart
-            drift = chart_inverse@drift@chart
+            drift = transform_drift(drift)
             forcing = chart_inverse@forcing
             flow = chart_inverse@flow
+            poisson_shear = translation@(shear@poisson)
+            common_poisson = poisson+poisson_shear-poisson_shear.T+(
+                poisson_shear@shear.T)@translation.T
             miss = mp.norm(flow-allowed_flow@(allowed_flow.T@flow))
             print(f"Pulled-back primary multiplier span defect={mp.nstr(miss,10)}")
             # Quotient the ambient flow by the kernel of the unfixed
@@ -921,8 +966,10 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
             phase_controls = audit_independent_evolution(label, initial, drift, flow, field, control,
                                         metric_control, momentum_control, nq, count,
                                         primary_groups, pushforward)
-            drift_parts = [(name, pullback@poisson@part@pushforward)
+            drift_parts = [(name, canonical_rows(part, nq, shift_count))
                            for name, part in hamiltonian_parts]
+            if common_chart and label == "inner":
+                drift_parts = [(name, transform_drift(part)) for name, part in drift_parts]
             ancestry = []
             raw_groups = [(name, group@pushforward) for name, group in primary_groups]
             raw_groups.append(("frame-gauge", gauge@pushforward))
@@ -976,10 +1023,37 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
                                    exact_products=exact_products))
         if faces[0][17]:
             audit_compact_preservation(histories[-1], field, compact_state, label)
+            from einstein_compact_phase_audit import audit_history
+
+            to_array = lambda matrix: np.asarray(matrix.tolist(), dtype=float)
+            observation_rows = mp.matrix(compact_fields+compact_momenta)
+            flux_rows = mp.matrix([row.tolist()[0] for face_flux in fluxes for row in face_flux])
+            if common_chart and label == "inner":
+                observation_rows -= (observation_rows@translation)@shear
+                flux_rows -= (flux_rows@translation)@shear
+            observations = to_array(observation_rows)
+            targets = to_array(mp.matrix(compact_q+compact_p))
+            anchors = np.column_stack([to_array(ref).ravel() for ref in references[:2]])
+            cutoff = float(uniform_multiplier_cutoff) if uniform_multiplier_cutoff else None
+            boundary_flux = to_array(flux_rows)
+            sampled_stages = {0, 1, 6, 8, 42, 49, 50, len(histories[-1])-1}
+            diagnostics = audit_history([to_array(rows) for rows, _ in histories[-1]], observations,
+                                        targets, anchors, to_array(drift), to_array(flow),
+                                        to_array(common_poisson), len(compact_fields), float(compact_pairing),
+                                        label, cutoff, [(name, to_array(block)) for name, block in drift_parts],
+                                        stages=sampled_stages,
+                                        primary_groups=[(name, to_array(group)) for name, group in raw_groups],
+                                        boundary_flux=boundary_flux)
+            if history_output is not None:
+                history_output.update({f"{label}_compact_{name}": value for name, value in (
+                    ("observations", observations), ("targets", targets), ("references", anchors),
+                    ("field_count", len(compact_fields)), ("pairing", float(compact_pairing)),
+                    ("boundary_flux", boundary_flux),
+                    ("multiplier_cutoff", cutoff if cutoff is not None else np.nan),
+                    ("phase_diagnostics", diagnostics))})
         if history_output is not None:
             if faces[0][17]:
                 history_output[f"{label}_compact_state"] = compact_state
-            common_poisson = chart_inverse@poisson@chart_inverse.T if common_chart and label == "inner" else poisson
             history_output[f"{label}_poisson"] = np.asarray(common_poisson.tolist(), dtype=float)
             if master_fields:
                 history_output[f"{label}_master"] = field
@@ -1009,16 +1083,18 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
                 omitted = (original["flux-matching"][0:1,:] if omit_primary == "radial"
                            else original["shift"])
                 audit_omitted_row_recovery(histories[-1], omitted@pushforward, label, omit_primary)
-        bracket = basis@poisson@basis.T
+        canonical_basis = -canonical_rows(basis.T, nq, shift_count).T
+        bracket = canonical_basis@basis.T
         if exact_products:
             null_basis = primary_null_basis(bracket.T, primary_cutoff)
             rank = bracket.rows - null_basis.rows
-            directions = null_basis@basis@poisson
+            directions = null_basis@canonical_basis
         else:
             u_bracket,s,_ = mp.svd(bracket)
             rank = sum(x>mp.mpf("1e-10") for x in s)
-            directions = u_bracket[:,rank:].T@basis@poisson
-        secondary = directions@hamiltonian@(eye-basis.T@basis)
+            directions = u_bracket[:,rank:].T@canonical_basis
+        secondary = directions@hamiltonian
+        secondary -= (secondary@basis.T)@basis
         _,sec_values,_ = mp.svd(secondary)
         print(f"Sourced preservation ({label}): homogeneous rank="
               f"{sum(x>mp.mpf('1e-6') for x in sec_values)}, "
@@ -2036,6 +2112,8 @@ if __name__ == "__main__":
                         help="split the three-cell elements adjoining the seam at 5/6 and 7/6")
     parser.add_argument("--nested-knots", type=Fraction, nargs=2,
                         help="override the two rational seam-adjacent split nodes")
+    parser.add_argument("--nested-five", action="store_true",
+                        help="insert packet-midpoint knots in the default nested four-cell mesh")
     parser.add_argument("--compact-master-control", action="store_true")
     parser.add_argument("--seam-master-controls", action="store_true")
     parser.add_argument("--trace-lapse-knots", action="store_true",
@@ -2068,8 +2146,10 @@ if __name__ == "__main__":
         parser.error("--project-refined-tests requires an archived nested-four coarse test run")
     if args.nested_four and (args.cells != 4 or not args.rational_mesh):
         parser.error("--nested-four requires --cells 4 and --rational-mesh")
-    if args.test_cells is not None and (not args.nested_four or args.test_cells not in (3,4)):
-        parser.error("--test-cells requires --nested-four and a count of 3 or 4")
+    if args.nested_five and (args.cells != 5 or not args.rational_mesh or args.test_cells != 3):
+        parser.error("--nested-five requires --cells 5 --rational-mesh --test-cells 3")
+    if args.test_cells is not None and not (args.nested_five or (args.nested_four and args.test_cells in (3, 4))):
+        parser.error("--test-cells requires a nested tensor mesh and a supported test count")
     if args.quadrature_order is not None and args.quadrature_order < 1:
         parser.error("--quadrature-order must be positive")
     if args.compare_homogeneous_replays:
@@ -2130,10 +2210,10 @@ if __name__ == "__main__":
         with mp.workdps(digits):
             test_cells = args.test_cells or args.cells
             radial_nodes = None
-            if args.nested_four:
+            if args.nested_four or args.nested_five:
                 split_nodes = args.nested_knots or [Fraction(5,6), Fraction(7,6)]
-                radial_nodes = sorted([Fraction(i,3) for i in range(7)] +
-                                      split_nodes)
+                packet_splits = [Fraction(1, 2), Fraction(3, 2)] if args.nested_five else []
+                radial_nodes = sorted([Fraction(i,3) for i in range(7)]+split_nodes+packet_splits)
                 print("Nested radial nodes:", [str(node) for node in radial_nodes],
                       f"lapse/shift cells per side={test_cells}", flush=True)
             test_nodes = radial_nodes if test_cells == args.cells else None

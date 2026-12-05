@@ -50,14 +50,31 @@ if __name__ == "__main__":
     check()
 
 
-def compact_phase_profiles():
-    """Return metric and momentum data in the production ADM time units."""
-    import mpmath as mp
-
+def compact_master_fields():
+    """Return the displacement and its first two independent time jets."""
     x = 4*R-2
     displacement = R**3*sp.exp(1-1/(1-x*x))
     velocity = x*displacement
     acceleration = displacement.diff(R, 2)-6*displacement/R**2
+    return displacement, velocity, acceleration
+
+
+def compact_master_reference():
+    import mpmath as mp
+
+    function = sp.lambdify(R, compact_master_fields(), "mpmath", cse=True)
+
+    def evaluate(r):
+        return function(r) if mp.mpf(1)/4 < r < mp.mpf(3)/4 else (0, 0, 0)
+
+    return evaluate
+
+
+def compact_phase_profiles():
+    """Return metric and momentum data in the production ADM time units."""
+    import mpmath as mp
+
+    displacement, velocity, acceleration = compact_master_fields()
 
     def metric(field):
         k = field.diff(R)+3*field/R

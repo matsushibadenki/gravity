@@ -421,6 +421,51 @@ Each of the four new rows at stages 42, 44, 46 and 48 removes a master direction
 
 🟠 [Next] Trace the first master-rank loss at stage 50 and the four earlier moment-conditioned losses to the discrete scalar and momentum identities. Compare their row-space overlaps on a finer tensor mesh with the same lapse and shift tests. Check whether an independently reconstructed, constraint-preserving master evolution keeps the regular radial profiles reachable.
 
+### Independent compact master displacement and momentum
+
+Use the smooth quadrupole displacement supported on \([1/4,3/4]\), with independent initial velocity \(v=(4r-2)\Psi\). The reference time derivatives follow the flat master equation \(\dot\Psi=v\) and \(\dot P=(3/8)(\Psi''-6\Psi/r^2)\) in the production normalization \(P=3v/8\). The wall, seam, and half-width \(1/8\) collar remain fixed. Finite propagation makes the continuum seam data vanish for \(|t|<1/4\).
+
+Sample \(\Psi\) at the same weighted physical radii on each mesh. Measure the momentum with independent weak moments. For each function \(\phi\) that vanishes with its first derivative at the side endpoints, the reconstruction \(k_\phi=\phi'+3\phi/r\) and \(h_\phi=r\phi''+\phi'-3\phi/r\) gives
+
+$$
+\int \phi P\,dr = \int r^2\bigl(h_\phi\pi_{rr}+2k_\phi\pi_{\rm tr}\bigr)\,dr.
+$$
+
+This is the distributional master momentum. Integrating against the reconstructed metric test includes derivative jumps of the piecewise tensor momentum at the knots. Use eight polynomial tests per side, orthonormalized in the radial measure \(dr\), and evaluate their targets directly on the continuum packet. The predicted canonical pairing of displacement-only and momentum-only data is \((4/5)\int\Psi P\,dr\) in the production angular Gram convention.
+
+At each selected stage with constraint rows \(C\), fit the two initial data independently on \(Cz=0\). Compute the primary multiplier image \(CB\) for the free ADM drift \(A\) and multiplier flow \(B\). Resolve the obstruction to \(C(Az+B\lambda)=0\), and minimize the velocity residual over the remaining multiplier flows. Then vary the state and velocity jointly on both constraints, with displacement and momentum residuals weighted by the corresponding continuum norms. The fit reports independent errors for \(\Psi,P,\dot\Psi,\dot P\), time tangency, changes to the original projected states, and their canonical pairing. The homogeneous equations use zero source even when the archive also records a source compatibility diagnostic.
+
+For a bounded comparison, first eliminate the observable image of the free multipliers. Project each reference state onto the tangent admitting a constraint-preserving derivative. Solve the resulting constrained least-squares problem with the distance to each original projected reference bounded by its norm in the common canonical chart. This radius is a diagnostic scale. It keeps a fit with large corrections in weakly measured directions from being treated as a match of the reference state. Separately test the symplectic coupling of the kernel of the combined initial-data and velocity observation map. A nonzero coupling means that these observed data alone leave the pairing undetermined on the selected tangent.
+
+The five-cell tensor mesh adds knots at \(1/2\) and \(3/2\) to the four-cell mesh with knots at \(5/6\) and \(7/6\). Earlier refinement split seam-adjacent cells outside the packet. The five-cell benchmark changes resolution inside the packet while keeping the same three-cell lapse and shift spaces.
+
+At three and four cells, the primary-surface fits reproduce the weak momentum moments to about \(2\times10^{-11}\) and fit the sampled displacement to relative errors \(0.03503\) and \(0.01207\), respectively. The displacement-only perturbations still give multiplier-unresolved primary tangency norms \(2.76499\) and \(1.43036\). The signed contribution of the bulk spatial Hamiltonian along those obstructions is \(2.74568\) and \(1.42881\). At four cells the minimum-norm representation in the original ADM constraint rows assigns \(1.43027\) of the total to flux matching. The sign and size of an individual coefficient in this representation depend on the row basis. The reconstructed normal obstruction is invariant under equivalent primary row bases.
+
+The five-cell average-frame fit lowers the displacement error only to \(0.01205\), while the tangency norm increases to \(1.71366\). The signed bulk spatial contribution is \(1.71192\) and the minimum-norm flux-matching attribution is \(1.71358\). The stage 0 joint fit uses relative state corrections \(0.309\) and \(0.694\). It approaches the measured jets, with relative velocity errors \(0.02516\) and \(0.000366\), but its pairing is \(5.94489\times10^{-3}\) against the continuum value \(4.85596\times10^{-4}\). The finer mesh therefore leaves both a measurable preservation obstruction for the initial fit and an incompatible pairing for the joint fit.
+
+The component audit of the five-cell primary fit gives inside-minus-outside flux derivatives of \(50.61868\) radially and \(17.98355\) tangentially for the displacement-only data in both frames, in the production flux units. The momentum-only derivatives are below \(1.7\times10^{-14}\). Multipliers left free by the primary solve change the flux jump by at most \(2.5\times10^{-15}\) in operator Frobenius norm per unit multiplier coordinate. The raw derivatives use the flux amplitudes, while the tangency results above use orthonormal constraint rows.
+
+The five-cell average and inner histories share the exported drift, observations, and targets at double precision, and their constraint spans agree through stage 8 to a Frobenius defect below \(2.0\times10^{-15}\). The difference of the pulled-back symplectic forms restricted to the common tangent is below \(1.7\times10^{-15}\) at stages 0, 1, 6, and 8. The ambient Poisson matrices and full multiplier images differ outside the physical restriction. The separate 35-digit comparison at stages 0 and 1 reproduces the agreement of the constraint spans, with a row defect below \(2.1\times10^{-34}\).
+
+On the four-cell multiprecision history, the bulk master sample rank first drops from 48 to 47 at stage 50. With the bounded joint fit, the relative \(\dot\Psi\) error rises from \(0.23020\) at stage 49 to \(0.37010\) at stage 50, while the initial \(P\) error rises from \(0.08665\) to \(0.12597\). The joint fit at stage 49 already restricts velocities to be tangent there, which imposes the retained stage 50 conditions on its initial state. Each bounded fit still admits unobserved directions with nonzero symplectic coupling.
+
+In the five-cell inner-frame multiprecision history, the master sample rank is 60 at both stages 0 and 55. The four-cell rank has fallen to 45 by stage 55. Independent double-precision replays in the average frame reproduce the corresponding rank results at multiplier cutoffs \(10^{-8},10^{-9},10^{-10}\). At stage 55 the bounded \(\dot\Psi\) error falls from \(0.44822\) on four cells to \(0.05693\) on five cells. The five-cell pairing at this stage is \(-2.27453\times10^{-3}\), which has the opposite sign to the continuum pairing. The stage-55 runs reach their prescribed stage limit, so terminal closure remains open. The stage-50 loss depends on the tensor refinement with the same lapse and shift spaces.
+
+The signed Poisson block action is implemented as a row permutation, and the common-frame transformation uses its rank-three shear. The archived three-cell average-frame drift, multiplier flow, Poisson matrix, and stage 0 and 1 rows are unchanged at exported precision when these algebraic optimizations are used.
+
+To reproduce the five-cell inner-frame history, run the following command from the repository root. For the four-cell average-frame history, use `--cells 4 --nested-four --audit-frame average` in place of the corresponding mesh and frame options. The compact phase audit can replay a saved archive without assembling the spherical integrals again. Add `--replay-through 55` to compare the exported recurrence in double precision.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_multiplier_precision.py \
+  --cells 5 --nested-five --test-cells 3 --rational-mesh --full-lapse --common-chart \
+  --compact-master-control --homogeneous-audit --packet-observable bulk-master \
+  --radial-profiles --profile-weights 1 0 0 0 --audit-frame inner \
+  --uniform-multiplier-cutoff 1e-8 --exact-products --digits 35 --quadrature-order 24 \
+  --max-stage 55 --save-homogeneous-history /tmp/qieg-compact-phase.npz
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_phase_audit.py \
+  /tmp/qieg-compact-phase.npz --stages 0 1 8 49 50 55
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

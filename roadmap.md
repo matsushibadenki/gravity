@@ -1,10 +1,11 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 5 December 2026
+Updated 6 December 2026
 
 ## Current research decision
 
-- 🟠 [Next] Trace the first discrepancy between source-free ADM evolution and the independent vacuum master field on nested radial meshes. Preserve the same collar, wall, seam and state. [Current ADM plan](docs/roadmap/00_overview.md#current-research-decision)
+- 🟠 [Next] Isolate the bulk spatial contribution to the first flux-matching derivative defect. Compare the weak seam force with the independent compact-packet evolution, then improve the tensor lift or weak spatial discretization implicated by that comparison. Verify both master time derivatives and the canonical pairing on nested meshes with the same lapse and shift spaces. [Compact phase-space benchmark](docs/roadmap/02c_adm_constraint_closure.md#independent-compact-master-displacement-and-momentum)
+- 🟢 [Done] Fit independent displacement and momentum observations to the source-free ADM data and their time derivatives on three nested tensor meshes. Account for remaining multiplier directions, bound state corrections, and audit the canonical pairing separately from the observation residuals. [Compact phase-space results](docs/roadmap/02c_adm_constraint_closure.md#independent-compact-master-displacement-and-momentum)
 - 🟠 [Next] In the companion clock chain, tighten the source-step dependence of the entropy error. Two finite-step responses are negative at $a=1/32$, while the finer-grid and continuum signs remain open. [Clock-chain results](docs/roadmap/04_benchmarks_and_open_problems.md)
 - 🟠 [Next] Match the radial gravitational boundary action and the microscopic determinant before using the moving collar to decide the fixed-generalized-volume $r^4$ residual. [Collar and entropy response](docs/roadmap/03_collar_and_entropy_response.md#proper-distance-collar-and-the-moving-vacuum-contribution)
 - 🟢 [Done] Verify the classical tilted collar with oriented GHY faces and Hayward joints, and identify the zero-parameter Euclidean wall mode for the local induced-metric prescription. [Tilted collar](docs/roadmap/06_review_priorities.md#tilted-finite-time-caps) · [Wall symbol and determinant priorities](docs/roadmap/06_review_priorities.md#euclidean-wall-symbol-before-determinant-matching)
