@@ -270,6 +270,46 @@ def test_paired_mode_response_preserves_source_and_region_signs():
     np.testing.assert_allclose(paired["increments"], np.diff(expected, axis=1), atol=3e-12, rtol=0)
 
 
+def test_record_checkpoint_reuses_the_same_source_states(tmp_path, monkeypatch):
+    options = dict(length=4., hermite=4, record_cache=tmp_path)
+    fresh = mode_tail_response(1/12, (2, 4), **options)
+    assert len(list(tmp_path.glob("*.npz"))) == 2
+
+    def unexpected_propagation(*args, **kwargs):
+        raise AssertionError("matching record states should already be cached")
+
+    monkeypatch.setattr("free_boson_rod_mode_tail.propagate_records", unexpected_propagation)
+    cached = mode_tail_response(1/12, (2, 4), **options)
+    np.testing.assert_array_equal(cached["increments"], fresh["increments"])
+
+
+def test_quadrature_checkpoint_reuses_only_identical_readings(tmp_path, monkeypatch):
+    from free_boson_rod_mode_tail import nominal_record_states
+
+    calls = []
+
+    def propagate(_chain, readings, _steps, rank, _taper, _reference, _chart, *, collect_factors):
+        assert collect_factors
+        calls.append(readings.copy())
+        size = len(readings)
+        tag = readings[:, 0]+2*readings[:, 1]
+        covariances = np.broadcast_to(tag[:, None, None, None, None], (size, 2, 2, 2*rank, 2*rank))
+        means = np.broadcast_to(tag[:, None, None, None], (size, 2, 2, 2*rank))
+        factors = np.broadcast_to(tag[:, None, None, None], (size, 2, rank, rank))
+        return covariances, means, factors, 0.
+
+    monkeypatch.setattr("free_boson_rod_mode_tail.propagate_records", propagate)
+    initial = np.array([[0., 1.], [2., 3.], [4., 5.]])
+    changed = np.array([[4., 5.], [6., 7.], [0., 1.]])
+    nominal_record_states(None, None, initial, 2, 2, tmp_path, (12,), None)
+    actual = nominal_record_states(None, None, changed, 2, 2, tmp_path, (12,), None)
+    assert len(calls) == 2
+    np.testing.assert_array_equal(calls[1], changed[1:2])
+    expected = propagate(None, changed, 2, 2, 0, None, False, collect_factors=True)
+    for state, reference in zip(actual, expected[:3]):
+        np.testing.assert_array_equal(state, reference)
+
+
 def test_shared_pair_bound_contains_all_kernels_and_exact_fallback():
     x = np.linspace(-1., 1., 80)
     weights = np.exp(-x*x/2)
@@ -306,6 +346,31 @@ def test_cross_source_overlap_bound_contains_log_purity_ratios():
     estimate, errors, _, lower = source_pair_log_ratio(log_kernel, weights, 3, 1e-12, 32, batch=16)
     np.testing.assert_array_less(abs(estimate-(exact[1]-exact[0])), errors+1e-15)
     assert np.all(lower <= np.exp(exact))
+
+
+def test_difference_pivots_bound_small_source_contrasts():
+    positions = np.linspace(-2., 2., 60)
+    records = np.r_[positions, positions+0.0002*np.sin(3*positions)]
+    weights = np.exp(-positions**2/2)
+    weights /= weights.sum()
+    width = np.array([5., 12.])[:, None]
+
+    def log_kernel(i, j):
+        return -width*(records[i]-records[j])**2
+
+    size = len(weights)
+    index = np.arange(size)
+    a, b = np.meshgrid(index, index, indexing="ij")
+    log_purities = [np.log(np.exp(log_kernel(a.ravel()+shift, b.ravel()+shift))
+                           @ np.outer(weights, weights).ravel()) for shift in (0, size)]
+    estimate, error, used, _ = source_pair_log_ratio(log_kernel, weights, len(width), 1e-14, 45,
+                                                    contrast_pivots=True)
+    assert used > 2*size*16
+    np.testing.assert_array_less(abs(estimate-(log_purities[1]-log_purities[0])), error+1e-14)
+    grouped, grouped_error, _, _ = source_pair_log_ratio(log_kernel, weights, len(width), 1e-14, 45,
+                                                         contrast_pivots=True, group_size=8)
+    np.testing.assert_array_less(abs(grouped-(log_purities[1]-log_purities[0])), grouped_error+1e-14)
+    assert grouped_error.max() <= error.max()
 
 
 def test_narrow_panel_subdivision_preserves_regular_and_exterior_rules():

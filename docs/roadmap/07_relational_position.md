@@ -359,6 +359,45 @@ python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0
 python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 4 2 1 --exterior-order 2 --shared-record-grid --split-source-crossings --pair-tolerance 5e-12 --max-pivots 224 --joint-sources
 ```
 
+### Further independent quadrature refinement at a fixed lattice
+
+Keep \(a=1/32\), \(L=8\), the two midpoint transport steps, the source half-step 0.005, and exterior rod order two. Use shared zero-source record grids and the same paired-overlap prescription as above. The regular-rod comparison holds the clock and narrow-rod orders at \((4,2)\) and increases the regular order through four, six and eight. The narrow-rod comparison holds the clock and regular-rod orders at \((4,2)\) and raises the narrow order to four. The clock comparison holds the regular and narrow rod orders at \((2,1)\) and raises the clock order to eight. Compare \(J\) for each map and the difference between the two \(J\) values. A sufficient numerical check between two observed rules adds the absolute change, both pair bounds, and both omitted-record bounds before comparing with \(5\times10^{-8}\). Passing this check would establish stability under those refinements at the chosen lattice and step.
+
+The `--pair-workers` option tiles the compiled pair calculations without changing their formulas or scalar weights. The optional `--record-cache` directory checkpoints the propagated states. Its key uses the model source, physical settings, and the actual signed-source readings. Thus the pair budget can be changed while preserving the propagated records and their canonical factors. A new quadrature at the same physical settings also reuses any exactly matching readings from a compatible checkpoint.
+
+The joint residual also admits a block triangle bound. For each group \(G\), contract the weighted sum or difference of the two source states inside the group before taking its residual norm. Its squared norm is the exact small-block overlap sum minus the squared norm of its pivot projection. The full residual norm is bounded by the sum of those group norms. Use the smaller of this and the separate-record bound for each residual factor. On the \(a=1/12\) physical control, 16-record groups reduce the largest last-mode allowance from \(1.20\times10^{-8}\) to \(1.02\times10^{-8}\), with increments within \(2.1\times10^{-12}\) of the full sum. The extra local pairs increase the evaluated count from 281,008 to 330,128 on that control.
+
+Pivots formed from individual source differences are also implemented. They resolve source contrast directions directly, while ordinary pivots resolve individual record states. On the same physical control their bound remains consistent with the full sum. They evaluate more pairs and leave a wider interval than ordinary pivots at the same budget, so the refinement runs keep ordinary pivots as the baseline.
+
+At fixed regular, narrow and exterior rod orders \((2,1,2)\), the eight-node clock rule gives \(J=(-3.67075046,-2.89106770)\times10^{-6}\) using 1,768 records per sign. Its interval allowances are \((3.87,4.15)\times10^{-8}\) including the omitted records. Relative to the six-node clock rule, the observed changes are \((1.02,1.12)\times10^{-8}\). Adding both numerical allowances gives upper changes of \((9.22,9.87)\times10^{-8}\) for the individual maps. The full-rank gaps at eight nodes are \((-30.41857,-29.10733)\times10^{-6}\). This comparison extends the clock scan while leaving the resolution test open.
+
+With 24-record group bounds at orders six and eight, the individual four-to-six-node upper changes fall to \((4.61,4.79)\times10^{-8}\). The corresponding upper bound for the change in the map difference is \(7.02\times10^{-8}\). The six-to-eight-node upper changes are \((7.66,7.92)\times10^{-8}\), with an upper bound of \(1.35\times10^{-7}\) for the change in the map difference. Both individual four-to-eight-node upper changes also exceed the target, at \((5.44,5.71)\times10^{-8}\).
+
+With the narrow order held at two, a tighter repeat of the four-node regular rod rule gives \(J=(-3.72053690,-3.10132156)\times10^{-6}\). The numerical allowances are \((5.30,6.12)\times10^{-8}\), much smaller than those in the initial four-node pilot. Relative to the two-node regular rule at the same clock, narrow and exterior orders, the absolute changes are at least \((4.51,6.30)\times10^{-7}\), even after subtracting both numerical allowances.
+
+The six-node regular rule gives \(J=(-3.82325576,-3.13466128)\times10^{-6}\) on 2,104 records per sign. The four-to-six-node changes are \((1.03\times10^{-7},3.33\times10^{-8})\), with upper bounds \((2.21,1.67)\times10^{-7}\). The full-rank gaps remain negative with both identifications and differ by at least \(8.64\times10^{-7}\) at this rule.
+
+With the clock and regular orders held at four and two, the four-node narrow rule uses 2,432 records per sign and gives \(J=(-3.30683705,-2.50562448)\times10^{-6}\). The three-to-four-node changes are \((2.69,2.91)\times10^{-8}\). Their error-inclusive upper bounds are \((1.69,1.89)\times10^{-7}\), with the three-node rule contributing most of the uncertainty. The two-to-four-node changes are \((9.13,9.65)\times10^{-8}\), with lower bounds \((4.42,4.24)\times10^{-8}\). Both comparisons leave the \(5\times10^{-8}\) test unresolved for the latest narrow rule.
+
+The following options reproduce the refinement runs. The final three columns give the orders, pivot budget, and group size. The checkpoint directory is optional.
+
+```sh
+OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 -B experiments/free_boson_rod_mode_tail.py \
+  --spacings 32 --near-cutoff 0 --ranks 31 --exterior-order 2 --shared-record-grid \
+  --joint-sources --compiled-pairs --pair-workers 2 --pair-tolerance 6e-12 \
+  --record-cache /tmp/qieg-rod-records --progress \
+  --split 4 8 2 --max-pivots 620 --residual-group-size 24
+```
+
+| Run | `--split` | `--max-pivots` | `--residual-group-size` |
+| --- | --- | ---: | ---: |
+| Regular four | `4 4 2` | 560 | 1 |
+| Regular six | `4 6 2` | 560 | 1 |
+| Regular eight | `4 8 2` | 620 | 24 |
+| Narrow four | `4 2 4` | 520 | 1 |
+| Clock six | `6 2 1` | 520 | 24 |
+| Clock eight | `8 2 1` | 600 | 24 |
+
 ### Relative position repeatability after a delay
 
 🟢 [Done] After the clock and rod preparation, apply two identical Gaussian measurements of the same relative pointer quadrature, first at preparation and then after coordinate-time delay \(\tau\). Propagate the first meter's momentum disturbance with the full coupled Hamiltonian. Write \(v_0,v_\tau\) for the conditional variances of the pointer quadrature before this first relative-position measurement, \(c_\tau\) for its symmetric two-time covariance, and \(\beta_\tau=[D(0),D(\tau)]/i\). With meter variance \(\sigma^2\) the predictive variance of the second readout is

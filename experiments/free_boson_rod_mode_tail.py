@@ -3,7 +3,11 @@
 import argparse
 from collections import defaultdict
 from functools import lru_cache
+import hashlib
 import json
+import os
+from pathlib import Path
+import tempfile
 
 import numpy as np
 from scipy.special import logsumexp
@@ -37,16 +41,30 @@ def lapack_pair_terms(covariances, means, left_indices, right_indices, displaced
     return terms
 
 
-@lru_cache(maxsize=1)
-def compiled_pair_terms():
+@lru_cache(maxsize=4)
+def compiled_pair_terms(workers=1):
     try:
-        from numba import njit
+        from numba import njit, prange, set_num_threads
     except ImportError as error:
         raise RuntimeError("Compiled pair evaluation needs optional Numba") from error
-    return njit(lapack_pair_terms, cache=True)
+    serial = njit(lapack_pair_terms, cache=True)
+    if workers == 1:
+        return serial
+    set_num_threads(workers)
+
+    @njit(parallel=True)
+    def parallel(covariances, means, left, right, displaced):
+        terms = np.empty((len(left), covariances.shape[-1]))
+        for tile in prange((len(left)+15)//16):
+            start = 16*tile
+            end = min(start+16, len(left))
+            terms[start:end] = serial(covariances, means, left[start:end], right[start:end], displaced)
+        return terms
+
+    return parallel
 
 
-def mode_pair_kernel(covariances, means, factors, ranks, *, compiled=False):
+def mode_pair_kernel(covariances, means, factors, ranks, *, compiled=False, workers=1):
     count = covariances.shape[-1]//2
     retained = np.arange(ranks[-1])
     indices = np.column_stack((retained, count+retained)).ravel()
@@ -64,7 +82,7 @@ def mode_pair_kernel(covariances, means, factors, ranks, *, compiled=False):
     segment_starts = 2*np.asarray((0, *ranks[:-1]), dtype=int)
     displaced = np.any(means)
     if compiled:
-        backend = compiled_pair_terms()
+        backend = compiled_pair_terms(workers)
         covariances = np.ascontiguousarray(covariances)
         means = np.ascontiguousarray(means)
         polar = [(np.ascontiguousarray(cov), np.ascontiguousarray(mu)) for cov, mu in polar]
@@ -239,8 +257,117 @@ def moving_gap(entropy):
     return (entropy[1, 0]-entropy[1, 1])-(entropy[0, 0]-entropy[0, 1])
 
 
+@lru_cache(maxsize=1)
+def record_model_fingerprint():
+    modules = ("free_boson_rod_records.py", "free_boson_dynamical_rod.py", "free_boson_clock_rod.py",
+               "free_boson_clock_slice.py", "free_boson_clock_field.py", "free_boson_moving_cut.py")
+    digest = hashlib.sha256()
+    for name in modules:
+        digest.update((Path(__file__).parent/name).read_bytes())
+    return digest.digest()
+
+
+def save_record_grid(path, readings):
+    if not path.exists():
+        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".npy", delete=False) as handle:
+            temporary = Path(handle.name)
+        try:
+            np.save(temporary, readings, allow_pickle=False)
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def load_record_states(path, count, rank):
+    try:
+        with np.load(path, allow_pickle=False) as saved:
+            states = saved["covariances"], saved["means"], saved["factors"]
+    except (OSError, ValueError, KeyError):
+        return None
+    shapes = ((count, 2, 2, 2*rank, 2*rank), (count, 2, 2, 2*rank), (count, 2, rank, rank))
+    return states if tuple(state.shape for state in states) == shapes else None
+
+
+def overlapping_record_states(cache, model_key, readings, rank):
+    """Find an existing quadrature with exactly shared physical readings."""
+    signatures = [point.tobytes() for point in readings]
+    best = None
+    for grid_path in sorted(cache.glob(f"grid-{model_key}-*.npy")):
+        try:
+            grid = np.load(grid_path, allow_pickle=False)
+        except (OSError, ValueError):
+            continue
+        if grid.ndim != 2 or grid.shape[1:] != readings.shape[1:] or grid.dtype != readings.dtype:
+            continue
+        previous = {point.tobytes(): index for index, point in enumerate(grid)}
+        indices = np.array([previous.get(key, -1) for key in signatures])
+        match = indices >= 0
+        overlap = np.count_nonzero(match)
+        if overlap and (best is None or overlap > best[0]):
+            record_key = grid_path.stem.removeprefix(f"grid-{model_key}-")
+            best = overlap, match, indices[match], cache/f"records-{record_key}.npz", len(grid)
+    if best is not None:
+        _, match, indices, path, count = best
+        states = load_record_states(path, count, rank)
+        if states is not None:
+            return match, tuple(state[indices] for state in states)
+    return None
+
+
+def nominal_record_states(chain, reference, readings, steps, rank, cache, settings, progress):
+    def propagate(sample):
+        covariances, means, factors, _ = propagate_records(
+            chain, sample, steps, rank, 0, reference, False, collect_factors=True)
+        return covariances, means, factors
+
+    if cache is None:
+        return propagate(readings)
+    digest = hashlib.sha256(record_model_fingerprint())
+    digest.update(json.dumps((*settings, np.__version__), separators=(",", ":")).encode())
+    model_key = digest.hexdigest()
+    digest.update(np.ascontiguousarray(readings).tobytes())
+    record_key = digest.hexdigest()
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache/f"records-{record_key}.npz"
+    grid_path = cache/f"grid-{model_key}-{record_key}.npy"
+    if path.is_file():
+        states = load_record_states(path, len(readings), rank)
+        if states is not None:
+            save_record_grid(grid_path, readings)
+            if progress is not None:
+                progress(f"Reusing {len(readings)} propagated records from {path.name}")
+            return states
+
+    overlap = overlapping_record_states(cache, model_key, readings, rank)
+    if overlap is None:
+        states = propagate(readings)
+    else:
+        match, reused = overlap
+        if progress is not None:
+            progress(f"Reusing {np.count_nonzero(match)}/{len(match)} records across quadratures")
+        if np.all(match):
+            states = reused
+        else:
+            fresh = propagate(readings[~match])
+            states = tuple(np.empty((len(readings), *state.shape[1:]), dtype=state.dtype)
+                           for state in reused)
+            for state, previous, new in zip(states, reused, fresh):
+                state[match] = previous
+                state[~match] = new
+    with tempfile.NamedTemporaryFile(dir=cache, suffix=".npz", delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        np.savez(temporary, covariances=states[0], means=states[1], factors=states[2])
+        os.replace(temporary, path)
+        save_record_grid(grid_path, readings)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return states
+
+
 def joint_source_response(states, ranks, amplitude, omitted, tolerance, max_pivots,
-                          compiled, progress):
+                          compiled, progress, contrast_pivots=False, pair_workers=1, group_size=1):
     (weights, cov_minus, mu_minus, factors_minus), (plus_weights, cov_plus, mu_plus, factors_plus) = states
     np.testing.assert_array_equal(weights, plus_weights)
     entropies = np.empty((2, 2, 2, len(ranks)))
@@ -252,9 +379,11 @@ def joint_source_response(states, ranks, amplitude, omitted, tolerance, max_pivo
         for state in range(2):
             covariances = np.concatenate((cov_minus[:, region, state], cov_plus[:, region, state]))
             means = np.concatenate((mu_minus[:, region, state], mu_plus[:, region, state]))
-            kernel = mode_pair_kernel(covariances, means, factors, ranks, compiled=compiled)
+            kernel = mode_pair_kernel(covariances, means, factors, ranks, compiled=compiled,
+                                      workers=pair_workers)
             ratio, error, count, lower = source_pair_log_ratio(
-                kernel, weights, 2*len(ranks), tolerance, max_pivots)
+                kernel, weights, 2*len(ranks), tolerance, max_pivots,
+                contrast_pivots=contrast_pivots, group_size=group_size)
             entropies[region, state] = -ratio.reshape(2, len(ranks))/(2*amplitude)
             pair_error += error.reshape(2, len(ranks))/(2*amplitude)
             tail_error += (renyi_tail_bound(np.log(lower), omitted).sum(axis=0)
@@ -276,7 +405,8 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
                        hermite=10, split=(), shared_grid=False, rate=RATE,
                        rod_coupling=0.55, clock_coupling=0.6, site_sectors=False,
                        pair_tolerance=0., split_source_crossings=False, max_pivots=160,
-                       bound_only=False, progress=None, compiled_pairs=False, joint_sources=False):
+                       bound_only=False, progress=None, compiled_pairs=False, joint_sources=False,
+                       contrast_pivots=False, pair_workers=1, record_cache=None, group_size=1):
     ranks = tuple(ranks)
     if not ranks or ranks[0] < 1 or any(lo >= hi for lo, hi in zip(ranks, ranks[1:])):
         raise ValueError("Retained ranks must be strictly increasing positive integers")
@@ -292,6 +422,14 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
         raise ValueError("A pivot budget needs positive size and a pilot bound needs positive tolerance")
     if joint_sources and (not shared_grid or site_sectors or not pair_tolerance):
         raise ValueError("Joint source bounds require shared nodes, fixed ranks and positive tolerance")
+    if contrast_pivots and not joint_sources:
+        raise ValueError("Contrast pivots require a joint source bound")
+    if group_size < 1 or (group_size != 1 and not joint_sources):
+        raise ValueError("Grouped residuals require positive group size and a joint source bound")
+    if pair_workers < 1 or (pair_workers > 1 and not compiled_pairs):
+        raise ValueError("Multiple pair workers require compiled pair evaluation")
+    if record_cache is not None and site_sectors:
+        raise ValueError("The record cache supports common-rank states")
 
     def prepare_sources():
         for sign in (-1, 1):
@@ -331,8 +469,10 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
             sector_tail_bounds.append(renyi_tail_bound(logs, np.exp(-radius**2/2)).sum(axis=(0, 1)))
             del sectors
         else:
-            cov, mu, factors, _ = propagate_records(chain, points @ root.T, steps, ranks[-1], 0,
-                                                     reference, False, collect_factors=True)
+            settings = (a, length, amplitude, radius, rate, rod_coupling, clock_coupling,
+                        steps, ranks[-1], source_index)
+            cov, mu, factors = nominal_record_states(
+                chain, reference, points @ root.T, steps, ranks[-1], record_cache, settings, progress)
         if joint_sources:
             stored_states.append((weights, cov, mu, factors))
             continue
@@ -345,7 +485,8 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
         for region in range(2):
             for state in range(2):
                 kernel = mode_pair_kernel(cov[:, region, state], mu[:, region, state],
-                                          factors[:, region], ranks, compiled=compiled_pairs)
+                                          factors[:, region], ranks, compiled=compiled_pairs,
+                                          workers=pair_workers)
                 logs, errors, count = bounded_pair_sums(
                     kernel, weights, 2*len(ranks), pair_tolerance, batch=128,
                     max_pivots=max_pivots, bound_only=bound_only)
@@ -367,7 +508,9 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
         del cov, mu, factors
     if joint_sources:
         return joint_source_response(stored_states, ranks, amplitude, np.exp(-radius**2/2),
-                                     pair_tolerance, max_pivots, compiled_pairs, progress)
+                                     pair_tolerance, max_pivots, compiled_pairs, progress,
+                                     contrast_pivots=contrast_pivots, pair_workers=pair_workers,
+                                     group_size=group_size)
     gaps = (gap_endpoints[1]-gap_endpoints[0])/(2*amplitude)
     increments = (delta_endpoints[1]-delta_endpoints[0])/(2*amplitude)
     pair_error = (pair_errors[0]+pair_errors[1])/(2*amplitude)
@@ -415,8 +558,14 @@ def main():
                         help="report the pair bound at the pivot budget without a direct fallback")
     parser.add_argument("--progress", action="store_true")
     parser.add_argument("--compiled-pairs", action="store_true", help="use optional Numba for pair sums")
+    parser.add_argument("--pair-workers", type=int, default=1)
+    parser.add_argument("--record-cache", type=Path, help="directory for optional propagated-record checkpoints")
     parser.add_argument("--joint-sources", action="store_true",
                         help="bound the source contrast using cross-source Gaussian overlaps")
+    parser.add_argument("--contrast-pivots", action="store_true",
+                        help="include pair differences when pivoting the joint source kernel")
+    parser.add_argument("--residual-group-size", type=int, default=1,
+                        help="contract adjacent shared records before bounding the joint residual")
     parser.add_argument("--site-sectors", action="store_true",
                         help="also keep the site count as an orthogonal sector and fill every mode")
     args = parser.parse_args()
@@ -444,7 +593,9 @@ def main():
                                     split_source_crossings=args.split_source_crossings,
                                     max_pivots=args.max_pivots, bound_only=args.bound_only,
                                     progress=progress, compiled_pairs=args.compiled_pairs,
-                                    joint_sources=args.joint_sources)
+                                    joint_sources=args.joint_sources, contrast_pivots=args.contrast_pivots,
+                                    pair_workers=args.pair_workers, record_cache=args.record_cache,
+                                    group_size=args.residual_group_size)
         result = {key: value.tolist() if isinstance(value, np.ndarray) else value
                   for key, value in result.items()}
         print(json.dumps({"denominator": n, **result}), flush=True)

@@ -3,8 +3,30 @@
 import numpy as np
 
 
+def grouped_source_norms(kernel, weights, family, group_size, batch):
+    """Norms of weighted source differences, sums and minus states in record blocks."""
+    size = len(weights)
+    starts = np.arange(0, size, group_size)
+    group_masses = np.add.reduceat(weights, starts)
+    blocks = [np.tril_indices(min(group_size, size-start)) for start in starts]
+    left = np.concatenate([start+block[0] for start, block in zip(starts, blocks)])
+    right = np.concatenate([start+block[1] for start, block in zip(starts, blocks)])
+    norms = np.zeros((family, 3, len(starts)))
+    for start in range(0, len(left), batch):
+        i, j = left[start:start+batch], right[start:start+batch]
+        mass = weights[i]*weights[j]
+        off = i != j
+        minus = np.exp(kernel(i, j))*(1+off)
+        plus = np.exp(kernel(size+i, size+j))*(1+off)
+        cross = np.exp(kernel(i, size+j))+off*np.exp(kernel(j, size+i))
+        for k, values in enumerate((minus+plus-2*cross, minus+plus+2*cross, minus)):
+            for f in range(family):
+                norms[f, k] += np.bincount(i//group_size, weights=mass*values[f], minlength=len(starts))
+    return starts, group_masses**2, norms, 4*len(left)
+
+
 def source_pair_log_ratio(kernel, weights, family, tolerance, max_pivots, batch=128,
-                          *, contrast_pivots=False):
+                          *, contrast_pivots=False, group_size=1):
     """Bound log(P_plus/P_minus) on the joint Hilbert–Schmidt Gram matrix."""
     size = len(weights)
     records = np.arange(2*size)
@@ -35,6 +57,11 @@ def source_pair_log_ratio(kernel, weights, family, tolerance, max_pivots, batch=
     weight_squares = np.tile(weights**2, 2)
     evaluations = 3*size
     best_interval = None
+    grouped = None
+    if group_size > 1:
+        group_starts, group_masses_squared, grouped, count = grouped_source_norms(
+            kernel, weights, family, group_size, batch)
+        evaluations += count
 
     def log_column(pivot):
         nonlocal evaluations
@@ -58,8 +85,16 @@ def source_pair_log_ratio(kernel, weights, family, tolerance, max_pivots, batch=
         support = allowance[:, None]
         diff_norm = np.sqrt(np.maximum(diff_diagonal, 0.)+4*support) @ weights
         sum_norm = np.sqrt(np.maximum(sum_diagonal, 0.)+4*support) @ weights
-        contrast_error = diff_norm*sum_norm+2*allowance
         minus_error = (np.sqrt(np.maximum(remainder[:, :size], 0.)+support) @ weights)**2
+        if grouped is not None:
+            group_margin = 8*support[:, None, :]*group_masses_squared
+            valid = np.all(grouped >= -group_margin, axis=(1, 2))
+            group_bounds = np.sqrt(np.maximum(grouped, 0.)+group_margin).sum(axis=2)
+            group_bounds[~valid] = np.inf
+            diff_norm = np.minimum(diff_norm, group_bounds[:, 0])
+            sum_norm = np.minimum(sum_norm, group_bounds[:, 1])
+            minus_error = np.minimum(minus_error, group_bounds[:, 2]**2)
+        contrast_error = diff_norm*sum_norm+2*allowance
         minus_lo, minus_hi = approx_minus-allowance, approx_minus+minus_error+allowance
         if np.all(minus_lo > 0.):
             contrast_lo, contrast_hi = approx_contrast-contrast_error, approx_contrast+contrast_error
@@ -111,13 +146,20 @@ def source_pair_log_ratio(kernel, weights, family, tolerance, max_pivots, batch=
         update_minus, update_plus = update[:, :size], update[:, size:]
         diff_diagonal[usable] -= (update_plus-update_minus)**2
         sum_diagonal[usable] -= (update_plus+update_minus)**2
+        if grouped is not None:
+            group_minus = np.add.reduceat(update_minus*weights, group_starts, axis=1)
+            group_plus = np.add.reduceat(update_plus*weights, group_starts, axis=1)
+            grouped[usable] -= np.stack((group_plus-group_minus, group_plus+group_minus, group_minus),
+                                        axis=1)**2
         if difference:
             diff_diagonal[usable, pivot] = 0.
         else:
             remainder[usable, pivot] = 0.
         contracted[usable, 0, used] = update[:, :size] @ weights
         contracted[usable, 1, used] = update[:, size:] @ weights
-        if np.any(remainder < -(used+2)*roundoff[:, None]):
+        margin = (used+2)*roundoff[:, None]
+        if (np.any(remainder < -margin) or np.any(diff_diagonal < -4*margin)
+                or np.any(sum_diagonal < -4*margin)):
             break
     if best_interval is None:
         raise ArithmeticError("No finite joint-source contrast bound at the given pivot budget")
