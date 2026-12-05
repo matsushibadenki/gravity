@@ -419,3 +419,47 @@ def test_clock_polynomial_reproduces_exact_spectral_roots():
                             rate=RATE, target=RATE*TIME)
         np.testing.assert_allclose(polynomial.surface(record), exact, atol=3e-14, rtol=0)
     assert polynomial.remainder < 1e-14
+
+
+def test_direct_quadrature_contrast_matches_independent_purities():
+    from free_boson_rod_quadrature_contrast import merge_rules, source_contrast
+
+    records = np.arange(6.)
+    indices, weights = merge_rules((
+        (records[:4, None], np.array([1., 2., 3., 4.])),
+        (records[2:, None], np.array([3., 2., 3., 2.])),
+    ))
+    np.testing.assert_array_equal(indices, [[0, 1, 2, 3], [2, 3, 4, 5]])
+    coordinates = np.stack((records, 1.0003*records+0.002*records**2))
+    widths = np.array([0.2, 0.7])
+    log_gram = -widths[None, :, None, None]*(coordinates[:, None, :, None]
+                                            -coordinates[:, None, None, :])**2
+
+    def kernel(i, j):
+        return log_gram[:, :, i, j], np.zeros((2, 2, len(i)))
+
+    logs, delta, error, lower, pairs = source_contrast(kernel, weights, batch=3)
+    purities = np.einsum("qi,sfij,qj->qsf", weights, np.exp(log_gram), weights)
+    exact = np.log(purities[:, 1])-np.log(purities[:, 0])
+    np.testing.assert_allclose(logs, exact, atol=4e-16, rtol=0)
+    np.testing.assert_array_less(np.abs(delta-(exact[1]-exact[0])), error)
+    assert np.all(lower <= purities)
+    assert pairs == 17
+
+
+def test_equilibrated_direct_overlaps_agree_with_prefix_and_polar_kernels():
+    from free_boson_rod_mode_tail import mode_pair_kernel
+    from free_boson_rod_quadrature_contrast import factor_pair, overlap_kernel
+
+    rng = np.random.default_rng(24)
+    block = rng.normal(size=(2, 7, 6, 6))
+    scale = np.geomspace(.08, 12., 6)
+    covariances = (block @ block.swapaxes(-1, -2)+np.eye(6))*scale[:, None]*scale
+    means = rng.normal(size=(2, 7, 6))*scale
+    factors = np.tril(rng.normal(scale=.2, size=(2, 7, 3, 3)))+np.eye(3)
+    left, right = np.array([1, 4, 2, 6]), np.array([0, 4, 2, 3])
+    kernel = overlap_kernel(covariances, means, factors, (2, 3), factor_pair)
+    actual, allowance = kernel(left, right)
+    expected = np.stack([mode_pair_kernel(cov, mu, factor, (2, 3))(left, right)
+                         for cov, mu, factor in zip(covariances, means, factors)])
+    np.testing.assert_array_less(np.abs(actual-expected), allowance)

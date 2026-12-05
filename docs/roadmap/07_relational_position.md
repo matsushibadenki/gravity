@@ -377,7 +377,11 @@ With the narrow order held at two, a tighter repeat of the four-node regular rod
 
 The six-node regular rule gives \(J=(-3.82325576,-3.13466128)\times10^{-6}\) on 2,104 records per sign. The four-to-six-node changes are \((1.03\times10^{-7},3.33\times10^{-8})\), with upper bounds \((2.21,1.67)\times10^{-7}\). The full-rank gaps remain negative with both identifications and differ by at least \(8.64\times10^{-7}\) at this rule.
 
+The eight-node regular rule gives \(J=(-3.81620072,-3.13639033)\times10^{-6}\). The run reuses 1,048 of 2,456 physical readings per source sign from the six-node rule. The six-to-eight-node central changes are \((7.06,1.73)\times10^{-9}\), with upper bounds \((1.40,1.43)\times10^{-7}\). The corresponding upper bound for the change of the map difference is \(2.83\times10^{-7}\). The nominal 32-mode gaps are \((-30.55863674,-29.60651600)\times10^{-6}\), with pair and omitted-record allowances \((4.02,4.35)\times10^{-8}\). Their map difference is at least \(8.68\times10^{-7}\) at this rule.
+
 With the clock and regular orders held at four and two, the four-node narrow rule uses 2,432 records per sign and gives \(J=(-3.30683705,-2.50562448)\times10^{-6}\). The three-to-four-node changes are \((2.69,2.91)\times10^{-8}\). Their error-inclusive upper bounds are \((1.69,1.89)\times10^{-7}\), with the three-node rule contributing most of the uncertainty. The two-to-four-node changes are \((9.13,9.65)\times10^{-8}\), with lower bounds \((4.42,4.24)\times10^{-8}\). Both comparisons leave the \(5\times10^{-8}\) test unresolved for the latest narrow rule.
+
+Each latest refinement has an observed individual change below the target and a numerical upper bound above it. The finer-lattice comparison remains conditional on resolving this uncertainty. The regular and narrow comparisons have the largest numerical allowances. A joint estimate that bounds the weighted difference between two rules before dividing by the source step, or a direct pair sum at selected orders, can test whether the last-mode changes are as small as their central estimates. The finite-lattice signs and map differences do not fix the full-mode continuum limit.
 
 The following options reproduce the refinement runs. The final three columns give the orders, pivot budget, and group size. The checkpoint directory is optional.
 
@@ -397,6 +401,76 @@ OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 -B experiments/free_boson_rod
 | Narrow four | `4 2 4` | 520 | 1 |
 | Clock six | `6 2 1` | 520 | 24 |
 | Clock eight | `8 2 1` | 600 | 24 |
+
+### Direct comparison on common record pairs
+
+Use the union of the two quadrature grids at fixed lattice spacing. Attach the two separate normalized weights \(w^{(0)}\) and \(w^{(1)}\) to each record, with zero weight for a missing node. For each rank, interval, ensemble and source sign, contract the low-rule purity \(A_\pm\) and its change \(D_\pm\) using the same kernel entries,
+
+$$
+A_\pm=\sum_{ij}w_i^{(0)}w_j^{(0)}K^\pm_{ij},\qquad
+D_\pm=\sum_{ij}(w_i^{(1)}w_j^{(1)}-w_i^{(0)}w_j^{(0)})K^\pm_{ij}.
+$$
+
+Visit the triangular support of each rule and evaluate a shared pair once at each source sign. Compute the source contrast of each product with `expm1` of the pair log difference. If \(dA=A_+-A_-\) and \(dD=D_+-D_-\), the signed change of the log-purity response numerator is
+
+$$
+\log\frac{A_++D_+}{A_+}-\log\frac{A_-+D_-}{A_-}
+=\log1p\left(\frac{dD-(D_-/A_-)dA}{A_+(1+D_-/A_-)}\right).
+$$
+
+The experiment `experiments/free_boson_rod_quadrature_contrast.py` applies this identity before dividing by the source step and combining the ranks. It sums all pairs supported by either rule. A common diagonal equilibration improves the pair pivot conditioning. The numerical allowance propagates Cholesky and triangular-solve backward errors through the overlap, uses absolute signed weights for the uncertainty of \(D\), and bounds the logarithmic ratio on positive purity intervals. The record-disk tail is added separately. The allowance covers the pair calculation on the supplied covariances and means. Transport, source step and continuum extrapolation are separate tests.
+
+The first pass bounds the lowest eigenvalue of each equilibrated covariance \(B\) by \((1-\|I-BX\|_\infty)/\|X\|_\infty\), where \(X\) is its approximate inverse and both norms include rounding allowances. The sharper pass bounds it using an approximate eigenframe \(Q\), its diagonal spectrum \(\Lambda\), and the residual \(R=BQ-Q\Lambda\). If \(\|Q^\mathsf{T}Q-I\|_F\le b<1\), then the eigenvalue correction is bounded by \(\|R\|_F/\sqrt{1-b}\). Add the two record bounds to bound the lowest eigenvalue \(\ell\) of the pair matrix. If the computed Cholesky factor has spectral backward defect bounded by \(\delta\), the absolute log-determinant error is at most \(-d\log(1-\delta/\ell)\) for a \(d\)-dimensional pair matrix. The sharpened pass evaluates the row norm of \(|L||L|^\mathsf{T}\) directly in the componentwise Cholesky error bound. The whitened displacement uses the corresponding triangular residual and the same lower spectral bound. On macOS, `--accelerate` selects an in-place LAPACK factorization with the same tests and arithmetic allowances. At \(a=1/12\) the two backends agree in the response increments to \(4.4\times10^{-15}\).
+
+At \(a=1/12\), orders \((2,1,1)\) and \((2,2,1)\) share 110 nodes with 146 and 182 nodes in the two rules. The difference in the paired last-mode increments agrees with two separate full pair sums to \(2.4\times10^{-13}\). At \(a=1/32\), the regular and narrow comparisons have 1,048 and 368 nodes in common per source sign. Their total weights are 0.00209684 and 0.99790995, respectively, and the common-node weights are identical between rules. The six- and eight-node Hermite clock rules have disjoint clock nodes.
+
+The first full pair sum for the six-to-eight-node clock comparison gives changes of \((1.02392,1.11687)\times10^{-8}\), Cholesky followed by polar. The error-inclusive upper bounds are \((5.56,4.41)\times10^{-8}\) with the inverse-norm estimate. This leaves the Cholesky comparison above the resolution target and motivates the sharper eigenvalue and backward-error bounds on the same pairs.
+
+The full pair sum for the three-to-four-node narrow comparison uses 4,727,118 distinct record pairs per source sign, interval, and ensemble. It gives changes of \((2.68233,2.89185)\times10^{-8}\) and error-inclusive upper bounds of \((2.71167,2.91586)\times10^{-8}\). The two maps pass the \(5\times10^{-8}\) check. Because the common weights account for 99.79% of either rule, almost all of the arithmetic uncertainty on the individual purities cancels in the directly weighted rule difference. The error-inclusive upper bound on the change of the difference between maps is \(2.63\times10^{-9}\).
+
+The six-to-eight-node regular comparison uses 4,681,980 distinct pairs per source sign, interval, and ensemble. The signed changes are \((7.03696,-1.74243)\times10^{-9}\). The error-inclusive upper bounds are \((4.07682,2.53476)\times10^{-8}\), so both individual map comparisons pass. The upper bound on the change in the difference of maps is \(6.61\times10^{-8}\) with the first arithmetic estimate.
+
+The clock replay uses exactly the same 2,443,597 pairs per source sign, interval, and ensemble. The signed changes are \((1.02392,1.11687)\times10^{-8}\), with sharper error-inclusive upper bounds of \((2.11674,2.14958)\times10^{-8}\). The upper bound for the change in the difference of maps is \(2.22\times10^{-8}\). All three independent rule comparisons meet the individual-map resolution target at \(a=1/32\).
+
+Reproduce the comparisons with `--spacing 32`, the following two order triples, and any optional `--record-cache` directory. The shipped runner uses the sharper arithmetic estimate. The regular and narrow results above retain the original arithmetic estimates from their completed full sums.
+
+| Comparison | `--low` | `--high` |
+| --- | --- | --- |
+| Regular | `4 6 2` | `4 8 2` |
+| Narrow | `4 2 3` | `4 2 4` |
+| Clock | `6 2 1` | `8 2 1` |
+
+### Full nominal cutoff with combined quadrature
+
+Use the same combined orders \((8,8,4)\), exterior order two, box length 8, proper interval width 1, source half-step 0.005, and two midpoint transport steps on \(N=32,36,40\). Here the full nominal cutoff retains \(m=N\) modes in each interval. Both interval maps use the same normalized record pairs at each lattice. The site-count algebra keeps each record's actual support size, which can admit modes beyond \(N\), and has its own continuum test.
+
+Use the joint cross-source overlap bound for the combined orders. The full pair sums above certify the isolated changes on the reference lattice. The joint method for the larger combined grids bounds omitted pair contributions without evaluating the full record-pair matrix. At \(N=32\), it retains ranks 31 and 32. At \(N=36,40\), it evaluates the full nominal rank. The table reports the response and pair-plus-record-tail allowance in units of \(10^{-6}\).
+
+| \(N\) | Records per sign | Cholesky | Polar | Polar minus Cholesky |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 6,976 | \(-30.64415\pm0.17623\) | \(-29.69490\pm0.18870\) | \(0.94925\pm0.36493\) |
+| 36 | 7,936 | \(-30.70665\pm0.23470\) | \(-29.77111\pm0.24422\) | \(0.93554\pm0.47892\) |
+| 40 | 8,896 | \(-30.71520\pm0.27378\) | \(-29.79038\pm0.28715\) | \(0.92481\pm0.56093\) |
+
+Both responses are negative on each lattice and the map difference is resolved on all three. At \(N=40\) it is at least \(0.36388\times10^{-6}\). Its decrease from \(N=32\) to \(N=40\) is smaller than the allowances. The combined 31-to-32 increment at \(N=32\) is \((-3.90211,-3.22508)\times10^{-6}\), with allowances of about \(2.58\times10^{-7}\) per map. The sharper \(5\times10^{-8}\) comparisons above apply to the direct isolated quadrature refinements.
+
+Fit each response to a constant plus \(a\) or \(a^2\) on the three lattices. Propagate the numerical allowances by the absolute values of the linear extrapolation weights. The intercepts and their numerical allowances, in units of \(10^{-6}\), are as follows.
+
+| Fit variable | Cholesky | Polar | Polar minus Cholesky |
+| --- | ---: | ---: | ---: |
+| \(a\) | \(-31.015\pm2.181\) | \(-30.188\pm2.302\) | \(0.827\pm4.483\) |
+| \(a^2\) | \(-30.854\pm1.160\) | \(-29.972\pm1.223\) | \(0.882\pm2.383\) |
+
+Predicting \(N=40\) from the two coarser points leaves response errors below \(4.2\times10^{-8}\) in either fit, inside the propagated allowances. The negative intercepts are stable across these two fit choices. Both extrapolated map differences include zero. A common continuum coefficient and a regulator-independent sign still require control of the quadrature as \(N\) grows and a uniform estimate of the added-mode tail. The fixed box, source step, and transport discretization are held constant in this comparison.
+
+Reproduce the combined fine-grid comparison with the command below. Use `--spacings 32 --ranks 31` for the reference lattice. The optional macOS `--accelerate` flag preserves the overlap formulas and reduces the pair factorization cost.
+
+```sh
+OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=3 python3 -B experiments/free_boson_rod_mode_tail.py \
+  --spacings 36 40 --near-cutoff 0 --split 8 8 4 --exterior-order 2 --shared-record-grid \
+  --pair-tolerance 2e-10 --max-pivots 380 --joint-sources --compiled-pairs \
+  --pair-workers 3 --residual-group-size 24 --record-cache /tmp/qieg-rod-records
+```
 
 ### Relative position repeatability after a delay
 

@@ -20,14 +20,38 @@ from free_boson_rod_records import (
 from free_boson_rod_source_response import source_pair_log_ratio
 
 
-def lapack_pair_terms(covariances, means, left_indices, right_indices, displaced):
+def accelerate_cholesky(njit):
+    """Use the macOS LAPACK factorization in place on the pair scratch matrix."""
+    from ctypes import CDLL, c_void_p
+
+    library = "/System/Library/Frameworks/Accelerate.framework/Accelerate"
+    potrf = CDLL(library).dpotrf_
+    potrf.argtypes = [c_void_p]*5
+    potrf.restype = None
+
+    @njit
+    def factor(matrix):
+        dimension = np.full(1, len(matrix), dtype=np.int32)
+        # The column-major upper factor is the row-major lower factor.
+        upper = np.full(1, 85, dtype=np.int8)
+        status = np.empty(1, dtype=np.int32)
+        potrf(upper.ctypes, dimension.ctypes, matrix.ctypes, dimension.ctypes, status.ctypes)
+        if status[0] != 0:
+            raise ValueError("Accelerate could not factor the pair covariance")
+        return matrix
+
+    return factor
+
+
+def lapack_pair_terms(covariances, means, left_indices, right_indices, displaced,
+                      cholesky=np.linalg.cholesky):
     """Factor the Gaussian covariance and whiten the displacement in one loop."""
     size = covariances.shape[-1]
     terms = np.empty((len(left_indices), size))
     whitened = np.empty(size)
     for pair in range(len(left_indices)):
         left, right = left_indices[pair], right_indices[pair]
-        lower = np.linalg.cholesky(covariances[left]+covariances[right])
+        lower = cholesky(covariances[left]+covariances[right])
         for k in range(size):
             pivot = lower[k, k]
             result = -np.log(pivot)
@@ -42,12 +66,21 @@ def lapack_pair_terms(covariances, means, left_indices, right_indices, displaced
 
 
 @lru_cache(maxsize=4)
-def compiled_pair_terms(workers=1):
+def compiled_pair_terms(workers=1, accelerate=False):
     try:
         from numba import njit, prange, set_num_threads
     except ImportError as error:
         raise RuntimeError("Compiled pair evaluation needs optional Numba") from error
-    serial = njit(lapack_pair_terms, cache=True)
+    factor_terms = njit(lapack_pair_terms, cache=not accelerate)
+    if accelerate:
+        cholesky = accelerate_cholesky(njit)
+
+        @njit
+        def serial(cov, mu, left, right, displaced):
+            return factor_terms(cov, mu, left, right, displaced, cholesky)
+    else:
+        serial = factor_terms
+
     if workers == 1:
         return serial
     set_num_threads(workers)
@@ -64,7 +97,7 @@ def compiled_pair_terms(workers=1):
     return parallel
 
 
-def mode_pair_kernel(covariances, means, factors, ranks, *, compiled=False, workers=1):
+def mode_pair_kernel(covariances, means, factors, ranks, *, compiled=False, workers=1, accelerate=False):
     count = covariances.shape[-1]//2
     retained = np.arange(ranks[-1])
     indices = np.column_stack((retained, count+retained)).ravel()
@@ -74,15 +107,21 @@ def mode_pair_kernel(covariances, means, factors, ranks, *, compiled=False, work
     for rank in ranks:
         # The polar rotation uses grouped positions and momenta.
         grouped = np.r_[0:2*rank:2, 1:2*rank:2]
-        cov, mean = rotate_to_polar(covariances[:, grouped[:, None], grouped][:, None, None],
-                                  means[:, grouped][:, None, None],
-                                  factors[:, None, :rank, :rank])
-        polar.append((cov[:, 0, 0], mean[:, 0, 0]))
+        rotated_cov = np.empty((len(covariances), 2*rank, 2*rank),
+                               dtype=np.result_type(covariances, factors))
+        rotated_mean = np.empty((len(covariances), 2*rank), dtype=np.result_type(means, factors))
+        for start in range(0, len(covariances), 512):
+            block = slice(start, start+512)
+            cov, mean = rotate_to_polar(covariances[block][:, grouped[:, None], grouped][:, None, None],
+                                        means[block][:, grouped][:, None, None],
+                                        factors[block, None, :rank, :rank])
+            rotated_cov[block], rotated_mean[block] = cov[:, 0, 0], mean[:, 0, 0]
+        polar.append((rotated_cov, rotated_mean))
 
     segment_starts = 2*np.asarray((0, *ranks[:-1]), dtype=int)
     displaced = np.any(means)
     if compiled:
-        backend = compiled_pair_terms(workers)
+        backend = compiled_pair_terms(workers, accelerate)
         covariances = np.ascontiguousarray(covariances)
         means = np.ascontiguousarray(means)
         polar = [(np.ascontiguousarray(cov), np.ascontiguousarray(mu)) for cov, mu in polar]
@@ -367,7 +406,8 @@ def nominal_record_states(chain, reference, readings, steps, rank, cache, settin
 
 
 def joint_source_response(states, ranks, amplitude, omitted, tolerance, max_pivots,
-                          compiled, progress, contrast_pivots=False, pair_workers=1, group_size=1):
+                          compiled, progress, contrast_pivots=False, pair_workers=1, group_size=1,
+                          accelerate=False):
     (weights, cov_minus, mu_minus, factors_minus), (plus_weights, cov_plus, mu_plus, factors_plus) = states
     np.testing.assert_array_equal(weights, plus_weights)
     entropies = np.empty((2, 2, 2, len(ranks)))
@@ -380,9 +420,10 @@ def joint_source_response(states, ranks, amplitude, omitted, tolerance, max_pivo
             covariances = np.concatenate((cov_minus[:, region, state], cov_plus[:, region, state]))
             means = np.concatenate((mu_minus[:, region, state], mu_plus[:, region, state]))
             kernel = mode_pair_kernel(covariances, means, factors, ranks, compiled=compiled,
-                                      workers=pair_workers)
+                                      workers=pair_workers, accelerate=accelerate)
             ratio, error, count, lower = source_pair_log_ratio(
                 kernel, weights, 2*len(ranks), tolerance, max_pivots,
+                batch=512 if accelerate else 128,
                 contrast_pivots=contrast_pivots, group_size=group_size)
             entropies[region, state] = -ratio.reshape(2, len(ranks))/(2*amplitude)
             pair_error += error.reshape(2, len(ranks))/(2*amplitude)
@@ -392,6 +433,7 @@ def joint_source_response(states, ranks, amplitude, omitted, tolerance, max_pivo
             if progress is not None:
                 progress(f"Joint interval {region+1}, ensemble {state+1}, {count} pairs, "
                          f"largest log-ratio bound {error.max():.3g}")
+            del kernel, covariances, means
     gaps = moving_gap(entropies)
     increments = np.diff(gaps, axis=1)
     return {"ranks": ranks, "gaps": gaps, "increments": increments,
@@ -406,7 +448,8 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
                        rod_coupling=0.55, clock_coupling=0.6, site_sectors=False,
                        pair_tolerance=0., split_source_crossings=False, max_pivots=160,
                        bound_only=False, progress=None, compiled_pairs=False, joint_sources=False,
-                       contrast_pivots=False, pair_workers=1, record_cache=None, group_size=1):
+                       contrast_pivots=False, pair_workers=1, record_cache=None, group_size=1,
+                       accelerate=False):
     ranks = tuple(ranks)
     if not ranks or ranks[0] < 1 or any(lo >= hi for lo, hi in zip(ranks, ranks[1:])):
         raise ValueError("Retained ranks must be strictly increasing positive integers")
@@ -428,6 +471,8 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
         raise ValueError("Grouped residuals require positive group size and a joint source bound")
     if pair_workers < 1 or (pair_workers > 1 and not compiled_pairs):
         raise ValueError("Multiple pair workers require compiled pair evaluation")
+    if accelerate and not compiled_pairs:
+        raise ValueError("Accelerate requires compiled pair evaluation")
     if record_cache is not None and site_sectors:
         raise ValueError("The record cache supports common-rank states")
 
@@ -486,7 +531,7 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
             for state in range(2):
                 kernel = mode_pair_kernel(cov[:, region, state], mu[:, region, state],
                                           factors[:, region], ranks, compiled=compiled_pairs,
-                                          workers=pair_workers)
+                                          workers=pair_workers, accelerate=accelerate)
                 logs, errors, count = bounded_pair_sums(
                     kernel, weights, 2*len(ranks), pair_tolerance, batch=128,
                     max_pivots=max_pivots, bound_only=bound_only)
@@ -510,7 +555,7 @@ def mode_tail_response(a, ranks, *, length=8, amplitude=0.005, radius=8., steps=
         return joint_source_response(stored_states, ranks, amplitude, np.exp(-radius**2/2),
                                      pair_tolerance, max_pivots, compiled_pairs, progress,
                                      contrast_pivots=contrast_pivots, pair_workers=pair_workers,
-                                     group_size=group_size)
+                                     group_size=group_size, accelerate=accelerate)
     gaps = (gap_endpoints[1]-gap_endpoints[0])/(2*amplitude)
     increments = (delta_endpoints[1]-delta_endpoints[0])/(2*amplitude)
     pair_error = (pair_errors[0]+pair_errors[1])/(2*amplitude)
@@ -559,6 +604,7 @@ def main():
     parser.add_argument("--progress", action="store_true")
     parser.add_argument("--compiled-pairs", action="store_true", help="use optional Numba for pair sums")
     parser.add_argument("--pair-workers", type=int, default=1)
+    parser.add_argument("--accelerate", action="store_true", help="use macOS Accelerate for pair factorizations")
     parser.add_argument("--record-cache", type=Path, help="directory for optional propagated-record checkpoints")
     parser.add_argument("--joint-sources", action="store_true",
                         help="bound the source contrast using cross-source Gaussian overlaps")
@@ -595,7 +641,7 @@ def main():
                                     progress=progress, compiled_pairs=args.compiled_pairs,
                                     joint_sources=args.joint_sources, contrast_pivots=args.contrast_pivots,
                                     pair_workers=args.pair_workers, record_cache=args.record_cache,
-                                    group_size=args.residual_group_size)
+                                    group_size=args.residual_group_size, accelerate=args.accelerate)
         result = {key: value.tolist() if isinstance(value, np.ndarray) else value
                   for key, value in result.items()}
         print(json.dumps({"denominator": n, **result}), flush=True)

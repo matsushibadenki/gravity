@@ -1,6 +1,6 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 4 December 2026
+Updated 5 December 2026
 
 ## Current research decision
 
@@ -48,7 +48,9 @@ Updated 4 December 2026
 - 🟢 [Done] Compute added-mode contributions on the same record pairs for both interval identifications. Test independent grid and rank changes, resolve the highest nominal mode with a stable QR factorization, and separate the site-count sector label from the contribution of all supported site modes. [Added-mode calculation](docs/roadmap/07_relational_position.md#added-modes-on-the-same-record-pairs)
 - 🟢 [Done] Separate the regular rod, narrow rod, and clock quadratures at \(a=1/32\). Resolve the midpoint phase artifact and the 31-to-32 paired increment, and implement shared nodes that split both source crossings and a joint bound for cross-source overlaps. [Highest-mode quadrature](docs/roadmap/07_relational_position.md#quadrature-of-the-highest-retained-mode)
 - 🟢 [Done] Refine regular rod, narrow rod, and clock orders independently at \(a=1/32\). Reuse identical propagated records and tighten the pair-overlap allowances by contracting adjacent records before bounding the joint source residual. [Independent quadrature refinements](docs/roadmap/07_relational_position.md#further-independent-quadrature-refinement-at-a-fixed-lattice)
-- 🟠 [Next] Resolve the regular and narrow panel changes and complete the clock comparison at \(a=1/32\), with error-inclusive changes below \(5\times10^{-8}\). After the independent tests, check the combined rule at the same lattice. Match the resulting rule on finer meshes and bound the added-mode tail uniformly before assigning a common full-algebra coefficient or continuum sign. Check the source half-step and midpoint transport as separate controls. [Highest-mode convergence tests](docs/roadmap/07_relational_position.md#further-independent-quadrature-refinement-at-a-fixed-lattice)
+- 🟢 [Done] Compute the regular, narrow, and clock quadrature changes on common record pairs at \(a=1/32\). The direct sums and their numerical allowances resolve all three individual-map comparisons below \(5\times10^{-8}\). [Direct pair comparisons](docs/roadmap/07_relational_position.md#direct-comparison-on-common-record-pairs)
+- 🟢 [Done] Evaluate the combined rule at \(a=1/32,1/36,1/40\) and compare both interval identifications at the full nominal cutoff. The finite responses and both extrapolation fits are negative. The map difference is resolved on each lattice and remains unresolved in the extrapolation. [Full nominal cutoff](docs/roadmap/07_relational_position.md#full-nominal-cutoff-with-combined-quadrature)
+- 🟠 [Next] Tighten the direct map-difference estimate at increasing cutoff and test combined quadrature stability on the finer lattices. Bound the added-mode tail uniformly before assigning a common full-algebra coefficient or continuum sign. Check the source half-step and midpoint transport as separate controls. [Full nominal cutoff](docs/roadmap/07_relational_position.md#full-nominal-cutoff-with-combined-quadrature)
 - 🟠 [Next] Add finite tests of correlation-derived distance and causal propagation. [Correlation geometry and causal dynamics](docs/roadmap/07_relational_position.md#correlation-geometry-and-causal-dynamics)
 - 🔴 [Later] Test layer-derived dimension and spinor Lorentzian kinematics against independent geometry and gravity controls. [Graph dimension](docs/roadmap/07_relational_position.md#correlation-geometry-and-causal-dynamics) · [Spinor kinematics](docs/roadmap/07_relational_position.md#spinor-kinematics-and-a-gravitational-test)
 
