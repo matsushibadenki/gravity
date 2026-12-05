@@ -117,7 +117,247 @@ With the existing order-12 Hermite rule and \(L=8\), the 12-mode extrapolations 
 
 For the untapered \(a^{-1}-1\) mode sequence, the endpoint rule starts with clock order 4, regular rod order 2, and narrow-panel order 1. At \(a=1/16\) its 476 nodes give an erased gap of \(-2.58283\times10^{-5}\) in both coordinate frames. Refinement to orders \((6,3,2)\), with 1,284 nodes, gives \(-2.57433\times10^{-5}\). The shift \(8.5\times10^{-8}\) is smaller than the \(7.1\times10^{-6}\) difference between the earlier unsplit order-8 and order-10 Hermite results at this spacing. Reproduce with `python3 -B experiments/free_boson_rod_records.py --spacings 16 --count 15 --taper 0 --split 6 3 2 --lab-only`.
 
-At \(a=1/24\) the 23-mode gap is \(-2.6322968\times10^{-5}\) at the starting orders (684 nodes) and \(-2.6322842\times10^{-5}\) at orders \((6,2,1)\) (1,026 nodes). This checks the clock order at fixed rod orders, with a gap change of \(1.27\times10^{-10}\). The largest endpoint residual in the completed runs is \(9\times10^{-16}\) in spatial units. Rod-order refinement at \(a=1/24\) and a completed third near-cutoff spacing are still needed for a rank-growing continuum fit. The 31-mode run at \(a=1/32\) was stopped during the pair-overlap calculation. Reproduce the independent clock-order check with `python3 -B experiments/free_boson_rod_records.py --spacings 24 --count 23 --taper 0 --split 6 2 1 --lab-only`.
+At \(a=1/24\) the 23-mode gap is \(-2.6322968\times10^{-5}\) at the starting orders (684 nodes) and \(-2.6322842\times10^{-5}\) at orders \((6,2,1)\) (1,026 nodes). This checks the clock order at fixed rod orders, with a gap change of \(1.27\times10^{-10}\). The largest endpoint residual in those runs is \(9\times10^{-16}\) in spatial units. The initial 31-mode run at \(a=1/32\) stopped during the pair-overlap calculation. The completed run and rod-order checks are recorded below. Reproduce the independent clock-order check with `python3 -B experiments/free_boson_rod_records.py --spacings 24 --count 23 --taper 0 --split 6 2 1 --lab-only`.
+
+### Overlap bounds and the final lattice modes
+
+Use the positivity of the Hilbert–Schmidt Gram matrix \(K_{ij}=\operatorname{Tr}(\rho_i\rho_j)\). With a partial pivoted Cholesky factor \(L\), let \(R=K-LL^\mathsf{T}\). Since \(R\) is positive semidefinite, \(|R_{ij}|\leq\sqrt{R_{ii}R_{jj}}\). For normalized positive quadrature weights \(w\), the mixture purity therefore lies between
+
+$$
+\|L^\mathsf{T}w\|^2
+\quad\text{and}\quad
+\|L^\mathsf{T}w\|^2+\left(\sum_i w_i\sqrt{R_{ii}}\right)^2 .
+$$
+
+Evaluate only the pivot columns until the logarithmic bounds meet the requested width. Use a floating-point allowance and fall back to the full pair sum when the residual test fails or the target is too tight at the rank cap. The exact fallback reuses pairs already evaluated in pivot columns and sums the remaining block. Propagate the logarithmic half-width through the two intervals, two source signs and two preparations. Record-pair error and the previously controlled record tail enter separately. [Pivoted Cholesky approximation of positive kernels](https://edoc.unibas.ch/entities/publication/d4eba30a-9b48-45ca-a4cb-915bfe3a83ec)
+
+For an independent interval identification, apply symmetric polar orthogonalization to the same unnormalized ordered sine profiles. If the Gram matrix is \(G=LL^\mathsf{T}\), the orthogonal change from Cholesky to polar rows is \(G^{-1/2}L\). At each fixed record the resulting canonical modes span the same subalgebra as the Cholesky modes. The orthogonal change of coordinates can depend on the record, so erasing the record can give a different mixture even though each branch entropy is invariant. Comparing the two pullbacks at increasing rank tests this distinction.
+
+At fixed rank, the Gram matrix of the sampled profiles tends to the same continuum proper-distance integral for every record with a regular spacelike slice. The associated orthogonal rotation then tends to a record-independent map. This argument gives no uniform control when the rank grows in proportion to \(a^{-1}\), since the highest modes oscillate on the lattice scale.
+
+With the 15-mode, 476-node record ensemble at \(a=1/16\), the overlap approximation changes the independently calculated direct gap by \(3.75\times10^{-10}\), inside the propagated \(3.24\times10^{-9}\) half-width. The two signs together require 458,626 overlap evaluations compared with 908,208 for the direct sum. The strict tolerance used in the 31-mode run triggers most direct fallbacks. The original implementation of the fallback used 99 percent of the direct count on that run. Large-rank speedup remains dependent on the kernel spectrum and the requested error tolerance.
+
+At \(a=1/24\) and 23 modes, increasing the rod orders from \((2,1)\) to \((3,2)\) while keeping clock order six changes the gap from \(-2.6322842\times10^{-5}\) to \(-2.6145619\times10^{-5}\). The \(1.77\times10^{-7}\) shift exceeds the overlap allowance \(1.0\times10^{-9}\). At \(a=1/32\), clock and rod orders \((6,2,1)\) with 1,326 nodes give \(-2.6658272\times10^{-5}\) for 31 modes. The laboratory and rod frames agree to \(3.4\times10^{-14}\) in the gap. This run completes the third near-cutoff spacing. The overlap and omitted-record allowances there are \(9.95\times10^{-10}\) and \(2.21\times10^{-11}\), respectively. These allowances are separate from quadrature error. Reproduce the laboratory calculation with `python3 -B experiments/free_boson_rod_records.py --spacings 32 --count 31 --taper 0 --split 6 2 1 --purity-tol 5e-12 --lab-only`.
+
+At \(a=1/24\), using rod orders \((4,2)\) gives \(-2.6521067\times10^{-5}\). Switching only the two exterior panels from order three to order four, while retaining the central orders \((3,2)\), gives \(-2.6145735\times10^{-5}\). The exterior-only shift is within the combined \(4.9\times10^{-9}\) overlap allowance. Holding the exterior order at four leaves a resolved central-panel change of \(3.75\times10^{-7}\). The sign survives these refinements, and the central rod rule still needs convergence. Reproduce the exterior check with `python3 -B experiments/free_boson_rod_records.py --spacings 24 --count 23 --taper 0 --split 6 3 2 --exterior-order 4 --purity-tol 1e-11 --lab-only`.
+
+Compare both interval identifications with the same source, record rule \((4,2,1)\), and box \(L=8\). These are erased Rényi 2 gaps in units of \(10^{-5}\).
+
+| Spacing | Mode count | Cholesky | Polar |
+| --- | ---: | ---: | ---: |
+| \(1/16\) | 15 | -2.58283 | -2.54572 |
+| \(1/24\) | 23 | -2.63230 | -2.58625 |
+| \(1/32\) | 31 | -2.66585 | -2.61392 |
+
+Both identifications give negative gaps at all three spacings. Linear fits in \(a\) and \(a^2\) give descriptive intercepts of \(-2.7451\times10^{-5}\) and \(-2.6868\times10^{-5}\) for Cholesky, and \(-2.6789\times10^{-5}\) and \(-2.6311\times10^{-5}\) for polar. These fits combine the lattice and rank limits and use a common finite quadrature order. On the finest grid the map difference is \(5.19\times10^{-7}\). In the same Cholesky calculation, excluding the last interval mode gives \(-2.6374564\times10^{-5}\). The last mode changes the gap by \(-2.84\times10^{-7}\), with a combined overlap allowance below \(7.8\times10^{-9}\). Changing the clock order from four to six changes the 31-mode result by \(1.9\times10^{-10}\), within that numerical allowance. Reproduce the last-mode comparison with `python3 -B experiments/free_boson_rod_records.py --spacings 32 --count 31 --taper 0 --split 4 2 1 --ranks 30 --purity-tol 1e-11 --lab-only`.
+
+### Central subdivisions and endpoint phase
+
+Keep the proper-endpoint crossings, the narrow panels, and the exterior rule fixed. Split each regular central parent panel into equal parts at fixed Gauss order, and weight each subpanel by its own exact Gaussian probability. This gives a separate panel-width refinement from the earlier changes in Gauss order. The sum of the child weights is the exact parent probability. Use `--central-parts` with `--split` to reproduce the composite rule. [Composite Gauss quadrature conventions](https://dlmf.nist.gov/3.5)
+
+A flat-slice control explains why rank growth needs an independent check. Sample the untapered modes \(\sqrt{2/N}\sin(\pi j(k+\theta)/N)\) for sites \(k=0,\ldots,N-1\) and modes \(j=1,\ldots,N-1\), with \(0<\theta<1\). The Gram matrix is \(G_{ij}=S_N(i-j)-S_N(i+j)\), where \(S_N\) is the mean cosine over those sites. The finite geometric sum gives \(S_N(0)=1\), vanishing nonzero even entries for \(|\ell|<2N\), and
+
+$$
+ S_N(\ell)=-\frac{\sin[\pi\ell(\theta-1/2)/N]}
+                 {N\sin(\pi\ell/(2N))}
+ \qquad(\ell\ \text{odd}).
+$$
+
+At half-cell placement the Gram matrix is exactly the identity. The uppermost pair obeys \(G_{N-1,N-2}\to-2\sin(2\pi\theta)/(3\pi)\). At quarter-cell placement it runs from \(-0.19847\) at \(N=36\) to \(-0.21123\) at \(N=512\), approaching \(-0.21221\). This is finite phase sensitivity in the highest modes even on a flat slice. For ranks \(m\leq N/2\), the same formula yields \(\|G-I\|_F\leq \pi m/N\). Sublinear rank growth therefore suppresses this Gram sensitivity on the flat control. A response bound for the growing algebra also requires uniform control of the reduced states.
+
+As a fixed-rank comparison with the dynamical rod, retain six untapered modes and use order-12 Hermite quadrature in both maps. The absolute polar-minus-Cholesky gap decreases from \(9.23\times10^{-9}\) at \(a=1/24\) to \(1.40\times10^{-9}\) at \(a=1/36\). This comparison holds the rank fixed and matches the record nodes between the maps. It measures the map difference at the chosen quadrature.
+
+The fourth near-cutoff spacing is \(a=1/36\) with 35 modes at \(L=8\). With the common starting rule \((4,2,1)\) and 1,004 nodes, the two erased gaps are \(-2.6810586\times10^{-5}\) for Cholesky and \(-2.6268313\times10^{-5}\) for polar. The difference is \(5.4227\times10^{-7}\) with combined overlap allowance \(1.56\times10^{-8}\). At the same rule the four spacings give negative intercepts under linear fits in \(a\) and \(a^2\). The respective ranges are \([-2.754,-2.695]\times10^{-5}\) and \([-2.687,-2.638]\times10^{-5}\). Held-out residuals at \(a=1/36\) from the three earlier grids range from \(7.56\times10^{-8}\) to \(1.52\times10^{-7}\) in magnitude. These descriptive fits retain possible quadrature and cutoff errors. Reproduce with `python3 -B experiments/free_boson_rod_records.py --spacings 36 --count 35 --taper 0 --split 4 2 1 --purity-tol 2e-11 --lab-only` and repeat with `--interval-map polar`.
+
+At \(a=1/24\) with 23 modes, splitting each regular central panel in two at Gauss order two gives \(-2.6274589\times10^{-5}\). The earlier unsplit order-four rule gives \(-2.6521067\times10^{-5}\) with the same 2,052 total nodes and the same clock, narrow-panel and exterior rules. The difference \(2.46\times10^{-7}\) exceeds the combined overlap allowance \(9.8\times10^{-9}\), so the allocation of nodes within central panels matters at fixed total count. Three parts give \(-2.6443149\times10^{-5}\) with 2,460 nodes. The two-part to three-part change is \(1.69\times10^{-7}\) in magnitude, with combined overlap allowance \(1.18\times10^{-8}\). These refinements preserve the negative sign and resolve a remaining central quadrature dependence. Reproduce with `python3 -B experiments/free_boson_rod_records.py --spacings 24 --count 23 --taper 0 --split 6 2 2 --central-parts 2 --exterior-order 4 --purity-tol 2e-11 --lab-only` and repeat with `--central-parts 3`.
+
+At \(a=1/36\), bisecting the regular central panels while holding the other rules fixed raises the count from 1,004 to 1,404 nodes. The Cholesky and polar gaps become \(-2.6702205\times10^{-5}\) and \(-2.6497794\times10^{-5}\). Both computations use the full overlap sum, with a combined omitted-record allowance below \(4.6\times10^{-11}\). Their difference shrinks from \(5.42\times10^{-7}\) to \(2.04\times10^{-7}\). This shift limits the precision of any map-specific continuum intercept inferred from the coarser four-grid series. The 35-mode gap remains negative in both tested maps and subdivisions. A common full-algebra coefficient remains unresolved. For reproduction add `--central-parts 2 --exterior-order 2` to the \(a=1/36\) commands above.
+
+### Matched cutoffs and sublinear rank
+
+The proper-length quadrature extends the mode-alignment control to nonuniform spacelike clock slices. On each unit interval let \(f_j(s)=\sqrt{2}\sin(\pi j s)\), and set \(g=f_if_j\) to zero outside the interval. Both \(g\) and its first derivative are continuous at the endpoints. The squared row weights in the code give the composite trapezoidal rule for \(g\) on the proper-length mesh. A link has proper length at most \(a\). The trapezoidal error kernel on a link of length \(h\) is bounded by \(h^2/8\), so the error in the normalized Gram matrix satisfies
+
+$$
+ |G_{ij}-\delta_{ij}|\leq\frac{a^2}{8}\|g''\|_1
+ \leq\frac{\pi^2 a^2}{4}(i^2+j^2),
+ \qquad
+ \|G-I\|_F\leq \frac{\pi^2}{2}a^2m^3.
+$$
+
+This bound is uniform over the spacelike record set even when proper interval endpoints fall between sites. In particular, \(a^2m^3\to0\) is sufficient for Gram alignment. To control the map itself, differentiate \(G(s)=LL^\mathsf{T}=I+s(G-I)\). The strictly lower part and half diagonal of \(L^{-1}(G-I)L^{-\mathsf{T}}\) give \(L^{-1}L'\). When \(\|G-I\|_F\to0\), the singular values of \(L\) stay uniformly bounded away from zero and this formula yields \(\|L-I\|_F=O(\|G-I\|_F)\). The polar rotation \(G^{-1/2}L\) then approaches identity at the same order. The limit of the erased entropy response also requires uniform bounds on the growing reduced states. [Trapezoidal quadrature conventions](https://dlmf.nist.gov/3.5)
+
+For the three-grid path \(m=\lfloor1.5\sqrt{1/a}\rfloor\), an audit of 48 records at radii 1, 3 and 7.8 gives maximum Gram defects \(0.01069,0.002816,0.001125\) for \((1/a,m)=(16,6),(36,9),(64,12)\). The corresponding maximum Frobenius changes from the identity of the orthogonal map are \(0.005348,0.001408,0.000563\). These are sampled maxima across both intervals. The analytical allowance is uniform and deliberately larger.
+
+The paired computation uses one propagation and one set of records. A singular value factorization of the leading Cholesky factor supplies the polar rotation separately at each retained rank. Apply that orthogonal rotation to both canonical position and momentum rows of the same conditional and traced covariances. In particular, the polar map at a lower rank uses its own leading factor. A test compares this replay directly with constructing and propagating the polar rows at each rank. Use `--compare-polar` with `--ranks`.
+
+The signed-source quadrature also has an independent node control. Build endpoint panels at zero source and retain the clock and normalized rod coordinates of those nodes for both source signs. Rotate them into each sign's whitened disk and propagate using that sign's covariance. This keeps the reference probability weights while permitting the physical records and slice to vary with the source. At \(a=1/24\) and 23 modes with rule \((4,2,1)\), this yields \(-2.6391676\times10^{-5}\), compared with \(-2.6322968\times10^{-5}\) from separate endpoint grids. The change \(6.87\times10^{-8}\) exceeds the overlap allowance and is a finite quadrature effect. The crossing residual reported by the shared rule belongs to its zero-source reference panels. Reproduce with `python3 -B experiments/free_boson_rod_records.py --spacings 24 --count 23 --taper 0 --split 4 2 1 --shared-record-grid --purity-tol 1e-11 --lab-only`.
+
+For the matched-cutoff series keep the proper interval width at 1, the displacement at 0.5, the box length at 8, and the centered source half-step at 0.005. Use untapered modes, two canonical midpoint steps, and the endpoint rule with clock order 4, regular rod order 2 and narrow-panel order 1. Denote the record-erased Rényi 2 response minus the matched trace response by \(\Delta_2(a,m)\). Compare at each fixed \(m\) before following the increasing-rank sequence. The omitted-record tail allowance for this series is separate from the positive-kernel pair-overlap allowance and from the shifts observed under panel refinement.
+
+Without endpoint splitting, the Hermite-12, Hermite-16 and radial-angular rules differ by up to \(2.10\times10^{-6}\) at \((1/a,m)=(16,6)\) and \(1.01\times10^{-6}\) at \((36,9)\). At \((16,6)\), bisecting the regular central panels of the endpoint rule raises the node count from 476 to 652. A full pair sum gives corresponding shifts of \(7.69\times10^{-9}\) for Cholesky and \(8.14\times10^{-9}\) for polar. It resolves finite map differences of \(6.53\times10^{-10}\) on the first rule and \(2.07\times10^{-10}\) on the bisected rule, with an omitted-record allowance of \(2.03\times10^{-11}\) for either gap. At \((36,9)\), bisection raises the node count from 1,004 to 1,404 with shifts of \(2.19\times10^{-9}\) and \(2.32\times10^{-9}\). At that spacing increasing the cutoff from six to nine modes changes the gap by \(1.35\times10^{-6}\).
+
+| \(1/a\) | Retained modes \(m\) | Cholesky \(10^5\Delta_2\) | Polar \(10^5\Delta_2\) | Absolute map difference |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 6 | -2.289998 | -2.289943 | \(5.54\times10^{-10}\) |
+| 36 | 6 | -2.274367 | -2.274368 | \(9.60\times10^{-12}\) |
+| 36 | 9 | -2.409299 | -2.409284 | \(1.49\times10^{-10}\) |
+| 36 | 12 | -2.469431 | -2.469412 | \(1.98\times10^{-10}\) |
+| 64 | 6 | -2.275187 | -2.275189 | \(2.25\times10^{-11}\) |
+| 64 | 9 | -2.410723 | -2.410720 | \(3.15\times10^{-11}\) |
+| 64 | 12 | -2.471445 | -2.471453 | \(8.08\times10^{-11}\) |
+
+The table uses the single-part central rule in the laboratory frame. The combined pair-overlap allowance for a map comparison is between \(6.5\times10^{-9}\) and \(7.4\times10^{-9}\). The listed map differences are unresolved at that accuracy. At fixed rank the Cholesky estimates at \(a=1/36\) and \(1/64\) differ by \(8.19\times10^{-9}\), \(1.42\times10^{-8}\), and \(2.01\times10^{-8}\) for six, nine, and twelve modes. On the same \(a=1/64\) grid, increasing the rank from nine to twelve shifts the gap by \(6.07\times10^{-7}\). The negative gaps are stable under the tested changes. The increasing-rank sequence still varies with rank, and its limit remains open.
+
+At \(a=1/64\) bisection increases the record count from 1,764 to 2,468. Across all three ranks and both maps the largest observed shift is \(8.75\times10^{-10}\), within the combined pair-overlap allowances of up to \(7.61\times10^{-9}\) for the comparison between quadratures. The refined 12-mode gaps are \(-2.471532805\times10^{-5}\) in Cholesky coordinates and \(-2.471533738\times10^{-5}\) in polar coordinates. The refined nine-to-twelve-mode change in Cholesky coordinates is \(6.08\times10^{-7}\).
+
+The earlier 35-mode run on the \(a=1/36\) grid used the same single-part rule. Its gap differs from the 12-mode row by \(2.12\times10^{-6}\) in Cholesky coordinates and \(1.57\times10^{-6}\) in polar coordinates. This comparison fixes the grid and physical source while changing the retained algebra. The bounds on geometric alignment apply only to sequences with \(a^2m^3\to0\).
+
+Reproduce the paired fixed-rank comparison for the two finest spacings with `python3 -B experiments/free_boson_rod_records.py --spacings 36 64 --count 12 --ranks 6 9 --taper 0 --split 4 2 1 --compare-polar --purity-tol 5e-12 --lab-only`. At \(1/16\) use count 6 and omit `--ranks`. For the central-panel refinement add `--central-parts 2 --exterior-order 2`. At \(1/36\), the refined run uses count 9 and omits `--ranks`. Omit `--purity-tol` for the full pair sum.
+
+The nested Cholesky coordinates give an exact expression for the increment when adding modes. For a record pair \(i,j\), write its covariance sum in retained and added coordinates as \(\left(\begin{smallmatrix}A&B\\ B^\mathsf{T}&C\end{smallmatrix}\right)\) and its mean difference as \((d_x,d_y)\). Block Gaussian elimination gives
+
+$$
+K_{m+k}(i,j)=K_m(i,j)h_{m,k}(i,j),\qquad
+h_{m,k}=\frac{\exp(-u^\mathsf{T}D^{-1}u/2)}{\sqrt{\det D}},\qquad
+D=C-B^\mathsf{T}A^{-1}B,\quad u=d_y-B^\mathsf{T}A^{-1}d_x.
+$$
+
+Here \(K_m\) is the overlap on the first \(m\) modes. With quadrature weights \(w_i\) and purity \(P_m=\sum_{ij}w_iw_j K_m(i,j)\), the entropy increment is \(-\log\langle h_{m,k}\rangle_{p_m}\) for \(p_m(i,j)=w_iw_j K_m(i,j)/P_m\). A control with 20 displaced four-mode Gaussians and a two-mode retained block agrees with the direct log-purity increment to \(6.7\times10^{-16}\). Each ensemble, interval and source sign supplies one such term in the centered gap. The complementary contributions require control of their signed combination as the lattice cutoff grows. A bound uniform beyond the sublinear cutoff is needed to compare its limit to the full lattice interval algebra.
+
+### Added modes on the same record pairs
+
+Interleave the position and momentum of each interval mode before factorizing the pair covariance sum. The first \(2m\) triangular pivots give \(\log K_m\), and the additional pivots give \(\log h_{m,k}\) directly, including the contribution of the whitened mean difference. The same quadrature weights and pair indices enter all ranks. Let \(b_m(i,j)=\log K_m^{\rm polar}(i,j)-\log K_m^{\rm Cholesky}(i,j)\) be the correction for the rank-specific polar map. The polar overlap multiplier is then \(h_{m,k}\exp(b_{m+k}-b_m)\). This includes the change of the low-mode coordinates induced by the rank-specific orthogonalization. Keeping the low modes of the larger polar basis would compute a different pair overlap. These formulas are evaluated by the full pair sum in `experiments/free_boson_rod_mode_tail.py`. The result separates each signed added-mode response from the change in that response under the polar identification.
+
+The weighted mode samples are orthogonalized by a reduced QR factorization of their transpose. With the diagonal signs chosen positive, \(R^\mathsf{T}\) is the Cholesky factor of the Gram matrix and the sign-adjusted \(Q^\mathsf{T}\) gives the nested rows. Use the singular values of \(R\) to check numerical rank. This resolves a failure at \(a=1/16\), \(m=16\), where an endpoint panel gives a Gram eigenvalue of \(7.86\times10^{-12}\) and previously failed the relative Gram threshold. The QR calculation retains the record and checks rank before evaluating its overlap. A flat interval regression with its endpoint \(10^{-7}\) lattice spacings from a site checks both orthogonalizations at full nominal rank. Displaced Gaussian controls check the prefix factorization against separate purities, and a moving-interval control checks the source, region and ensemble signs.
+
+For a flat interval with samples \(s_k=(k+\theta)/N\), the top sine row is proportional to \((-1)^k\sin(\pi\theta)\). As \(\theta\to0^+\), the first \(N-1\) rows approach the discrete sine basis on the columns \(k=1,\ldots,N-1\), so the last normalized Cholesky row approaches the left endpoint site direction. As \(\theta\to1^-\), it approaches the right endpoint site direction. This gives an explicit full-rank calibration for the change of the last mode near a cut crossing.
+
+The support size on a spacelike slice can vary between records. If a proper interval has coordinate span \(\ell_x(z)\) for record \(z\), its interior site count is \(\ell_x(z)/a+O(1)\). The continuum proper-distance relation gives \(\ell_x(z)\geq W\), with a strict inequality when the clock slice has nonzero slope on a set of positive length. The number of sites above the nominal rank \(W/a\) can therefore grow under refinement. In the endpoint audit at \(a=1/64\), the 65-site sectors carry quadrature masses about \(4.12\times10^{-3}\) and \(1.39\times10^{-3}\) for the original and displaced intervals, respectively. Each other record in the audit has a 64-site support. The two canonical maps have the same mode count at a fixed rank and separately inside each site-count sector.
+
+An independent full-site control uses the direct-sum algebra with the site count \(j\) as a classical label. Write the record mixture as \(\oplus_j p_j\rho_j\), with \(\rho_j\) normalized using the quadrature weights inside its sector. Its purity is \(\sum_j p_j^2\operatorname{Tr}\rho_j^2\), since pairs from different sectors have zero overlap. Use the same propagated branches to compare the common-rank mixture, the direct sum at common rank, and the direct sum with every supported site mode. The middle term isolates retaining the sector label. The last difference isolates the contribution of the extra site modes within their sectors. This full-site prescription retains the classical count and has its own continuum limit. In particular, \(aj\) can encode the record-dependent coordinate span even on very fine grids. The `--site-sectors` option reports both direct-sum gaps and the masses of the sectors.
+
+Keep \(L=8\), the proper interval width 1, the displacement 0.5, the source half-step 0.005, and two midpoint transport steps. All calculations below use the laboratory frame and both interval identifications. Set \(N=1/a\). At fixed \(m=12\) with endpoint rule \((4,2,1)\) and shared signed-source nodes, the observed map differences are \(7.46\times10^{-8}\), \(4.47\times10^{-9}\), and \(7.16\times10^{-10}\) on \(N=16,24,32\). On the same \(N=24\) grid, the directly paired increment from 15 to 23 modes is \(-1.34\times10^{-6}\) for Cholesky and \(-8.86\times10^{-7}\) for polar. The map difference at 23 modes is \(4.70\times10^{-7}\).
+
+The last nominal mode is more sensitive to the rod-record integration. At \(N=16\), the split \((4,2,1)\) rule gives a directly paired 15-to-16 change of \(-4.35\times10^{-6}\) in Cholesky coordinates and \(-3.20\times10^{-6}\) in polar coordinates. Central bisection changes these increments to \(-4.95\times10^{-6}\) and \(-3.95\times10^{-6}\). Building separate endpoint panels at the two source signs gives \(-4.16\times10^{-6}\) and \(-2.97\times10^{-6}\) on the single-part rule. The absolute map difference at \(m=16\) moves from \(1.53\times10^{-6}\) to \(1.14\times10^{-6}\) under bisection. At \(N=24\) with the same single-part rule, the nominal full gaps are \((-30.2975,-28.9061)\times10^{-6}\). The remaining map difference is \(1.39\times10^{-6}\). Its change from \(N=16\) is smaller than the shift under bisection at \(N=16\).
+
+An independent \((4,3,2)\) rule at \(N=16\) gives nominal full gaps of \((-30.4854,-29.3372)\times10^{-6}\) and paired 15-to-16 increments of \((-4.7444,-3.6862)\times10^{-6}\). Its map difference of \(1.1482\times10^{-6}\) is close to the central-bisection result \(1.1444\times10^{-6}\). The absolute gaps differ between these two refined rules by about \(3.1\times10^{-7}\) in each map. Both refinements retain a finite map difference on this grid.
+
+Bisection at \(N=24\) gives 956 nodes per source sign and gaps of \((-30.8998,-29.8612)\times10^{-6}\). This leaves a difference of \(1.04\times10^{-6}\), compared with \(1.14\times10^{-6}\) on the bisected \(N=16\) rule. The absolute gaps change by \(0.60\times10^{-6}\) and \(0.96\times10^{-6}\) when bisecting the panels at \(N=24\). The shift of the map difference with quadrature still exceeds its observed change between the two grids.
+
+At \(N=32\), the single-part \((4,2,1)\) rule gives \((-30.4409,-29.1315)\times10^{-6}\) with 884 nodes. The directly paired 15-to-32 changes are \((-5.40,-4.09)\times10^{-6}\), and the map difference is \(1.31\times10^{-6}\). Descriptive fits to the three single-part nominal cutoffs give intercepts of \((-30.61,-29.51)\times10^{-6}\) with linear spacing and \((-30.46,-29.21)\times10^{-6}\) with squared spacing. Substituting the bisected values at \(N=16,24\) shifts these estimates and still leaves a fitted map difference above \(10^{-6}\). The observed split-rule difference persists on all three lattices. The record-quadrature and uniform tail tests remain necessary to determine the full-mode limit and its sign.
+
+At \(N=32\) with the shared \((4,1,1)\) endpoint rule, fixed ranks 6, 9, 12, 15, 18, 21 and 24 give successively negative paired increments in both maps. At rank 24, the gaps are \((-25.2250,-25.2238)\times10^{-6}\). The increment from rank 21 is \((-1.455,-1.448)\times10^{-7}\), and the rank-24 map difference is \(1.20\times10^{-9}\). This resolves the falloff of the block increments below the lattice cutoff on that grid.
+
+The full-site direct-sum control uses the shared \((4,1,1)\) rule. The table gives the Cholesky and polar gaps, respectively, in units of \(10^{-6}\).
+
+| \(N\) | Common rank \(N\) | Common rank with site-count label | All sites with site-count label |
+| ---: | ---: | ---: | ---: |
+| 16 | \((-24.04324,-24.03773)\) | \((-24.30237,-24.29805)\) | \((-24.30230,-24.29791)\) |
+| 24 | \((-25.49243,-25.48679)\) | \((-26.15125,-26.14823)\) | \((-26.15117,-26.14795)\) |
+| 32 | \((-26.18260,-26.17479)\) | \((-26.94592,-26.94266)\) | \((-26.94587,-26.94212)\) |
+
+At \(N=24\), retaining the site-count label shifts the two gaps by about \(-6.6\times10^{-7}\). At \(N=32\) the shifts are \(-7.63\times10^{-7}\) and \(-7.68\times10^{-7}\). Adding the remaining site modes inside each sector changes the \(N=32\) gaps by \(+5.42\times10^{-11}\) and \(+5.36\times10^{-10}\) for this quadrature. The larger effect in this control comes from the sector prescription. The common-rank gaps at \(N=24\) change by \(-4.81\times10^{-6}\) and \(-3.42\times10^{-6}\) when the regular rod order is raised from one to two. The direct-sum comparison requires its own quadrature convergence test before a continuum extrapolation.
+
+As an independent quadrature control, take \(m=N\) on the nominal full-cutoff path with tensor-product Hermite orders 12 and 16. All tested gaps are negative. At \(N=32\), increasing the order changes the gaps by \(-1.26\times10^{-5}\) and \(-8.44\times10^{-6}\), respectively. Fits linear in \(a\) on \(N=24,32,48\) give intercepts of \((-22.06,-22.95)\times10^{-6}\) at order 12 and \((-30.89,-34.91)\times10^{-6}\) at order 16. Fits linear in \(a^2\) give \((-29.09,-28.30)\times10^{-6}\) and \((-36.79,-36.32)\times10^{-6}\). The held-out order-12 result at \(N=64\) is \((-43.12,-36.82)\times10^{-6}\), with prediction errors of at least \(1.20\times10^{-5}\) and \(6.89\times10^{-6}\), respectively, across those fits. These convergence tests fail to resolve a common full-mode coefficient or a limit sign from the unsplit rules.
+
+For a fixed finite rank, convergence of the physical branch covariances and means suffices to compare maps. The basis alignment above sends the polar rotations to identity, and Gaussian overlaps are continuous in nonsingular covariances and bounded by one. For a common record law with almost-everywhere convergence, dominated convergence then gives equal limiting pair purities. Positive limiting purity gives equal Rényi 2 responses at the same nonzero source half-step. A sufficient additional condition for a common limit on a growing cutoff \(n(a)\) is
+
+$$
+\lim_{m\to\infty}\limsup_{a\to0}
+\left|\Delta_2^M(a,n(a))-\Delta_2^M(a,m)\right|=0
+\qquad (M=\text{Cholesky, polar}).
+$$
+
+The directly paired increments measure this tail at finite \(a\) for the specified cutoffs. A uniform absolute tail bound smaller than the magnitude of a negative fixed-rank response would also establish the sign without first estimating the limiting coefficient.
+
+There are two contributions to the added-mode gap even at a single source sign and interval. Write \(R_j=K_j^{\rm cond}/K_j^{\rm trace}\), \(h=K_n^{\rm trace}/K_m^{\rm trace}\), and let brackets denote the normalized rank-\(m\) trace-pair weights. The change in the entropy gap from \(m\) to \(n\) is exactly
+
+$$
+ -\log\frac{\langle hR_n\rangle}{\langle hR_m\rangle}
+ -\log\left(1+\frac{\operatorname{Cov}(h,R_m)}{\langle h\rangle\langle R_m\rangle}\right).
+$$
+
+The first term tests the change in the conditional-to-trace overlap ratio on the added modes. The second tests the reweighting of the record pairs by the trace overlap of those modes. Even if \(R_n=R_m\) on every pair, the second term can contribute. This split gives two separate quantities to bound in the uniform tail test.
+
+For the high-mode quadrature, refine the regular rod panels, narrow panels, and clock order independently. When the endpoint crossing moves with the source, differentiation of an integral split at \(z_b(\epsilon)\) includes \(z_b'(\epsilon)(F_--F_+)\) if the overlap integrand, including its probability density, has distinct one-sided limits. In the pair integral either record can cross. A comparison between shared zero-source panels and panels constructed separately at each source sign tests the resolution of that region. The transport step and source half-step are separate limits in this test.
+
+Reproduce the fixed-rank blocks and the common nominal cutoff with the commands below. Use `--central-parts 2` for central bisection. Omit `--shared-record-grid` to construct the panels separately at each source sign. The JSON arrays use Cholesky followed by polar, with ranks in ascending order. Under `--site-sectors`, the two entries for each map give the direct sum at common rank and at full site rank, respectively.
+
+```sh
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --count 24 --ranks 6 9 12 15 18 21 --split 4 1 1 --shared-record-grid
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 16 24 32 --near-cutoff 0 --ranks 6 12 15 --split 4 2 1 --shared-record-grid
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 16 24 32 48 64 --near-cutoff 0 --ranks 6 9 12 15 --hermite 12
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 16 24 32 --near-cutoff 0 --split 4 1 1 --shared-record-grid --site-sectors
+```
+
+### Quadrature of the highest retained mode
+
+At \(a=1/32\), compare \(m=31\) and \(m=32\) on each physical record pair. For each map \(M\), define the last-mode contribution \(J^M=\Delta_2^M(a,32)-\Delta_2^M(a,31)\). Keep \(L=8\), the proper interval, the source half-step, and the midpoint transport fixed while refining the record quadrature. Vary the rod rules at fixed clock order, and the clock order at a fixed rod rule. Compare both \(J^M\) and the full nominal-rank gap, including the map difference. The numerical target for this stage is an observed change below \(5\times10^{-8}\) under the independent refinements once the pair-sum allowances are included. This target probes the previously observed \(10^{-6}\)-scale map difference, and does not bound extrapolation to unsampled quadrature levels or the growing-rank tail.
+
+The narrow rod panels can now be subdivided independently of the regular panels. Their normal probability mass still uses the exact cumulative Gaussian probability across every subpanel. An independently fixed exterior rule keeps regular-panel refinement distinct from changes outside the central rod domain.
+
+The paired sum can use a common set of pivots across the ranks and interval maps. A Gaussian overlap matrix is positive semidefinite because its entries are Hilbert–Schmidt inner products of the record density operators. If a pivoted factorization leaves a positive semidefinite remainder \(E\), the missing contribution is bounded by \(w^\mathsf{T}Ew\leq(\sum_i w_i\sqrt{E_{ii}})^2\). The implementation tracks each remainder separately while evaluating the same record pairs, propagates the purities' log intervals into the response and added-mode bounds, and sums the unevaluated pairs directly if the requested tolerance is unmet. The numerical allowances include an arithmetic margin in the pivot check. The midpoint projection also drops only the rows that are exactly zero after the sparse transport, leaving its support and truncation unchanged.
+
+At \(a=1/12\), the full pair sum and the bounded rule give 11-to-12-mode response increments that agree within \(4.4\times10^{-11}\) for both maps. The largest propagated pair allowance is \(7.4\times10^{-9}\). The bounded run evaluates 288 thousand pairs across the two source signs and both interval positions and ensembles, compared with 531 thousand in the full sum. Each evaluated pair includes both ranks and orthogonalizations.
+
+With shared records, the two source signs can also use one joint Gaussian overlap kernel, including cross-source pairs. Let \(E\) be its positive semidefinite remainder, \(w_\pm\) denote the quadrature weights in their respective source blocks, and \(r_{\pm,i}=E_{+i,+i}+E_{-i,-i}\pm2 E_{+i,-i}\). The omitted error in the purity contrast is bounded by
+
+$$
+ \left| (w_+-w_-)^\mathsf{T}E(w_++w_-)\right|
+ \leq \left(\sum_i w_i\sqrt{r_{-,i}}\right)
+        \left(\sum_i w_i\sqrt{r_{+,i}}\right).
+$$
+
+This uses cancellation between nearby source states before dividing by the finite source step. Combine the contrast interval with an interval for \(P_-\) to bound \(\log(P_+/P_-)\). The optional `--joint-sources` path uses this bound and reports the resulting allowances in the last-mode response. The ordinary positive-kernel fallback and full sum paths remain available. The optional `--compiled-pairs` path uses Numba for the same Cholesky and displacement formulas.
+
+At \(a=1/12\), the cross-source path agrees with the direct 11-to-12-mode response increment to \(2.1\times10^{-12}\). Its largest reported increment allowance is \(1.21\times10^{-8}\). The optional compiled backend on independent source sums agrees with the NumPy increment to \(2.7\times10^{-13}\) at the same quadrature.
+
+A separate endpoint rule can retain shared Gaussian nodes and still resolve the movement of the cut under the source. In the normalized clock and rod coordinates \((u,v)\), the probability law is standard Gaussian at each source sign. At a fixed \(u\), find the endpoint crossings in \(v\) at each sign and partition the central rod domain on the union of the two sets of crossings. Both signs then use the same \((u,v)\) pairs, with the central crossings from either sign on panel boundaries. The `--split-source-crossings` option separates this effect from raising the number of clock nodes or the quadrature order inside a fixed panel.
+
+On the four-node clock rule at \(a=1/32\), the largest displacement of a standardized crossing between zero source and either signed source is \(1.21\times10^{-5}\). Summing the Gaussian strip masses over crossings and signs gives \(8.67\times10^{-5}\) on that clock quadrature. This sum can overcount, since some endpoint strips overlap. It measures a domain that a shared zero-source rule can miss when the signed-source crossing is within a panel.
+
+The reference \((4,2,1)\) zero-source panel rule uses 884 nodes per sign and the direct pair sum. It gives \(J^{\rm Cholesky}=-3.692865\times10^{-6}\) and \(J^{\rm polar}=-2.915082\times10^{-6}\). The 31-to-32 increment adds \(7.78\times10^{-7}\) to the map difference, about 59 percent of the \(1.30937\times10^{-6}\) difference at full nominal rank on that rule.
+
+The coarser \((2,1,1)\) rule gives \(J=(-0.61089,-0.61003)\times10^{-6}\), with a pair allowance below \(1.04\times10^{-8}\) for either increment. Therefore its small map difference is far less reliable than the pair error alone would suggest. At fixed rod rule \((2,1)\), a six-clock-node pilot gives \(J=(-3.68162,-2.90417)\times10^{-6}\). Its central shifts from the four-node result are about \(1.1\times10^{-8}\), while its independent-source pair allowances are \(1.04\times10^{-6}\) and \(1.17\times10^{-6}\). This pilot cannot certify the clock quadrature at the target resolution.
+
+The flat calibration explains a specific risk of a one-node regular rod rule. At fractional cell placement \(\theta=1/2\), the sampled sine Gram matrix through rank \(N\) is \(\operatorname{diag}(1,\ldots,1,2)\), by the finite cosine sum. Its Cholesky and polar orthogonalizations coincide exactly. The same sum gives \(G_{N,N-1}=S_N(1)-S_N(2N-1)\to (2/\pi)\sin[2\pi(\theta-1/2)]\). At the two-node Gauss placements \(\theta=1/2\pm1/(2\sqrt{3})\), the top-pair overlap has magnitude \(0.6042\) at \(N=32\) and \(0.6145\) at \(N=128\). Thus a midpoint can miss the map sensitivity even as the mesh is refined. The near-flat calculation still requires an endpoint rule with enough nodes to resolve phase dependence across the cell.
+
+For an independent phase integral, the limiting squared overlap has uniform-cell average \(2/\pi^2\). At \(N=32\), the finite cosine sum gives a reference average of 0.19328159. Gauss orders one through five give 0, 0.36507111, 0.09253030, 0.21643327, and 0.19031771. Orders six and eight give 0.19352583 and 0.19328220. This calibration tests phase resolution in the basis itself. The entropy still has to be tested with the full record covariance and Gaussian probability weights.
+
+With clock order two and the narrow and exterior rules both fixed at one node, raising just the regular rod order from one to two changes the last-mode increments by \((-2.8291,-2.1120)\times10^{-6}\). The two-node rod result is \(J=(-3.43995,-2.72205)\times10^{-6}\), with combined before-and-after pair allowances under \(3.11\times10^{-8}\) for each map. The full-rank map difference changes from \(-8.53\times10^{-9}\) to \(+1.2380\times10^{-6}\). This independently resolves the large regular-panel effect at fixed clock quadrature. The two-node endpoint result uses the cross-source contrast bound.
+
+At fixed regular, narrow and exterior rod orders \((2,1,2)\), clock order two gives \(J=(-3.44065,-2.72234)\times10^{-6}\), with pair allowances below \(2.00\times10^{-8}\). Raising only the clock order to four changes the increments by \((-2.5222,-1.9274)\times10^{-7}\). The clock refinement moves the full-rank gaps by \((-5.3681,-4.6584)\times10^{-7}\). This resolves clock dependence independently of the regular-panel effect.
+
+At fixed clock, regular-rod and exterior orders \((4,2,2)\), raising only the narrow-panel order from one to two changes \(J\) by \((+4.7730,+5.0596)\times10^{-7}\). The two-node narrow rule uses 1,400 records per source sign and gives \(J=(-3.21557,-2.40912)\times10^{-6}\), with allowances below \(1.45\times10^{-9}\). Its full-rank gaps are \((-29.96339,-28.62537)\times10^{-6}\), and the map difference is \(1.33802\times10^{-6}\). The last-mode contributions individually fail the resolution test, even though the difference between full-rank map gaps changes by only \(2.87\times10^{-8}\) in this step.
+
+Raising that narrow order again to three uses 1,916 records per sign and gives \(J=(-3.33375,-2.53468)\times10^{-6}\). The observed two-to-three-node changes are \((-1.18,-1.26)\times10^{-7}\), with pair allowances \((9.62,10.68)\times10^{-8}\) at order three. This comparison does not establish stability at the target. The full-rank gaps at order three are \((-30.08174,-28.75109)\times10^{-6}\).
+
+With the narrow order held at two, the exterior order held at two and the clock order held at four, raising the regular rod order from two to three gives \(J=(-4.12706,-3.29695)\times10^{-6}\), with pair allowances \((5.29,5.68)\times10^{-7}\). The resolved change in magnitude is at least \(3.81\times10^{-7}\) for Cholesky and \(3.18\times10^{-7}\) for polar. Thus this finer regular-panel comparison also fails the prescribed resolution.
+
+Raising the regular order to four at the same narrow and exterior orders gives \(J=(-3.71978,-3.10046)\times10^{-6}\) on 1,752 records per sign. Its pair allowances are \((1.04,1.16)\times10^{-6}\). This run provides an estimate at the fourth regular order, with insufficient precision for a three-to-four convergence check.
+
+The cross-source repeat at clock order six gives \(J=(-3.68100,-2.90220)\times10^{-6}\) with the same rod rule as the four-node baseline. The numerical allowances fall to \((9.50,9.80)\times10^{-8}\), about eleven times tighter than those from the independent sums. The central changes of about \(1.2\times10^{-8}\) remain unresolved at the target precision. The full-rank gaps on this rule are \((-30.42887,-29.11850)\times10^{-6}\).
+
+Raising the joint-source pivot budget from 200 to 320 moves the six-node clock estimate of \(J\) by less than \(5.2\times10^{-11}\) and reduces the two increment allowances to \((4.31,4.60)\times10^{-8}\). Including the observed changes from the four-node clock result and both pair and omitted-record allowances gives \((5.51,5.89)\times10^{-8}\). The four-to-six comparison is close to the chosen threshold for each individual increment. The map-difference comparison still has an allowance of \(8.93\times10^{-8}\) before including the observed shift.
+
+At fixed \((4,2,1)\), splitting the central rod domain at the crossings from both signs raises the record count to 1,568 per sign. The cross-source midpoint estimate is \(J=(-3.63658,-2.85554)\times10^{-6}\), with allowances \((4.98,5.41)\times10^{-8}\). Its changes from the zero-source panel rule are \((5.63,5.95)\times10^{-8}\), comparable to the allowances. This test leaves the effect of moving the panel boundaries unresolved at the chosen precision.
+
+The finite \(a=1/32\) full-rank gaps are negative in both maps across all of these rules, including their arithmetic allowances. The regular and narrow endpoint changes and the clock allowances leave the resolution test open. The matched finer-mesh stage therefore remains pending. The data do not determine a common continuum response or its sign.
+
+The direct reference and the independently changed rod axis are reproducible with the shared-weight response runner. The code reports Cholesky first and polar second. In the bounded runs, test clock and rod changes against both output allowances and the observed change.
+
+```sh
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 4 2 1 --shared-record-grid
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 2 1 1 --exterior-order 1 --shared-record-grid --pair-tolerance 1e-11 --max-pivots 96 --bound-only
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 2 2 1 --exterior-order 1 --shared-record-grid --pair-tolerance 1e-11 --max-pivots 160 --joint-sources
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 2 2 1 --exterior-order 2 --shared-record-grid --pair-tolerance 8e-12 --max-pivots 184 --joint-sources
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 4 2 2 --exterior-order 2 --shared-record-grid --pair-tolerance 1e-11
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 4 2 3 --exterior-order 2 --shared-record-grid --pair-tolerance 5e-12 --max-pivots 196 --joint-sources
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 4 3 2 --exterior-order 2 --shared-record-grid --pair-tolerance 5e-12 --max-pivots 200 --joint-sources
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 4 4 2 --exterior-order 2 --shared-record-grid --pair-tolerance 5e-12 --max-pivots 220 --joint-sources
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 6 2 1 --exterior-order 2 --shared-record-grid --pair-tolerance 2e-12 --max-pivots 320 --joint-sources
+python3 -B experiments/free_boson_rod_mode_tail.py --spacings 32 --near-cutoff 0 --ranks 31 --split 4 2 1 --exterior-order 2 --shared-record-grid --split-source-crossings --pair-tolerance 5e-12 --max-pivots 224 --joint-sources
+```
 
 ### Relative position repeatability after a delay
 

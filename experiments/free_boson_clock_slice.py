@@ -1,5 +1,7 @@
 """Moving-region entropy on the conditional-mean slice of a Gaussian clock."""
 
+from functools import lru_cache
+
 import numpy as np
 from scipy.linalg import eigh
 from scipy.sparse import bmat, block_diag, diags
@@ -31,6 +33,14 @@ def clock_slice(clock_modes, omega, mean_modes, a, difference, rate=1, target=0)
     raise RuntimeError("clock slice did not converge")
 
 
+@lru_cache(maxsize=8)
+def slice_derivatives(sites, a, species):
+    forward = diags([-np.ones(sites), np.ones(sites-1), [1]],
+                    [0, 1, -(sites-1)], shape=(sites, sites), format="csr") / a
+    difference = periodic_difference(sites, a)
+    return forward, difference, block_diag([difference]*species, format="csr")
+
+
 def slice_observables(stiffness, a, t, keep, steps, speeds=(1., 0.8), frequency_scale=1.):
     """Pull back canonical covectors for a nearest-neighbor chain with on-site mixing.
 
@@ -40,16 +50,12 @@ def slice_observables(stiffness, a, t, keep, steps, speeds=(1., 0.8), frequency_
     species = len(speeds)
     size = species*sites
     selection = np.arange(keep) if np.isscalar(keep) else np.asarray(keep)
-    i = np.arange(sites)
-    neighbor = (i+1) % sites
-    forward = diags([-np.ones(sites), np.ones(sites-1), [1]],
-                    [0, 1, -(sites-1)], shape=(sites, sites), format="csr") / a
-    difference = periodic_difference(sites, a)
+    forward, difference, all_differences = slice_derivatives(sites, a, species)
     speed_squared = np.square(speeds)
     speed2 = np.repeat(speed_squared, sites)
     all_times = np.tile(t, species)
     tilt = np.tile(difference @ t, species)
-    link_weight = (t+t[neighbor])/2
+    link_weight = (t+np.roll(t, -1))/2
     weighted_gradient = forward.T @ diags(link_weight) @ forward
     offsets = np.arange(1-species, species)*sites
     local = [stiffness.diagonal(offset).copy() for offset in offsets]
@@ -71,7 +77,6 @@ def slice_observables(stiffness, a, t, keep, steps, speeds=(1., 0.8), frequency_
     scale = np.sqrt(frequency_scale)
     covectors[:size] /= scale
     covectors[size:] *= scale
-    all_differences = block_diag([difference]*species, format="csr")
     # On t_s=s*t(x), p=(1-c^2*s^2*t'^2)*d_t Q+c^2*s*t'*Q'.
     # Evolve the corresponding s-Hamiltonian with canonical midpoint steps.
     for step in reversed(range(steps)):
