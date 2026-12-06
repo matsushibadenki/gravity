@@ -302,6 +302,10 @@ The boundary change from the normal value to the normal derivative contributes t
 
 ⭕️ [Pending] The full covariant metric, lapse, shift, ghost and corner determinant remains open. The embedded open-wall principal symbol has a physical bending kernel after either finite gauge quotient. The curvature dependence and tilted cap conditions enter below this local principal problem. Hence the normal ghost cancellation and the reduced radial limit do not establish a strongly elliptic domain or the full metric heat trace. [Embedded wall symbol](../../experiments/embedded_euclidean_wall.py) · [Avramidi and Esposito](https://arxiv.org/abs/hep-th/9708163) · [Witten](https://arxiv.org/abs/1805.11559)
 
+#### Jacobi theta evaluation of the collar reference
+
+🔴 [Later] Accelerate the stable radial reference contribution in the same proper-time prescription. Write $x=\pi\sqrt{\epsilon}/L$ and $H(x)=\sum_{n\geq1}\operatorname{erfc}(nx)/n$. Differentiate to obtain $H'(x)=-2\sum_{n\geq1}\exp(-n^2x^2)/\sqrt{\pi}$. Use the Jacobi theta transformation and integrate back from a fixed positive $x$ to separate the logarithm from exponentially small corrections. Keep the low odd root, nonreference spectral remainder and boundary terms in the existing subtraction. Compare the finite radial energy and determinant with the direct mode calculation at several cutoffs. [Jacobi theta transformations](https://dlmf.nist.gov/20.7) · [Current collar calculation](../../experiments/tilted_collar_cutoff.py)
+
 ### High-momentum Ward rows and obstruction to the metric heat trace
 
 🟢 [Done] Keep the half-width $1/8$, the caps with slopes $\beta=0.25,-0.4$, and the same endpoint packet. Use the covariant Euclidean de Donder Hessian on flat space. In the background time split write $h_{tt}=2n$, $h_{ti}=v_i$, $h_{ij}=g_{ij}^{(1)}$ and $g=g_i^{(1)i}$. Then the lapse, shift and spatial metric enter the gauge rows as

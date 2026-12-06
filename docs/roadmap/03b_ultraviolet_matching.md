@@ -830,6 +830,23 @@ In the action integrand with measure $ds/s$, the local Einstein coefficient is $
 
 🟢 [Done] Validated both probes at two physical wave numbers and all four proper-time bands with analytic transverse continuum moments. The longitudinal pairs are 53-to-57 points and, for the shortest band, 57-to-65. All pass the pointwise trace and 9-to-17-node quadrature checks. The independently derived Einstein kernel is subtracted before quadrature to keep its integration error out of the $q^4$ comparison. The band residual of the independent expansion through $q^{10}$ is smaller than the observed longitudinal-plus-quadrature variation in each row. For harmonic two at $\sigma=0.024$, the two-probe scalar-squared estimate after removing the independent higher terms is $-7.91552\times10^{-5}$, compared with the directly derived $-7.91572\times10^{-5}$.
 
+### Fixed-momentum heat integration
+
+🟢 [Done] Evaluate the second-amplitude conformal and shear traces at fixed physical $q$. Keep the diagonal second variation and both first-variation transfers. For $Q=\sqrt{s}\,q$, shift the scaled longitudinal loop momentum by $u\delta Q$ in the divided-difference integral. The two-propagator exponent becomes a centered Gaussian plus $u(1-u)Q^2$. Integrate the vertex polynomials against exact Gaussian moments and evaluate the remaining parameter integral with its exponential intact. The shear angular weights match the second and fourth moments in the continuum and in the periodic transverse reference. Combine the eleven metric-clock channels and four ghost channels with the original ghost weight and subtract the conformal volume term in the same normalization. The pure-curvature probes use zero background clock winding. [Implementation](../../experiments/pure_curvature_form_factor.py) · [Codello and Zanusso, heat-kernel form factors](https://arxiv.org/abs/1203.2034)
+
+🟢 [Done] Compared all 32 pure responses in the existing four-wave, four-band benchmark at $L_x=4.2$. The harmonics are $1$ through $4$, and the lower proper times are $0.035$, $0.028$, $0.024$ and $0.021$, each integrated to twice its lower limit. Match the transverse cap and the primed sector to the stored runs. Evaluate the projector correction on the original moving ghost domain, with an independent grid check, and refine the proper-time and divided-difference quadratures separately. Use the sum of the absolute stored longitudinal, transverse and quadrature shifts as the observed variation for each row.
+
+| Probe | Rows within observed variation | Largest absolute difference | Largest difference divided by observed variation |
+| --- | --- | ---: | ---: |
+| Conformal | 16 of 16 | $4.283\times10^{-4}$ | $0.05873$ |
+| Shear | 16 of 16 | $2.805\times10^{-4}$ | $0.05195$ |
+
+Independently doubling each quadrature from 16 to 32 nodes changes individual band contributions by at most $1.43\times10^{-13}$. Refining the zero-sector grid from 17 to 21 points changes the correction by at most $4.72\times10^{-15}$. The restored-sector benchmark at $L_x=5.6$ also agrees on two waves across all four transverse-continuum bands for both probes. Its largest differences are $5.553\times10^{-5}$ and $2.389\times10^{-5}$. The largest row-wise difference-to-variation ratios there are $0.1193$ and $0.1142$. The fully decompactified traces are compared with the periodic predictions separately to expose finite-volume effects. These checks concern the finite proper-time bands. Reproduce with `python3 experiments/pure_curvature_form_factor.py` in the existing NumPy, SciPy and PyTorch environment.
+
+🟠 [Next] Apply the fixed-momentum method to both mixed clock orientations. Compare the full finite-band integrals and their subtraction by the independently derived local coefficients. Retain local low-momentum coefficients where they define Wilson coefficients. Use the fixed-momentum evaluation to test the range over which the local truncation resolves the data.
+
+### Local sphere benchmark
+
 🟢 [Done] Added a flat CFT control with the same matched local band action in [matched_pure_ball.py](../../experiments/matched_pure_ball.py). Write $A,B,D$ for its $R,R^2,\mathrm{Ricci}^2$ coefficients. For a flat reference sphere its curvature-derivative entropy and first-order generalized-volume variation are
 
 $$
