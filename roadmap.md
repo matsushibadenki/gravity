@@ -1,6 +1,6 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 6 December 2026
+Updated 7 December 2026
 
 ## Current research decision
 
@@ -54,6 +54,7 @@ Updated 6 December 2026
 - 🟠 [Next] Tighten the direct map-difference estimate at increasing cutoff and test combined quadrature stability on the finer lattices. Bound the added-mode tail uniformly before assigning a common full-algebra coefficient or continuum sign. Check the source half-step and midpoint transport as separate controls. [Full nominal cutoff](docs/roadmap/07_relational_position.md#full-nominal-cutoff-with-combined-quadrature)
 - 🟠 [Next] Add finite tests of correlation-derived distance and causal propagation. [Correlation geometry and causal dynamics](docs/roadmap/07_relational_position.md#correlation-geometry-and-causal-dynamics)
 - 🔴 [Later] Test layer-derived dimension and spinor Lorentzian kinematics against independent geometry and gravity controls. [Graph dimension](docs/roadmap/07_relational_position.md#correlation-geometry-and-causal-dynamics) · [Spinor kinematics](docs/roadmap/07_relational_position.md#spinor-kinematics-and-a-gravitational-test)
+- 🔴 [Later] Use a Schwarzschild benchmark to test whether a microscopic candidate reproduces the Bekenstein-Hawking entropy with the Newton constant inferred independently from its static response. [Black-hole entropy benchmark](docs/roadmap/05_joint_response.md#bekenstein-hawking-entropy)
 
 ## Research index
 

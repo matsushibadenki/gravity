@@ -44,6 +44,19 @@ Check the candidate's vacuum, self-adjoint generator, clock convention, and pres
 
 Use the [relational position benchmarks](07_relational_position.md) when a candidate reconstructs the observer, center, or region from internal reference systems or quantum correlations. These checks calibrate the observables used in the entropy and causal comparisons.
 
+### Bekenstein-Hawking entropy
+
+🔴 [Later] Test whether a candidate that passes the joint response checks reproduces the leading entropy of a stationary black-hole horizon in its four-dimensional Einstein regime. Take $A_H$ from the induced metric on the horizon and $G_{\mathrm N}$ from the independent long-distance static response. The area law fixes the target normalization. [Gibbons and Hawking, gravitational partition functions](https://doi.org/10.1103/PhysRevD.15.2752)
+
+$$
+\frac{S_{\mathrm{BH}}}{k_{\mathrm B}}=\frac{A_H}{4\ell_{\mathrm P}^2},\qquad
+\ell_{\mathrm P}^2=\frac{\hbar G_{\mathrm N}}{c^3}.
+$$
+
+1. **Calibrate with Schwarzschild.** For each of several masses $M$, compute the entropy by varying the Euclidean opening angle at fixed mass. Check $A_H=16\pi G_{\mathrm N}^2 M^2/c^4$ and derive $T_H=\hbar c^3/(8\pi k_{\mathrm B}G_{\mathrm N}M)$ from the surface gravity or Euclidean regularity with asymptotically normalized time. Use $d(Mc^2)=T_H\,dS_{\mathrm{BH}}$ as a separate check of the entropy calculation. [Hawking, particle creation by black holes](https://doi.org/10.1007/BF02345020)
+2. **Specify the microscopic entropy.** Fix the horizon-regular state, the exterior algebra, and the treatment of any boundary or clock degrees of freedom. Compute the entropy from that prescription and match local terms to the effective action using the same regulator. Count the local area contribution already absorbed into the renormalized Newton constant once. Track higher-curvature Wald terms and finite exterior matter contributions when present. [Susskind and Uglum, entropy and Newton constant renormalization](https://arxiv.org/abs/hep-th/9401070) · [Wald, Noether-charge entropy](https://arxiv.org/abs/gr-qc/9307038)
+3. **Compare across horizon sizes.** Remove the numerical regulator at fixed physical horizon size and infrared boundary conditions before comparing large horizons. Report infrared sensitivity and uncertainties for both $S_H/S_{\mathrm{BH}}$ and the area slope $\eta_H=\partial(S_H/k_{\mathrm B})/\partial A_H$ along the stationary family. Check that both $S_H/S_{\mathrm{BH}}$ and $4\ell_{\mathrm P}^2\eta_H$ approach one and that $\eta_H$ agrees with the vacuum area coefficient in the same units. Check the first law with independently determined energy and temperature using the same time normalization. The Schwarzschild calculation calibrates these checks. The microscopic test requires its own entropy prediction with the static value of $G_{\mathrm N}$ held fixed.
+
 ### Clock redshift, free fall, and tides
 
 🟢 [Done] Establish an independent operational control for the joint response test. Use the static metric $ds^2=-N(x)^2dt^2+dx^2+dy^2+dz^2$ with $c=1$ and proper radial ruler $x$. A held clock has rate $N$ and signed proper acceleration $a_{\rm hold}=\partial_x\log N$ along $x$. At release from rest the trajectory initially has $d^2x/d\tau^2=-a_{\rm hold}$. The geodesic four-acceleration vanishes. The signed longitudinal tidal coefficient in the falling frame is $-N''/N=-\partial_x a_{\rm hold}-a_{\rm hold}^2$. A simple difference of coordinate accelerations omits part of this transport. [Reference calculation](../../experiments/static_clock_and_free_fall.py) · [Roura, quantum-clock redshift](https://arxiv.org/abs/1810.06744)
