@@ -142,22 +142,35 @@ def validate(directory, projected):
     print(f"Lowest doubled-box shortest-band residual at N={size}:", residual)
 
 
+def local_rows(directory, order, *, cached_only=False):
+    """Return independent coefficient rows before the two-orientation projection."""
+    # A term with probe degree r has at most r+4 factors and loop degree r+6.
+    min_nodes = (order + 8) // 2
+    values = []
+    for axis in (0, 1):
+        rows = []
+        for nodes in (min_nodes, min_nodes + 1):
+            key = ["mixed-local-expansion", 1, axis, nodes, order]
+
+            def compute():
+                if cached_only:
+                    raise FileNotFoundError(f"Missing independent local coefficient row {key}")
+                return coefficients(axis, nodes, order).tolist()
+
+            rows.append(np.asarray(checkpointed_result(directory / "mixed-local-expansion.json", key, compute)))
+        np.testing.assert_allclose(*rows, rtol=0, atol=1e-10)
+        values.append(rows[-1])
+    return np.array(values)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--order", type=int, choices=(8, 12), default=8, help="Highest power of q before projection.")
     args = parser.parse_args()
-    # A term with probe degree r has at most r+4 factors and loop degree r+6.
-    min_nodes = (args.order + 8) // 2
-    values = []
-    for axis in (0, 1):
-        rows = [np.array(checkpointed_result(args.checkpoint_dir / "mixed-local-expansion.json",
-                                           ["mixed-local-expansion", 1, axis, nodes, args.order],
-                                           lambda: coefficients(axis, nodes, args.order).tolist()))
-                for nodes in (min_nodes, min_nodes + 1)]
-        np.testing.assert_allclose(*rows, rtol=0, atol=1e-10)
-        values.append(rows[-1])
-        print(f"axis={axis}: density coefficients={rows[-1]}", flush=True)
+    values = local_rows(args.checkpoint_dir, args.order)
+    for axis, row in enumerate(values):
+        print(f"axis={axis}: density coefficients={row}", flush=True)
     spatial, temporal = values
     projected = np.array([temporal/24, (spatial-temporal)/8])
     print("Projected coefficients in ascending powers of sq^2:", projected, flush=True)

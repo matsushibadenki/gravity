@@ -843,7 +843,25 @@ In the action integrand with measure $ds/s$, the local Einstein coefficient is $
 
 Independently doubling each quadrature from 16 to 32 nodes changes individual band contributions by at most $1.43\times10^{-13}$. Refining the zero-sector grid from 17 to 21 points changes the correction by at most $4.72\times10^{-15}$. The restored-sector benchmark at $L_x=5.6$ also agrees on two waves across all four transverse-continuum bands for both probes. Its largest differences are $5.553\times10^{-5}$ and $2.389\times10^{-5}$. The largest row-wise difference-to-variation ratios there are $0.1193$ and $0.1142$. The fully decompactified traces are compared with the periodic predictions separately to expose finite-volume effects. These checks concern the finite proper-time bands. Reproduce with `python3 experiments/pure_curvature_form_factor.py` in the existing NumPy, SciPy and PyTorch environment.
 
-🟠 [Next] Apply the fixed-momentum method to both mixed clock orientations. Compare the full finite-band integrals and their subtraction by the independently derived local coefficients. Retain local low-momentum coefficients where they define Wilson coefficients. Use the fixed-momentum evaluation to test the range over which the local truncation resolves the data.
+### Fixed-momentum integration of the mixed clock response
+
+🟢 [Done] Evaluate the two-curvature, two-winding heat derivative at fixed $q$ for the spatial and temporal clock orientations. Keep the ordered products with one to four insertions. A closed Fourier path at this curvature order visits at most two neighboring longitudinal momenta. Cyclicity yields the $1/n$ trace weight for $n$ insertions. Integrating the simplex at fixed total time fraction $u$ on the shifted momentum gives a beta weight. Complete the square in the longitudinal Gaussian and retain $\exp[-u(1-u)sq^2]$ intact. Integrate the exact finite-degree vertex polynomials over the transverse continuum and use either the original longitudinal box or a longitudinal Gaussian integral. Use the restored zero sector and the common flat-$X$ subtraction. The metric-clock Hessian supplies the mixed derivative. The gauge-fixed ghost operator and the field-normalization Jacobian are independent of the winding in this calculation. [Implementation](../../experiments/mixed_curvature_form_factor.py)
+
+🟢 [Done] Match all 16 bands in each orientation using $L_x=1.8,2.4,3,3.6$ and $q=2\pi/L_x$. The lower proper times are $0.015$, $0.018$, $0.021$ and $0.024$, each integrated to twice its lower limit. Compare the response per physical volume and per $q^2$. The measured variations are the absolute longitudinal grid and 9-to-17-node proper-time changes added together. The largest combined change from independent refinement of the two new quadratures is $6.11\times10^{-16}$.
+
+| Clock direction | Original bands within observed variation | Largest original difference | Largest original difference divided by observed variation | Largest difference after local subtraction |
+| --- | ---: | ---: | ---: | ---: |
+| Spatial | 16 of 16 | $4.344\times10^{-11}$ | $0.00536$ | $9.075\times10^{-12}$ |
+| Temporal | 16 of 16 | $4.371\times10^{-11}$ | $0.00538$ | $9.344\times10^{-12}$ |
+
+Subtract the independently derived constants on the proper-time nodes before integration. The spatial and temporal constants agree with $1/(4\pi^2)$ before invariant projection. The projected constants are $c_{RX}=1.0554289963\times10^{-3}$ and $c_{\mathrm{RicTT}}=-1.04\times10^{-17}$, numerically consistent with $1/(96\pi^2)$ and zero. The local-subtracted data agree with the fixed-wave integral within the observed variation, new quadrature variation and a roundoff allowance of $64$ machine epsilons times the integrated flat-$X$ scale. The maximum discrepancy fractions of that combined allowance are $0.429$ for the spatial response and $0.347$ for the temporal response. The rows outside the bare refinement variation differ by at most $2.45\times10^{-15}$. An equal-wave control on the doubled $L_x=3.6$ box also agrees across all four bands. The shortest-band $L_x=7.2$ check uses the stored 89-to-97-point pair.
+
+| Projected invariant | Data after subtracting the local constant | Maximum absolute decompactified remainder after subtracting the independent series through $(sq^2)^5$ |
+| --- | ---: | ---: |
+| $RX$ | $[6.372\times10^{-5},\;4.138\times10^{-4}]$ | $1.348\times10^{-10}$ |
+| $R_{\mu\nu}\nabla^\mu T\nabla^\nu T$ | $[-9.538\times10^{-4},\;-1.515\times10^{-4}]$ | $1.230\times10^{-10}$ |
+
+The finite-band residual after subtracting only the local constants is resolved in both projections. The largest data-minus-series residues are $1.798\times10^{-9}$ and $-3.537\times10^{-10}$. At that wave and band the longitudinal volume effects account for $1.663\times10^{-9}$ and $-2.307\times10^{-10}$, respectively. The decompactified form factors account for the remaining series error within the numerical variation. These bulk comparisons leave the boundary and state contributions to the physical sphere open. Reproduce with `python3 experiments/mixed_curvature_form_factor.py`.
 
 ### Local sphere benchmark
 

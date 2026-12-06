@@ -40,9 +40,14 @@ def check(axis, size, intervals, checkpoint=None, cutoff=0.035, length_x=LENGTH,
 
 def mixed_projections(spatial_integral, temporal_integral, length_x=LENGTH, harmonic=1, *, period=LENGTH):
     # The fourth derivative contributes 2! * 2! times the action coefficient.
-    spatial, temporal = -np.array([spatial_integral, temporal_integral]) / (8 * period**3 * length_x)
     q2 = (2 * np.pi * harmonic / length_x)**2
-    return -temporal / (3 * q2), (temporal - spatial) / q2
+    oriented = np.array([spatial_integral, temporal_integral]) / (period**3 * length_x * q2)
+    return project_mixed_densities(*oriented)
+
+
+def project_mixed_densities(spatial, temporal):
+    """Project the two oriented trace derivatives per volume and q squared."""
+    return temporal / 24, (spatial - temporal) / 8
 
 
 def orientation_check(axis, sizes, intervals, checkpoint, cutoff, length_x=LENGTH, harmonic=1,

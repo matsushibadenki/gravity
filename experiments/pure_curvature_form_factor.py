@@ -21,7 +21,6 @@ from pure_transverse_insertion_sum import zero_projection_trace_shift
 
 CUTOFFS = (0.035, 0.028, 0.024, 0.021)
 CHECKPOINTS = ("fixed-box", "low-wave", "third-wave", "fourth-wave")
-GAUSS_NODES, GAUSS_WEIGHTS = hermgauss(3)
 CHANNEL_WEIGHTS = np.array([1., -2., -1.])
 
 
@@ -60,10 +59,16 @@ def transverse_weights(time, shear, cap):
     return weights
 
 
-def longitudinal_rule(time, centers, length):
+@cache
+def hermite_rule(order):
+    return hermgauss(order)
+
+
+def longitudinal_rule(time, centers, length, *, gaussian_order=3):
     """Integrate the Gaussian about each center over a line or periodic box."""
     if length is None:
-        return centers[:, None] + GAUSS_NODES, GAUSS_WEIGHTS / (2 * pi * sqrt(time))
+        nodes, weights = hermite_rule(gaussian_order)
+        return centers[:, None] + nodes, weights / (2 * pi * sqrt(time))
 
     spacing = 2 * pi * sqrt(time) / length
     limit = int(np.ceil((abs(centers).max() + sqrt(52)) / spacing))
