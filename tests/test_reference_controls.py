@@ -295,3 +295,31 @@ def test_compact_phase_probe_separates_reachable_state_from_reachable_flow():
 
     correction = bounded_correction(np.eye(2), np.array([[3., 0.], [4., 0.]]), [1., 0.])
     np.testing.assert_allclose(correction, [[.6, 0.], [.8, 0.]], atol=1e-14)
+
+
+def test_compact_spline_phase_data_belong_to_the_quartic_tensor_space():
+    from einstein_compact_master_momentum import (
+        compact_master_fields, compact_support, master_metric, master_velocity_shift,
+    )
+    from einstein_compatible_momentum_basis import R, amplitudes
+
+    displacement, velocity, acceleration = compact_master_fields("spline")
+    _, cutoff = compact_support("spline")
+    phase_data = (master_metric(displacement), amplitudes(3*velocity/8, sp.S.Zero),
+                  master_metric(velocity), amplitudes(3*acceleration/8, sp.S.Zero))
+    for h, b, k, d in phase_data:
+        chart = ((k+d)/R**2, 2*d, 2*(b-d)/R**2, (h-k+d-4*b)/R**4)
+        for component in chart:
+            polynomial = sp.Poly(sp.cancel(component), R)
+            assert all(degree <= 8 and degree % 2 == 0 for (degree,), _ in polynomial.terms())
+            assert polynomial.eval(cutoff) == 0
+
+    pairing = sp.integrate(3*displacement*velocity/10, (R, 0, cutoff))
+    assert pairing == sp.Rational(131072, 10606611015)
+
+    symbolic_velocity = sp.Function("velocity")(R)
+    shift = master_velocity_shift(symbolic_velocity)
+    for component in shift:
+        polynomial = sp.Poly(sp.cancel(component.subs(symbolic_velocity, velocity).doit()), R)
+        assert all(degree <= 8 and degree % 2 == 0 for (degree,), _ in polynomial.terms())
+        assert polynomial.eval(cutoff) == polynomial.diff().eval(cutoff) == 0

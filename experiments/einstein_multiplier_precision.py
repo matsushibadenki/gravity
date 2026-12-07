@@ -294,7 +294,8 @@ def spline_values(knots, s, *, left_limit=False, second=False):
 
 
 def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=None,
-                      profile_count=4, bulk_master=False, quadrature_order=None, seam_controls=False, compact_control=False):
+                      profile_count=4, bulk_master=False, quadrature_order=None, seam_controls=False,
+                      compact_control=False, compact_packet="smooth"):
     """Independently assemble the radial Gram and kinetic trace blocks."""
     with mp.workdps(digits):
         if shape is None:
@@ -327,9 +328,9 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
                              for power in (3, 8)}
         compact_loads = []
         if compact_control and edges[-1] == 1:
-            from einstein_compact_master_momentum import compact_phase_profiles
+            from einstein_compact_master_momentum import compact_phase_profiles, compact_support
 
-            compact = compact_phase_profiles()
+            compact = compact_phase_profiles(compact_packet)
             compact_loads = [mp.zeros(dimensions, 1) for _ in range(4)]
         generators = mp.zeros(smearings.lapse_count+smearings.shift_count,dimensions) if smearings is not None else None
         order = quadrature_order or max(20, profile_count + 12)
@@ -434,9 +435,9 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
                         profile_anchor += (2*collar/r)*profiles
         if compact_loads:
             # Resolve the compact bump separately from the polynomial action.
-            left, right = mp.mpf(1)/4, mp.mpf(3)/4
+            left, right = map(mp.mpf, compact_support(compact_packet))
             cuts = sorted({left, right, *(x for x in edges if left < x < right),
-                           *(mp.mpf(i)/32 for i in range(9, 24))})
+                           *(mp.mpf(i)/32 for i in range(1, 32) if left < mp.mpf(i)/32 < right)})
             for lo, hi in zip(cuts[:-1], cuts[1:]):
                 for point, weight in zip(nodes, weights):
                     r = (lo+hi+(hi-lo)*point)/2
@@ -507,7 +508,8 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
                                      for a in (v+s*dv, -dv/2, 0, 0)]])
                     return rc, h, c, (b, d)
 
-                compact_probe = compact_observations(edges, transform, basis_at, nodes, weights)
+                compact_probe = compact_observations(edges, transform, basis_at, nodes, weights,
+                                                     packet=compact_packet)
             return (inertia, kinetic, trace, radial_deriv, joint if generators is not None else None,
                     charge_rows, energy, transform@spatial@transform.T, transform@(load+distance_load),
                     anchor, smearings.lapse_count, transform@load, transform@distance_load,
@@ -722,6 +724,7 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
     frame_rows, fluxes, energies = [],[],[]
     raw_metric, raw_momentum, radial_phase_space = [], [], []
     compact_fields, compact_momenta, compact_q, compact_p = [], [], [], []
+    compact_load = mp.zeros(tangent.rows, 1)
     compact_pairing = 0
     offset = 0
     for i,(sign,face,mass,gradient) in enumerate(zip((1,-1),faces,masses,gradients)):
@@ -738,12 +741,13 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
             raw_momentum.extend(full_momentum[:n,:].tolist())
             radial_phase_space.extend(embedding.tolist()+full_momentum[n:,:].tolist())
             if face[18] is not None:
-                probe_q, probe_p, exact_q, exact_p, pairing = face[18]
+                probe_q, probe_p, exact_q, exact_p, pairing, weak_force = face[18]
                 compact_fields.extend((probe_q@metric).tolist())
                 compact_momenta.extend((probe_p@full_momentum[:n,:]).tolist())
                 compact_q.extend(exact_q.tolist())
                 compact_p.extend(exact_p.tolist())
                 compact_pairing += pairing
+                compact_load[offset:offset+n, :] = weak_force.T
         # Recover the normalized bare trace amplitudes from the Green rows.
         radial = charge[2:3,:]/(mp.mpf("1.6")*sign)@momentum+(6*t-2*eta)/16
         tangential = charge[3:4,:]/(mp.mpf("9.6")*sign)@momentum+(-t+eta)/16
@@ -1036,19 +1040,27 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
             anchors = np.column_stack([to_array(ref).ravel() for ref in references[:2]])
             cutoff = float(uniform_multiplier_cutoff) if uniform_multiplier_cutoff else None
             boundary_flux = to_array(flux_rows)
+            spatial_reference = np.column_stack((to_array(pullback@p.T@tangent.T@compact_load).ravel(),
+                                                 to_array(references[3]).ravel()))
+            frame_charge_indices = np.arange(nq+count, 2*nq)
+            drift_arrays = [(name, to_array(block)) for name, block in drift_parts]
             sampled_stages = {0, 1, 6, 8, 42, 49, 50, len(histories[-1])-1}
             diagnostics = audit_history([to_array(rows) for rows, _ in histories[-1]], observations,
                                         targets, anchors, to_array(drift), to_array(flow),
                                         to_array(common_poisson), len(compact_fields), float(compact_pairing),
-                                        label, cutoff, [(name, to_array(block)) for name, block in drift_parts],
+                                        label, cutoff, drift_arrays,
                                         stages=sampled_stages,
                                         primary_groups=[(name, to_array(group)) for name, group in raw_groups],
-                                        boundary_flux=boundary_flux)
+                                        boundary_flux=boundary_flux, spatial_reference=spatial_reference,
+                                        frame_charge_indices=frame_charge_indices)
             if history_output is not None:
                 history_output.update({f"{label}_compact_{name}": value for name, value in (
                     ("observations", observations), ("targets", targets), ("references", anchors),
                     ("field_count", len(compact_fields)), ("pairing", float(compact_pairing)),
                     ("boundary_flux", boundary_flux),
+                    ("bulk_spatial", dict(drift_arrays)["bulk-spatial"]),
+                    ("spatial_reference", spatial_reference),
+                    ("frame_charge_indices", frame_charge_indices),
                     ("multiplier_cutoff", cutoff if cutoff is not None else np.nan),
                     ("phase_diagnostics", diagnostics))})
         if history_output is not None:
@@ -2115,6 +2127,8 @@ if __name__ == "__main__":
     parser.add_argument("--nested-five", action="store_true",
                         help="insert packet-midpoint knots in the default nested four-cell mesh")
     parser.add_argument("--compact-master-control", action="store_true")
+    parser.add_argument("--compact-packet", choices=("smooth", "spline"), default="smooth",
+                        help="choose the original smooth bump or the exactly representable tensor control")
     parser.add_argument("--seam-master-controls", action="store_true")
     parser.add_argument("--trace-lapse-knots", action="store_true",
                         help="export the four added proper lapse moments in a jump basis")
@@ -2127,6 +2141,8 @@ if __name__ == "__main__":
     parser.add_argument("--save-profile-map", type=Path)
     parser.add_argument("--compare-profile-maps", type=Path, nargs="+")
     args = parser.parse_args()
+    if args.compact_packet != "smooth" and not (args.compact_master_control and args.rational_mesh):
+        parser.error("--compact-packet spline requires --compact-master-control and --rational-mesh")
     if args.nested_knots and (not args.nested_four or not (
         Fraction(2,3) < args.nested_knots[0] < Fraction(7,8)
         and Fraction(9,8) < args.nested_knots[1] < Fraction(4,3)
@@ -2257,7 +2273,8 @@ if __name__ == "__main__":
                                                  bulk_master=args.packet_observable == "bulk-master",
                                                  quadrature_order=args.quadrature_order,
                                                  seam_controls=args.seam_master_controls,
-                                                 compact_control=args.compact_master_control)
+                                                 compact_control=args.compact_master_control,
+                                                 compact_packet=args.compact_packet)
                 faces.append(face)
                 inertias.append(face[0])
                 if fine_test_faces is not None:

@@ -62,7 +62,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Reconstruct the compact master displacement at common radial nodes and its independent momentum from weak ADM moments. Compare initial data, time derivatives, constraint tangency, and the canonical pairing on the three-, four-, and five-cell meshes with fixed three-cell lapse and shift spaces. Test the joint fit at a bounded distance from the reference data and quantify the symplectic coupling of unobserved directions. [Compact phase-space benchmark](02c_adm_constraint_closure.md#independent-compact-master-displacement-and-momentum)
 
-🟠 [Next] Compare the weak discrete seam momentum-flux derivative from the bulk spatial Hamiltonian with the continuum derivative of the lifted interior packet. Resolve the independent radial and tangential terms. Compare the projected tensor lift with a constraint-compatible lift before changing the action or the boundary conditions. Require the flux derivative, master time derivatives, and canonical pairing to converge together. [Compact phase-space benchmark](02c_adm_constraint_closure.md#independent-compact-master-displacement-and-momentum)
+🟢 [Done] Compare the weak spatial force of the smooth packet with its continuum value in both seam channels. A force-aware displacement fit reduces the early defects. For a spline packet that already satisfies the bulk constraints, the boundary-charge completion preserves its independently specified momentum and recovers both master time derivatives and the canonical pairing. [Compact seam and force benchmarks](02c_adm_constraint_closure.md#weak-spatial-force-and-the-compact-seam)
+
+🟠 [Next] Build a compact strong-momentum spline lift for the smooth packet and verify that the original shift and lapse spaces admit a charge completion. Test both time derivatives and the canonical pairing at the first preservation step, then continue the chain with the same state. [Compact seam and force benchmarks](02c_adm_constraint_closure.md#weak-spatial-force-and-the-compact-seam)
 
 ## Established results
 

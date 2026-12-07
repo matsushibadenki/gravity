@@ -466,6 +466,54 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_phase_audit.py \
   /tmp/qieg-compact-phase.npz --stages 0 1 8 49 50 55
 ```
 
+### Weak spatial force and the compact seam
+
+🟢 [Done] Derive the ADM spatial force on the independent compact Regge–Wheeler lift by varying the same bulk Einstein spatial quadratic form. With $K=\Psi'+3\Psi/r$, the resulting momentum amplitudes are
+
+$$
+\dot\pi_{\rm spatial}=\left(\frac{3\Psi}{8r^3},\ \frac{\Psi'}{16r^2},\
+-\frac{3\Psi}{16r^3},\ \frac{r^2\Psi''+r\Psi'-3\Psi}{32r^3}\right).
+$$
+
+Subtract the independent strong momentum lift of $\dot P=3(\Psi''-6\Psi/r^2)/8$. The difference is the flat lapse momentum deformation $(\nabla_i\nabla_j-\gamma_{ij}\Delta)N$ with lapse amplitude $N=K/32$ multiplying the quadrupole. Both the lapse and the two continuum momentum traces vanish at the seam for a packet supported strictly in the inner ball. Check the identity for a symbolic master function. Assemble the exact packet's weak load against the production tensor tests and check it independently by integrating the displayed strong force. [Force derivation](../../experiments/einstein_compact_master_momentum.py) · [Weak load and initial-jet audit](../../experiments/einstein_compact_phase_audit.py)
+
+Use the same primary rows and allowed multiplier solve in each gauge. Compare the seam trace of the discrete spatial drift, the exact weak load after its finite lift, and the independently projected master momentum derivative. Fit a second displacement lift on the same primary surface using both the relative initial-observation error and the relative weak-force error. The two terms have equal weight and the seam derivative never enters the fit. Retain the independently fitted momentum-only state and check both master velocity observables and the canonical pairing.
+
+Add a compact spline control supported on $0\le r\le2/3$, with $\Psi=r^3(1-9r^2/4)^4$ and $v=r^3(1-9r^2/4)^3$ there. The metric, momentum, and their first time derivatives have tensor-chart amplitudes of degree at most four in $r^2$, with continuous zero extension at the cutoff. The cutoff is a common knot of the tested radial meshes. The canonical pairing is exactly $131072/10606611015$. This control separates representation error on the original bump from error in the bulk equations and finite boundary maps when the initial data already belong to the approximation space.
+
+Independently apply the continuum DeWitt velocity map to the strong momentum lift of $P=3v/8$. Its difference from the Regge–Wheeler metric lift of $v$ is a spatial shift with production smearing functions $f=v/r$ and $g=-(rv'+3v)/(2r^3)$. For the spline control these are polynomials of degree at most four in $r^2$ with a $C^1$ zero extension at $2/3$. They obey the wall and seam traces of the original proper shift space. The symbolic identities therefore control both Hamilton equations before testing the finite inverse kinetic map and the boundary charge completion.
+
+Assemble with 35 working digits and the same three-cell lapse and shift spaces throughout. The 24-node strong and weak load assemblies agree to at least $4.2\times10^{-11}$ in relative norm for the smooth packet. On the five-cell ball, an independent check in the unnormalized tensor chart reduces that discrepancy from $2.50\times10^{-11}$ to $3.56\times10^{-15}$ by halving the compact quadrature panels. The corresponding weak load changes by $3.81\times10^{-11}$. The three- and five-cell spline controls agree between the strong and weak assemblies to $1.9\times10^{-35}$.
+
+The spatial force and its seam trace are separate comparisons. On the four-cell smooth packet the original displacement fit has bulk spatial flux derivatives $(17.57,17.52)$ in radial and tangential order, while lifting the continuum weak load gives $(-0.02163,-0.00163)$. The strong momentum jet begins with compact support, and the finite lift can still give it a seam tail. Matching the exact weak force reduces the total flux derivative substantially even with the original boundary and multiplier treatment.
+
+| Tensor cells per face | Resolved radial derivative, observation fit to weak-force fit | Resolved tangential derivative, observation fit to weak-force fit | Relative $\dot P$ error, observation fit to weak-force fit |
+| ---: | ---: | ---: | ---: |
+| 3 | $53.53\ \to\ 1.205$ | $21.27\ \to\ 0.4776$ | $954.9\ \to\ 21.26$ |
+| 4 | $42.24\ \to\ 0.1431$ | $15.01\ \to\ 0.05112$ | $367.6\ \to\ 1.195$ |
+| 5 | $50.62\ \to\ 0.1527$ | $17.98\ \to\ 0.05441$ | $455.7\ \to\ 1.338$ |
+
+The entries are in the average frame. The inner frame gives the same seam derivatives to the digits shown. The smooth packet's independent $\dot\Psi$ errors stay at $0.441$, $0.575$, and $0.661$ because the force fit retains the original momentum state. The new displacement errors are $0.0585$, $0.0275$, and $0.0269$. Its canonical pairings are $4.302\times10^{-4}$, $4.902\times10^{-4}$, and $5.282\times10^{-4}$, compared with the continuum $4.856\times10^{-4}$. The smooth packet therefore needs a compatible bulk lift even when the seam derivative itself is small.
+
+On five cells the weak-force fit reaches a relative force error of $0.01589$ in the tensor norm, but the reduced $\dot P$ error is still $1.338$. The independently assembled weak load alone gives a $\dot P$ error of $0.01941$ before the multiplier solve and $0.05726$ after it. Charge completion alone leaves a relative primary defect of $0.003398$ on the smooth projected momentum. These differences identify the weak master-momentum observation and the compatible bulk momentum lift as two independent controls for future refinement.
+
+For the exactly represented packet, complete the constraint rows using only the conjugate boundary charges of the independent momentum. Accept this lift when the primary residual relative to the original momentum falls below $10^{-10}$. On three cells the correction gives a residual below $1.8\times10^{-16}$ in both gauges. The canonical pairing agrees with the rational prediction within $1.4\times10^{-20}$ in absolute units. The relative master jet errors are below $7.7\times10^{-13}$ for $\dot\Psi$ and $9.4\times10^{-12}$ for $\dot P$. Using the unconstrained bulk-momentum correction in the observation fit instead gives a $\dot\Psi$ error of $1.40\times10^{-3}$. For the smooth packet, the coarse projected momentum still has a bulk constraint defect after charge completion. This distinguishes the momentum-lift error from a failure of the continuum kinetic law. The check concerns the first time derivatives and does not establish terminal preservation.
+
+On five cells, charge-only completion again gives a relative primary residual below $1.2\times10^{-16}$ and recovers the pairing within $5.8\times10^{-20}$ in both gauges. The relative errors are below $3.4\times10^{-12}$ for $\dot\Psi$ and $1.5\times10^{-12}$ for $\dot P$. The resolved radial and tangential seam derivatives are below $3.7\times10^{-15}$ in magnitude. The original momentum fit retains a $1.71\times10^{-3}$ error in $\dot\Psi$ on this mesh.
+
+For the three-cell run, use the command below. For the nested runs, replace `--cells 3` with `--cells 4 --nested-four --test-cells 3` or `--cells 5 --nested-five --test-cells 3`. Use `--compact-packet spline --max-stage 2` for the spline control. The archive includes the spatial drift and the independently assembled force for repeatable stage-zero comparisons.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_multiplier_precision.py \
+  --cells 3 --rational-mesh --full-lapse --common-chart --compact-master-control \
+  --homogeneous-audit --packet-observable bulk-master --radial-profiles \
+  --profile-weights 1 0 0 0 --uniform-multiplier-cutoff 1e-8 --exact-products \
+  --digits 35 --quadrature-order 24 --max-stage 1 \
+  --save-homogeneous-history /tmp/qieg-seam-force.npz
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_phase_audit.py \
+  /tmp/qieg-seam-force.npz --stages 0
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

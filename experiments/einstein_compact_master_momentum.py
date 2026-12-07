@@ -50,35 +50,99 @@ if __name__ == "__main__":
     check()
 
 
-def compact_master_fields():
+def compact_support(packet):
+    return ((sp.S.Zero, sp.Rational(2, 3)) if packet == "spline"
+            else (sp.Rational(1, 4), sp.Rational(3, 4)))
+
+
+def compact_master_fields(packet="smooth"):
     """Return the displacement and its first two independent time jets."""
-    x = 4*R-2
-    displacement = R**3*sp.exp(1-1/(1-x*x))
-    velocity = x*displacement
+    if packet == "spline":
+        cut = 1 - (3 * R / 2)**2
+        displacement, velocity = R**3 * cut**4, R**3 * cut**3
+    else:
+        x = 4*R-2
+        displacement = R**3*sp.exp(1-1/(1-x*x))
+        velocity = x*displacement
     acceleration = displacement.diff(R, 2)-6*displacement/R**2
     return displacement, velocity, acceleration
 
 
-def compact_master_reference():
+def compact_master_reference(packet="smooth"):
     import mpmath as mp
 
-    function = sp.lambdify(R, compact_master_fields(), "mpmath", cse=True)
+    function = sp.lambdify(R, compact_master_fields(packet), "mpmath", cse=True)
+    lower, upper = map(mp.mpf, compact_support(packet))
 
     def evaluate(r):
-        return function(r) if mp.mpf(1)/4 < r < mp.mpf(3)/4 else (0, 0, 0)
+        return function(r) if lower < r < upper else (0, 0, 0)
 
     return evaluate
 
 
-def compact_phase_profiles():
+def master_metric(field):
+    trace = field.diff(R) + 3 * field / R
+    return 6 * field / R - 2 * trace + R * trace.diff(R), 0, trace, 0
+
+
+def master_velocity_shift(velocity):
+    """Identify the shift in the continuum DeWitt velocity of a master momentum."""
+    a, b, c, d = amplitudes(3 * velocity / 8, sp.S.Zero)
+    trace = a + 2 * c
+    dewitt = (32 * (a-trace/2), 32*b, 32 * (c-trace/2), 32*d)
+    tangential = velocity / R
+    radial = -(R * velocity.diff(R) + 3 * velocity) / (2 * R**3)
+    shift = (2*tangential + 2*R*tangential.diff(R) + 6*R**2*radial + 2*R**3*radial.diff(R),
+             tangential + R*tangential.diff(R)/2 + R**2*radial,
+             -tangential + 2*R**2*radial, tangential)
+    assert all(sp.simplify(full - master - gauge) == 0
+               for full, master, gauge in zip(dewitt, master_metric(velocity), shift))
+    return tangential, radial
+
+
+def compact_spatial_reference(packet="smooth"):
+    """Derive the strong Einstein spatial force on the exact compact metric."""
+    import mpmath as mp
+
+    metric = tuple(sp.Function(name)(R) for name in ("H", "B", "K", "D"))
+    h, b, k, d = metric
+    difference = R * k.diff(R) - h
+    shear = R * d.diff(R)
+    density = (difference**2 / 2 + 6 * difference * b - 3 * shear**2
+               + 12 * shear * (b - d) + 2 * h * (k + 3 * d) + 6 * b**2 - 6 * d**2)
+    master = sp.Function("Psi")(R)
+    rw = dict(zip(metric, master_metric(master)))
+    force = []
+    for variation, weight in zip(metric, (1, 12, 2, 12)):
+        euler = density.diff(variation) - density.diff(variation.diff(R)).diff(R)
+        force.append(sp.simplify(euler.subs(rw).doit() / (16 * weight * R**2)))
+
+    master_force = amplitudes(sp.Rational(3, 8) * (master.diff(R, 2) - 6 * master / R**2), sp.S.Zero)
+    lapse = (master.diff(R) + 3 * master / R) / 32
+    laplace = lapse.diff(R, 2) + 2 * lapse.diff(R) / R - 6 * lapse / R**2
+    lapse_force = (lapse.diff(R, 2) - laplace, lapse.diff(R) / R - lapse / R**2,
+                   lapse.diff(R) / R - 3 * lapse / R**2 - laplace, lapse / R**2)
+    assert all(sp.simplify(left - right - gauge) == 0
+               for left, right, gauge in zip(force, master_force, lapse_force))
+
+    displacement, _, _ = compact_master_fields(packet)
+    exact_metric = master_metric(displacement)
+    fields = (exact_metric[0], exact_metric[2], R * exact_metric[2].diff(R),
+              *(component.subs(master, displacement).doit() for component in force))
+    evaluate = sp.lambdify(R, fields, "mpmath", cse=True)
+    lower, upper = map(mp.mpf, compact_support(packet))
+
+    def compact(r):
+        return evaluate(r) if lower < r < upper else (0,) * 7
+
+    return compact
+
+
+def compact_phase_profiles(packet="smooth"):
     """Return metric and momentum data in the production ADM time units."""
     import mpmath as mp
 
-    displacement, velocity, acceleration = compact_master_fields()
-
-    def metric(field):
-        k = field.diff(R)+3*field/R
-        return 6*field/R-2*k+R*k.diff(R), 0, k, 0
+    displacement, velocity, acceleration = compact_master_fields(packet)
 
     canonical = sp.Function("P")(R)
     momentum_amplitudes = amplitudes(canonical, sp.S.Zero)
@@ -87,13 +151,14 @@ def compact_phase_profiles():
         return tuple(component.subs(canonical, 3*field/8).doit()
                      for component in momentum_amplitudes)
 
-    profiles = (metric(displacement), momentum(velocity),
-                metric(velocity), momentum(acceleration))
+    profiles = (master_metric(displacement), momentum(velocity),
+                master_metric(velocity), momentum(acceleration))
     evaluators = [sp.lambdify(R, profile, "mpmath", cse=True) for profile in profiles]
+    lower, upper = map(mp.mpf, compact_support(packet))
 
     def evaluate(r):
         r = mp.mpf(r)
-        if mp.mpf(1)/4 < r < mp.mpf(3)/4:
+        if lower < r < upper:
             return [function(r) for function in evaluators]
         return [(0, 0, 0, 0)]*4
 

@@ -7,11 +7,11 @@ import mpmath as mp
 import numpy as np
 import sympy as sp
 
-from einstein_compact_master_momentum import compact_master_reference
+from einstein_compact_master_momentum import compact_master_reference, compact_spatial_reference, compact_support
 from einstein_compatible_momentum_basis import R
 
 
-def compact_observations(edges, transform, basis_at, nodes, weights, count=8):
+def compact_observations(edges, transform, basis_at, nodes, weights, count=8, *, packet="smooth"):
     """Sample Psi and test P weakly on each side of the seam."""
     origin = int(edges[0])
     u = R-origin
@@ -19,26 +19,36 @@ def compact_observations(edges, transform, basis_at, nodes, weights, count=8):
     traces = [test.diff(R)+3*test/R for test in tests]
     radial = [R*test.diff(R, 2)+test.diff(R)-3*test/R for test in tests]
     test_at = sp.lambdify(R, (tests, radial, traces), "mpmath", cse=True)
-    exact = compact_master_reference()
+    exact = compact_master_reference(packet)
+    spatial = compact_spatial_reference(packet) if origin == 0 else None
+    lower, upper = map(mp.mpf, compact_support(packet))
     momentum = mp.zeros(count, transform.rows)
+    strong_force, weak_force = mp.zeros(1, transform.rows), mp.zeros(1, transform.rows)
     targets = mp.zeros(count, 2)
     gram = mp.zeros(count)
     pairing = mp.mpf(0)
 
     # Subdivide the continuum target and both test integrals at every spline
     # knot and packet endpoint. The same physical test polynomials span each side.
-    cuts = sorted({*edges, *(mp.mpf(origin)+mp.mpf(j)/32 for j in range(1, 32))})
+    cuts = sorted({*edges, *(mp.mpf(origin)+mp.mpf(j)/32 for j in range(1, 32)),
+                   *(r for r in (lower, upper) if edges[0] < r < edges[-1])})
     for lo, hi in zip(cuts[:-1], cuts[1:]):
         for point, weight in zip(nodes, weights):
             r = (lo+hi+(hi-lo)*point)/2
             measure = (hi-lo)*weight/2
-            _, radial_tensor, trace_tensor, _ = basis_at(r)
+            derivative, radial_tensor, trace_tensor, (mixed, shear) = basis_at(r)
             value, h, k = map(mp.matrix, test_at(r))
             gram += measure*(value@value.T)
             momentum += (measure*r*r)*(h@radial_tensor + 2*k@trace_tensor)
             displacement, velocity, acceleration = exact(r)
             targets += measure*value@mp.matrix([[3*velocity/8, 3*acceleration/8]])
             pairing += measure*3*displacement*velocity/10
+            if spatial is not None and lower < r < upper:
+                exact_h, exact_k, exact_rk, a, b, c, d = spatial(r)
+                angular_norm = measure * mp.mpf(".8")
+                strong_force += angular_norm*r*r*(a*radial_tensor + 12*b*mixed + 2*c*trace_tensor + 12*d*shear)
+                weak_force += angular_norm/16*((exact_rk-exact_h)*(derivative-radial_tensor+6*mixed)
+                                                + 2*exact_k*radial_tensor + 2*exact_h*(trace_tensor+3*shear))
     whitener = mp.cholesky(gram)**-1
 
     # A common, overdetermined set of proper radial sample nodes for Psi.
@@ -53,8 +63,12 @@ def compact_observations(edges, transform, basis_at, nodes, weights, count=8):
             field.append((scale*r*(c+3*d+(h-derivative)/2-3*b)/3).tolist()[0])
             displacement, velocity, _ = exact(r)
             field_target.append((scale*displacement, scale*velocity))
+    strong_force, weak_force = (load@transform.T for load in (strong_force, weak_force))
+    if spatial is not None:
+        discrepancy = mp.norm(strong_force-weak_force)/mp.norm(strong_force)
+        print(f"Compact spatial strong/weak load relative defect={mp.nstr(discrepancy, 9)}", flush=True)
     return (mp.matrix(field)@transform.T, whitener@momentum@transform.T,
-            mp.matrix(field_target), whitener@targets, pairing)
+            mp.matrix(field_target), whitener@targets, pairing, weak_force)
 
 
 def state_fit(matrix, target, anchor, *, scale=0.):
@@ -104,9 +118,34 @@ def bounded_correction(matrix, residual, radii):
     return correction
 
 
+def audit_spatial_force(label, flux, bulk, exact, reference_momentum, phases,
+                        drift, tangent_velocity, velocity_map, jet_targets, free, free_scale):
+    """Compare the weak force before and after the finite momentum lift."""
+    def jump(vector):
+        return (flux@vector).tolist()
+
+    print(f"Compact spatial seam force ({label}): "
+          f"lifted={jump(bulk@phases[0][1][:, 0])}, exact weak load={jump(exact)}, "
+          f"independent momentum jet={jump(reference_momentum)}, "
+          f"resolved exact load={jump(tangent_velocity(exact))}, "
+          f"relative projected lapse difference={np.linalg.norm(exact-reference_momentum)/np.linalg.norm(exact):.9g}",
+          flush=True)
+    for name, state in phases:
+        velocity = tangent_velocity(drift@state)
+        observed = velocity_map@velocity
+        free_map = velocity_map@free
+        coefficients = state_fit(free_map, jet_targets-observed, np.zeros((free.shape[1], 2)), scale=free_scale)
+        observed += free_map@coefficients
+        force_error = np.linalg.norm(bulk@state[:, 0]-exact)/np.linalg.norm(exact)
+        print(f"Compact {name} force comparison ({label}): force fit={force_error:.9g}, "
+              f"spatial seam={jump(bulk@state[:, 0])}, "
+              f"resolved total seam={jump(velocity[:, 0])}", flush=True)
+        yield name, state, observed, velocity
+
+
 def audit_history(history, observations, targets, references, drift, flow, poisson,
                   field_count, expected_pairing, label, cutoff, drift_parts=(), stages=None,
-                  primary_groups=(), boundary_flux=None):
+                  primary_groups=(), boundary_flux=None, spatial_reference=None, frame_charge_indices=None):
     """Test reachable initial jets, quotient free multipliers, and fit the flow jointly."""
     shape = slice(0, field_count)
     momentum = slice(field_count, None)
@@ -158,6 +197,47 @@ def audit_history(history, observations, targets, references, drift, flow, poiss
             print(f"Compact flux-matching derivative ({label}): radial q/p={fmt(derivative[0])}, "
                   f"angular q/p={fmt(derivative[1])}, "
                   f"free multiplier norm={np.linalg.norm(jump@free):.9g}", flush=True)
+            if spatial_reference is not None:
+                exact, reference_momentum = spatial_reference.T
+                bulk = dict(drift_parts)["bulk-spatial"]
+                force_norm = np.linalg.norm(exact)
+                operator = np.vstack((state_map@tangent, bulk@tangent/force_norm))
+                goal = np.r_[initial_targets[:, 0], exact/force_norm]
+                graph_q = tangent@state_fit(operator, goal, tangent.T@references[:, 0])
+                graph = np.column_stack((graph_q, fitted[:, 1]))
+                phases = [("observation", fitted), ("graph", graph)]
+                if frame_charge_indices is not None:
+                    momentum_reference = references[:, 1]
+                    coefficients = np.linalg.lstsq(rows[:, frame_charge_indices], -rows@momentum_reference,
+                                                    rcond=1e-10)[0]
+                    completed = momentum_reference.copy()
+                    completed[frame_charge_indices] += coefficients
+                    relative_defect = np.linalg.norm(rows@completed)/np.linalg.norm(momentum_reference)
+                    print(f"Compact charge-only momentum completion ({label}): "
+                          f"primary relative defect={relative_defect:.9g}, "
+                          f"reference pairing={momentum_reference@form@references[:, 0]:.12g}", flush=True)
+                    if relative_defect < 1e-10:
+                        phases.append(("graph with charge-only momentum", np.column_stack((graph_q, completed))))
+
+                def tangent_velocity(vector):
+                    return vector - flow@inverse@rows@vector
+
+                momentum_errors = [np.linalg.norm(velocity_map[momentum]@load - jet_targets[momentum, 0])
+                                   for load in (reference_momentum, exact, tangent_velocity(exact))]
+                print(f"Compact projected momentum jet ({label}): reference/weak/resolved errors="
+                      f"{fmt(momentum_errors)}", flush=True)
+                comparisons = audit_spatial_force(label, jump, bulk, exact, reference_momentum,
+                                                  phases, drift, tangent_velocity, velocity_map,
+                                                  jet_targets, free, free_scale)
+                for name, phase, observed, velocity in comparisons:
+                    relative_correction = np.linalg.norm(phase[:, 0]-references[:, 0])/np.linalg.norm(references[:, 0])
+                    pairing = phase[:, 1]@form@phase[:, 0]
+                    print(f"Compact {name} phase comparison ({label}): "
+                          f"initial={fmt(errors(state_map@phase, initial_targets))}, "
+                          f"velocity={fmt(errors(observed, jet_targets))}, "
+                          f"displacement correction={relative_correction:.9g}, "
+                          f"tangency={fmt(np.linalg.norm(rows@velocity, axis=0))}, "
+                          f"pairing={pairing:.12g}, pairing deviation={pairing-expected_pairing:.9g}", flush=True)
         if stage == 0 and drift_parts:
             norm = np.linalg.norm(incident_defect)
             parts = [(name, np.vdot(incident_defect, unresolved.T@rows@block@fitted).real/norm)
@@ -274,8 +354,14 @@ def replay(archive, stages=None, replay_through=None):
                       archive[key("flow")], archive[key("poisson")],
                       int(archive[key("compact_field_count")]), float(archive[key("compact_pairing")]), label,
                       cutoff if np.isfinite(cutoff) else None, stages=stages,
+                      drift_parts=[("bulk-spatial", archive[key("compact_bulk_spatial")])]
+                      if key("compact_bulk_spatial") in archive else (),
                       boundary_flux=archive[key("compact_boundary_flux")]
-                      if key("compact_boundary_flux") in archive else None)
+                      if key("compact_boundary_flux") in archive else None,
+                      spatial_reference=archive[key("compact_spatial_reference")]
+                      if key("compact_spatial_reference") in archive else None,
+                      frame_charge_indices=archive[key("compact_frame_charge_indices")]
+                      if key("compact_frame_charge_indices") in archive else None)
         replayed = True
     if not replayed:
         raise ValueError("No compact phase observations in this archive")
