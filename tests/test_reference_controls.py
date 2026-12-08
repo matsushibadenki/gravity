@@ -414,3 +414,29 @@ def test_compact_adm_link_recovers_the_fixed_momentum_velocity_in_both_gauges():
         assert len(history) == 9
         assert np.linalg.norm(velocity_error) < 1e-9
         assert np.linalg.norm(acceleration_error) < 1e-8
+
+
+def test_compact_link_precision_resolves_spline_jets_and_a_small_retained_direction():
+    from fractions import Fraction
+
+    import mpmath as mp
+
+    from einstein_compact_link_precision import product, row_span, spline_jet, spline_knots, tensor_chart
+
+    with mp.workdps(45):
+        edges = [Fraction(0), Fraction(1, 3), Fraction(2, 3), Fraction(1)]
+        knots = spline_knots(edges, 5, 1)
+        for left in (False, True):
+            jets = spline_jet(knots, mp.mpf(1)/9, 5, 4, left=left)
+            assert abs(mp.fsum(jets[0])-1) < mp.mpf('1e-39')
+            assert max(abs(mp.fsum(values)) for values in jets[1:]) < mp.mpf('1e-39')
+
+        samples = mp.matrix([[1, 1, 2], [0, mp.mpf('1e-8'), mp.mpf('2e-8')], [0, 0, 0]])
+        gram = product(samples.T,samples)
+        cutoff = mp.mpf('1e-10')
+        chart, rank, discarded, retained = tensor_chart(samples,gram,1,cutoff)
+        assert rank == 1 and discarded < cutoff < retained
+        assert mp.norm(product(chart.T, product(gram, chart))-mp.eye(2)) < mp.mpf('1e-28')
+        span, discarded, retained = row_span(samples.T,cutoff)
+        assert span.rows == 2 and discarded < cutoff < retained
+        assert mp.norm(product(span,span.T)-mp.eye(2)) < mp.mpf('1e-38')

@@ -70,7 +70,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Assemble the locally refined displacement, matched shift and spatial force lifts in one ADM time-link system. Recover the initial master derivatives and verify the knot-jump cancellation in both gauges on the resolved charts. [Unified ADM time link](02c_adm_constraint_closure.md#refined-displacement-and-shift-in-one-adm-time-link)
 
-🟠 [Next] Stabilize the fine-chart primary and preservation ranks and trace the surviving stage-5 and stage-6 rows. Keep the fixed momentum and the validated kinetic and spatial lifts in the comparison. [Unified ADM time link](02c_adm_constraint_closure.md#refined-displacement-and-shift-in-one-adm-time-link)
+🟢 [Done] Rebuild the refined link at multiprecision with rational spline knots. Resolve the primary and preservation ranks independently in both gauges and track the stage-5 and stage-6 residuals with the physical momentum fixed. [Multiprecision preservation](02c_adm_constraint_closure.md#multiprecision-assembly-and-preservation-of-the-refined-link)
+
+🟠 [Next] Trace the resolved stage-5 and stage-6 rows to their ADM terms and test the normalized and unnormalized residual scaling on the same compact data. [Multiprecision preservation](02c_adm_constraint_closure.md#multiprecision-assembly-and-preservation-of-the-refined-link)
 
 ## Established results
 

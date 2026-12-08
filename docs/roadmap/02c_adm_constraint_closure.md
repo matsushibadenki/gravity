@@ -601,6 +601,37 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_time_link.py ARCH
 
 Use the corresponding four-cell archive with `--cells 4`. Change `--order` to 24 to compare the integration rules. For the fine-chart cutoff control use `--chart-cutoff 1e-8 --primary-cutoff 1e-8` with both `--row-cutoff 1e-6` and `--row-cutoff 1e-5`. The controls `--projected-mass`, `--coarse-shift`, and `--no-kinetic-lift` recover the archived discretization on the original mesh when the spatial lift is omitted.
 
+### Multiprecision assembly and preservation of the refined link
+
+Use the same spatial, kinetic and shift lifts in the homogeneous two-face ADM link. Construct the grid and the repeated spline knots as exact rational numbers, with the compact lift ending at $5/6$ and the curvature collar retaining half-width $1/8$. Reevaluate the spline jets through fourth order, the Gauss rule, the smooth displacement projection, and the entire tensor Gram and weak spatial forms at the requested working precision. Freeze the original physical momentum by preserving the dyadic spline coefficients recovered from the archive. Only the boundary charges are completed. The affine source amplitude is zero for this audit.
+
+Split the action quadrature at the union of the tensor, momentum, displacement and coarse multiplier knots. On each panel, the bulk Gram and weak spatial integrands have radial polynomial degree at most 26. Both 20- and 28-point Gauss rules integrate these polynomials exactly in arithmetic without rounding. The independent quadrature variation also tests the nonpolynomial smooth displacement target, whose radial projection uses additional cuts through the packet support.
+
+Check both the retained and discarded parts of each rank decision at working precision. Binary64 decompositions seed candidate spaces. The code recomputes the orthogonal projection, the Gram normalization, and the discarded norm at working precision, and uses a multiprecision SVD if the row-rank bounds do not resolve the threshold. The matrix products accumulate dyadic entries exactly before rounding to working precision. The optional `python-flint` accelerator evaluates the same integer products. The lapse restriction, inverse on the kinetic range, the bare quadratic shift block, the common-frame pullback and both preservation chains use the rebuilt matrices. Keep the chart and primary cutoffs at $10^{-10}$, the multiplier cutoff at $10^{-8}$, and the new-row cutoff at $10^{-6}$. [Multiprecision time-link experiment](../../experiments/einstein_compact_link_precision.py)
+
+Normalize the enriched basis on the weighted Gauss samples before forming the physical tensor Gram and action matrices. At 64 panels, subtracting raw Gram matrices amplified the nearly dependent velocity and spatial-force columns enough to fail the normalization check at 35 digits. Projecting the sampled columns first keeps the same finite trial space and avoids that squared conditioning loss.
+
+The physical primary ranks are 123 and 139 on the four- and five-cell reference charts. At stages 2 through 8, both gauges retain one new row per stage and have multiplier rank 13. The total constraint ranks run from 131 through 137 on the four-cell chart and from 147 through 153 on the five-cell chart. In the rebuilt link the stage-2 residual falls to arithmetic precision on the tested refinements, including cases that acquired extra rows in the binary64 assembly.
+
+| Packet panels | Stage-5 momentum residual, five-cell reference | Stage-6 displacement residual, five-cell reference |
+| ---: | ---: | ---: |
+| 4 | $7.2099\times10^{-7}$ | $1.3387\times10^{-5}$ |
+| 8 | $6.9861\times10^{-7}$ | $8.7708\times10^{-6}$ |
+| 16 | $1.3090\times10^{-7}$ | $6.1574\times10^{-5}$ |
+| 32 | $5.0480\times10^{-8}$ | $3.4523\times10^{-6}$ |
+| 64 | $1.1765\times10^{-8}$ | $6.6313\times10^{-8}$ |
+
+The stage-5 residual decreases along this five-cell sequence. The stage-6 residual peaks at 16 panels and then drops by a factor of about 52 from 32 to 64 panels. On the four-cell reference the 4-, 8- and 16-panel stage-5 residuals are $6.5362\times10^{-7}$, $9.0865\times10^{-7}$ and $2.2026\times10^{-7}$. The corresponding stage-6 residuals are $1.2912\times10^{-5}$, $3.4386\times10^{-6}$ and $5.3005\times10^{-5}$. These values describe normalized new rows in the common chart. For the five-cell 32-to-64 comparison the norms before normalizing the single new row decrease by factors of about 1.4 and 5.0 at stages 5 and 6, respectively. The finite refinement data leave terminal closure and the continuum residual open.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 4 8 16 32 64 --orders 20 --digits 35 50 --output PRECISION.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 4 8 16 32 64 --orders 20 28 --digits 50 --output QUADRATURE.json
+```
+
+Use the four-cell archive with `--cells 4`. The JSON report gives the ranks, retained and discarded row bounds, the new and cumulative state residuals, and the gauge-span differences. The report records the physical momentum coefficients in hexadecimal so the two sweeps can be checked against each other.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

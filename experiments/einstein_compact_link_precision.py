@@ -1,0 +1,605 @@
+"""Reassemble the refined homogeneous ADM link in working precision."""
+
+import argparse
+import json
+from bisect import bisect_left, bisect_right
+from dataclasses import dataclass
+from fractions import Fraction
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import mpmath as mp
+import numpy as np
+from mpmath.libmp import from_man_exp, round_nearest
+from scipy.linalg import cholesky, solve_triangular
+
+from einstein_compact_local_refinement import fixed_momenta
+from einstein_compact_master_momentum import compact_master_reference, compact_spline_amplitudes
+from einstein_compact_time_link import lapse_tensor, shift_columns
+from einstein_multiplier_precision import canonical_rows, exact_matrix_product, smearing_lifts
+
+try:
+    from flint import arb, arb_mat, ctx, fmpz_mat
+except ImportError:
+    fmpz_mat = None
+
+
+HALF_WIDTH = Fraction(1, 8)
+
+
+def scalar(value):
+    return mp.mpf(value.numerator)/value.denominator
+
+
+def matrix(value):
+    return mp.matrix(value.tolist() if isinstance(value, np.ndarray) else value)
+
+
+def as_double(value):
+    """Supply factorization seeds. Decisions are checked at working precision."""
+    return np.asarray(value.tolist(), dtype=float).reshape(value.rows, value.cols)
+
+
+def integer_matrix(value):
+    entries = [item._mpf_ for item in value]
+    exponent = min((exp for _, man, exp, _ in entries if man), default=0)
+    coefficients = [(-1 if sign else 1)*(int(man) << (exp-exponent)) if man else 0 for sign, man, exp, _ in entries]
+    return fmpz_mat(value.rows, value.cols, coefficients), exponent
+
+
+def multiply_right(right):
+    """Prepare an invariant dyadic right factor for repeated products."""
+    if fmpz_mat is None:
+        return lambda left: exact_matrix_product(left, right)
+    b, b_exp = integer_matrix(right)
+
+    def multiply(left):
+        if not left.rows or not right.cols or not left.cols:
+            return mp.zeros(left.rows, right.cols)
+        a, a_exp = integer_matrix(left)
+        entries = (a*b).entries()
+        return mp.matrix([[mp.make_mpf(from_man_exp(int(v), a_exp+b_exp, mp.mp.prec, round_nearest))
+                           for v in entries[i:i+right.cols]] for i in range(0, len(entries), right.cols)])
+    return multiply
+
+
+def product(left, right):
+    """Multiply dyadic MP matrices exactly and round each dot product once."""
+    if not left.rows or not right.cols or not left.cols:
+        return mp.zeros(left.rows, right.cols)
+    return multiply_right(right)(left)
+
+
+def inverse(value):
+    if fmpz_mat is None:
+        return value**-1
+    before = ctx.prec
+    ctx.prec = mp.mp.prec+32
+    try:
+        def dyadic(x):
+            sign, man, exp, _ = x._mpf_
+            return arb(((-1 if sign else 1)*int(man), exp))
+
+        entries = arb_mat(value.rows, value.cols, [dyadic(x) for x in value]).inv().entries()
+        rows = [[mp.make_mpf(from_man_exp(*(int(x) for x in v.mid().man_exp()), mp.mp.prec, round_nearest))
+                 for v in entries[i:i+value.cols]] for i in range(0, len(entries), value.cols)]
+        return mp.matrix(rows)
+    finally:
+        ctx.prec = before
+
+
+def whitener(gram):
+    """Certify Cᵀ G C = I after refining a binary64 starting factor."""
+    if not gram.rows:
+        return gram.copy()
+    eye = mp.eye(gram.rows)
+    try:
+        root = cholesky(as_double(gram), lower=True)
+        change = matrix(solve_triangular(root, np.eye(len(root)), lower=True).T)
+        for _ in range(8):
+            defect = eye-product(change.T, product(gram, change))
+            if mp.norm(defect) < mp.eps**mp.mpf('0.70'):
+                return change
+            if mp.norm(defect) > mp.mpf('.5'):
+                break
+            change = product(change, eye+defect/2)
+    except np.linalg.LinAlgError:
+        pass
+    change = inverse(mp.cholesky((gram+gram.T)/2)).T
+    if mp.norm(product(change.T, product(gram, change))-eye) >= mp.eps**mp.mpf('0.70'):
+        raise ArithmeticError('The Gram normalizer did not converge at working precision')
+    return change
+
+
+def row_span(value, cutoff):
+    """Return an MP-orthonormal row span and working-precision rank bounds."""
+    u, singular, _ = np.linalg.svd(as_double(value), full_matrices=False)
+    rank = np.count_nonzero(singular > float(cutoff))
+    if rank == 0 and mp.norm(value) < cutoff:
+        return mp.zeros(0, value.cols), mp.norm(value), mp.mpf(0)
+    if rank:
+        combination = matrix(u[:, :rank].T/singular[:rank, None])
+        trial = product(combination, value)
+        normalizer = whitener(product(trial, trial.T)).T
+        span = product(normalizer, trial)
+        discarded = mp.norm(value-product(product(value, span.T), span))
+        orthogonality = mp.norm(product(span,span.T)-mp.eye(span.rows))
+        retained = mp.sqrt(1-orthogonality)/mp.norm(product(normalizer, combination))
+        if discarded < cutoff < retained:
+            return span, discarded, retained
+    _, s, right = mp.svd(value)
+    rank = sum(v > cutoff for v in s)
+    return right[:rank, :], (s[rank] if rank < len(s) else mp.mpf(0)), (s[rank-1] if rank else mp.mpf(0))
+
+
+def complement(span):
+    _, _, right = np.linalg.svd(as_double(span), full_matrices=True)
+    seeds = matrix(right[span.rows:].T)
+    tangent = seeds-product(span.T, product(span, seeds))
+    return product(tangent, whitener(product(tangent.T, tangent)))
+
+
+def kinetic_inverse(value):
+    upper = mp.mpf('1e-12')*mp.norm(value)
+    lower = upper/mp.sqrt(value.rows)
+    orientation, discarded, retained = row_span(value, upper)
+    restricted = product(orientation, product(value, orientation.T))
+    outside = value-product(orientation.T, product(restricted, orientation))
+    if discarded >= lower or retained <= upper or mp.norm(outside) >= lower or (
+        mp.norm(product(orientation, outside)) > mp.eps**mp.mpf('0.65')
+    ):
+        eigenvalues, vectors = mp.eigsy(value)
+        cutoff = mp.mpf('1e-12')*max(map(abs,eigenvalues))
+        keep = [i for i, v in enumerate(eigenvalues) if abs(v) > cutoff]
+        orientation = mp.matrix([vectors[:, i].T.tolist()[0] for i in keep])
+        restricted = product(orientation, product(value, orientation.T))
+    inv = inverse(restricted)
+    if mp.norm(product(restricted, inv)-mp.eye(inv.rows)) > mp.eps**mp.mpf('0.65'):
+        raise ArithmeticError('The kinetic inverse failed its range check')
+    return product(orientation.T, product(inv, orientation)), complement(orientation)
+
+
+def spline_knots(edges, degree, continuity):
+    squares = [scalar(r*r) for r in edges]
+    return ([squares[0]]*(degree+1)+[s for s in squares[1:-1] for _ in range(degree-continuity)]
+            +[squares[-1]]*(degree+1))
+
+
+def spline_jet(knots, s, degree, order, *, left=False, drop=0):
+    """Evaluate local B-spline polynomials and ordinary derivatives in s."""
+    count = len(knots)-degree-1-drop
+    zero = mp.mpf(0)
+    if s < knots[0] or s > knots[-1] or (s == knots[-1] and not left):
+        return tuple(np.full(count, zero, dtype=object) for _ in range(order+1))
+    index = (bisect_left if left else bisect_right)(knots, s)-1
+    jets = {index: [mp.mpf(1)]+[zero]*order}
+    zeros = [zero]*(order+1)
+    for power in range(1, degree+1):
+        new = {}
+        for i in range(max(index-power, 0), min(index+1, len(knots)-power-1)):
+            dl, dr = knots[i+power]-knots[i], knots[i+power+1]-knots[i+1]
+            a, b = jets.get(i, zeros), jets.get(i+1, zeros)
+            l0, r0 = (a[0]/dl if dl else zero), (b[0]/dr if dr else zero)
+            new[i] = [l0*(s-knots[i])+r0*(knots[i+power+1]-s)]
+            new[i].extend(power*((a[j]/dl if dl else zero)-(b[j]/dr if dr else zero)) for j in range(order))
+        jets = new
+    return tuple(np.array([jets.get(i, zeros)[j] for i in range(count)], dtype=object) for j in range(order+1))
+
+
+def radial_rule(edges, nodes, weights):
+    edges = [scalar(x) for x in sorted(set(edges))]
+    return [(lo+(hi-lo)*(1+x)/2, (hi-lo)*w/2)
+            for lo, hi in zip(edges[:-1], edges[1:]) for x, w in zip(nodes, weights)]
+
+
+def tensor_chart(samples, gram, original_count, cutoff):
+    base = whitener(gram[:original_count, :original_count])
+    if gram.rows == original_count:
+        return base, 0, mp.mpf(0), mp.mpf(0)
+    extra_gram = gram[original_count:, original_count:]
+    scales = mp.diag([1/mp.sqrt(extra_gram[i,i]) for i in range(extra_gram.rows)])
+    cross = product(base.T, product(gram[:original_count, original_count:], scales))
+    reduced = product(samples[:,original_count:],scales)-product(samples[:,:original_count],product(base,cross))
+    _, singular, right = np.linalg.svd(as_double(reduced), full_matrices=False)
+    rank = np.count_nonzero(singular > float(cutoff))
+    if not rank and mp.norm(reduced) < cutoff:
+        return stack(base,mp.zeros(gram.rows-original_count,original_count)),0,mp.norm(reduced),mp.mpf(0)
+    hint = matrix(right[:rank].T/singular[:rank])
+    # Project the samples first. Subtracting their Gram matrices instead
+    # squares the conditioning loss of the finest compact tensor directions.
+    trial = product(reduced,hint)
+    normalize = whitener(product(trial.T,trial))
+    transform, basis = product(hint,normalize), product(trial,normalize)
+    defect = mp.norm(product(basis.T,basis)-mp.eye(rank))
+    discarded = mp.norm(reduced-product(basis,product(basis.T,reduced)))
+    retained = mp.sqrt(1-defect)/mp.norm(transform)
+    if not discarded < cutoff < retained:
+        raise ArithmeticError(f'Tensor rank is unresolved at cutoff {cutoff}: {discarded}, {retained}')
+    top = product(-base, product(cross, transform))
+    bottom = product(scales, transform)
+    result = mp.zeros(gram.rows, base.cols+rank)
+    result[:base.rows, :base.cols] = base
+    result[:base.rows, base.cols:] = top
+    result[base.rows:, base.cols:] = bottom
+    return result, rank, discarded, retained
+
+
+@dataclass
+class Face:
+    mass: object
+    lapse: object
+    shift: object
+    spatial: object
+    trace: object
+    radial: object
+    tangential: object
+    energy: object
+    embedding: object
+    displacement: object
+    momentum: object
+
+
+def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff):
+    inner = edges[0] == 0
+    zero = mp.mpf(0)
+    metric_knots = spline_knots(edges, 4, 0)
+    base_count = 4*(len(metric_knots)-5)
+    if inner:
+        displacement_knots = spline_knots(packet_edges[:-1], 4, 3)
+        momentum_knots = spline_knots(edges[:-1], 4, 1)
+        tangential_knots = spline_knots(edges[:-1], 5, 1)
+        radial_knots = spline_knots(edges[:-1], 4, 0)
+        if not edges[-2] < 1-HALF_WIDTH:
+            raise ValueError('The compact lifts must end before the curvature collar')
+
+    def shift_jets(s):
+        f, df = spline_jet(tangential_knots, s, 5, 1, drop=2)
+        g, dg = spline_jet(radial_knots, s, 4, 1, drop=1)
+        zf, zg = np.full_like(f, zero), np.full_like(g, zero)
+        return (np.r_[f, zg], np.r_[df, zg], np.r_[zf, g], np.r_[zf, dg])
+
+    def raw(s, *, left=False):
+        z, dz = spline_jet(metric_knots, s, 4, 1, left=left)
+        empty = np.full_like(z, zero)
+        base = np.array([np.stack(row, axis=1).ravel() for row in (
+            (s*z, z, 2*s*z, s*s*z), (empty, z/2, s*z/2, empty), (s*z, -z/2, empty, empty),
+            (empty, z/2, empty, empty), (2*s*(z+s*dz), -s*dz, empty, empty), (empty, s*dz, empty, empty))])
+        if not inner:
+            return base
+        g, g1, g2, g3, g4 = spline_jet(displacement_knots, s, 4, 4, drop=4)
+        z = np.full_like(g, zero)
+        h, _, c, _ = compact_spline_amplitudes(s, g, g1, g2)
+        displacement = np.stack((h, z, c, z, h+2*c-6*s*g, z))
+        f = mp.mpf(3)/8*(14*g1+4*s*g2)
+        df, ddf = mp.mpf(3)/8*(18*g2+4*s*g3), mp.mpf(3)/8*(22*g3+4*s*g4)
+        spatial = np.vstack((compact_spline_amplitudes(s, f, df),
+                             s*(7*f+11*s*df+2*s*s*ddf)/6, s*(f+s*df)/6))
+        n1, n2, n3 = (4*g1+s*g2)/16, (5*g2+s*g3)/16, (6*g3+s*g4)/16
+        lapse = np.vstack((lapse_tensor(s, (3*g+s*g1)/16, n1, n2),
+                           2*s*(-13*n1-20*s*n2-4*s*s*n3), 2*s*n1))
+        f, df = spline_jet(momentum_knots, s, 4, 1, drop=2)
+        a, b, c, d = compact_spline_amplitudes(s, f, df)
+        trace = a+2*c
+        rc = -mp.mpf(16)/3*s*(f+s*df)
+        kinetic = np.stack((32*(a-trace/2), 32*b, 32*(c-trace/2), 32*d, rc, -rc))
+        return np.concatenate((base, displacement, spatial, lapse, shift_columns(s, *shift_jets(s)), kinetic), axis=1)
+
+    cuts = sorted({*edges, *packet_edges, *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
+    quadrature = radial_rule(cuts, nodes, weights)
+    radius = np.array([r for r, _ in quadrature], dtype=object)
+    radial_weight = np.array([w for _, w in quadrature], dtype=object)
+    angular = np.array([1, 12, 2, 12], dtype=object)
+    weight = mp.mpf('.8')*angular[:, None]*(radius**2*radial_weight)
+    raw_sample = np.stack([raw(r*r) for r in radius], axis=1)
+    size = raw_sample.shape[-1]
+    roots = np.array([mp.sqrt(w) for w in weight.ravel()], dtype=object)
+    weighted = matrix(raw_sample[:4].reshape(-1,size)*roots[:,None])
+    gram = product(weighted.T, weighted)
+    chart, enriched, discard, retain = tensor_chart(weighted, gram, base_count, chart_cutoff)
+    sample = np.array(product(matrix(raw_sample.reshape(-1,size)),chart).tolist(),dtype=object)
+    sample = sample.reshape(6,len(radius),chart.cols)
+    normalized = matrix(sample[:4].reshape(-1,chart.cols)*roots[:,None])
+    normalized_gram = product(normalized.T,normalized)
+    print(f"{'inner' if inner else 'outer'} tensor enrichment={enriched}, "
+          f"discarded bound={mp.nstr(discard,8)}, retained bound={mp.nstr(retain,8)}, "
+          f"Gram defect={mp.nstr(mp.norm(normalized_gram-mp.eye(chart.cols)),8)}", flush=True)
+
+    h,b,c,d,rc,rd = sample
+    trace = h+2*c
+    trace_gram = product(matrix(trace.T), matrix(weight[0,:,None]*trace))
+    velocity_form = (normalized_gram-trace_gram)/32
+    difference = rc-h
+    mu = mp.mpf('.8')/16*radial_weight[:, None]
+    form = product(matrix(np.concatenate((difference,rd,h,b,d),axis=0).T),
+                   matrix(np.concatenate((mu*(difference/2+6*b),mu*(-3*rd+12*(b-d)),
+                                          2*mu*(c+3*d),6*mu*b,-6*mu*d),axis=0)))
+    spatial = -form-form.T
+    lapse_samples, shift_samples = [], []
+    for r in radius:
+        s = r*r
+        f, df, ddf, u, du, v, dv = (np.array(list(row), dtype=object) for row in tests(s))
+        lapse_samples.append(lapse_tensor(s, f, df, ddf))
+        shift = shift_columns(s, u, du, v, dv)[:4]
+        if inner:
+            shift = np.c_[shift, shift_columns(s, *shift_jets(s))[:4]]
+        shift_samples.append(shift)
+    load = matrix((sample[:4]*weight[:,:,None]).reshape(-1,chart.cols).T)
+    lapse = product(load, matrix(np.stack(lapse_samples,axis=1).reshape(4*len(radius),-1))).T
+    shift = mp.zeros(chart.cols, shift_count)
+    shift[:, :shift_samples[0].shape[1]] = product(load,matrix(np.stack(shift_samples,axis=1).reshape(4*len(radius),-1)))
+    if inner:
+        proper = shift[:, tests.shift_count:]
+        print(f"proper shift Ward lapse/spatial={mp.nstr(mp.norm(product(lapse,proper)),8)}/"
+              f"{mp.nstr(mp.norm(product(spatial,proper)),8)}", flush=True)
+
+    hs,bs,cs,ds,rcs,_ = (product(matrix([list(v)]),chart) for v in raw(mp.mpf(1),left=inner))
+    surface = cs+3*ds
+    energy = (surface+3*bs-(hs-rcs)/2)/5
+    z, dz = spline_jet(metric_knots, mp.mpf(1), 4, 1, left=inner)
+    zeroes = np.full_like(z, zero)
+    trace_seam = mp.zeros(1,size)
+    slope = mp.zeros(1,size)
+    trace_seam[:, :base_count] = matrix([[x for v in z for x in (2*v,-v,zero,zero)]])
+    slope[:, :base_count] = matrix([np.stack((2*(z+dz),-dz,zeroes,zeroes),axis=1).ravel().tolist()])
+    trace_seam, slope = product(trace_seam,chart), product(slope,chart)
+    embedding = -mp.mpf('.1')*(1 if inner else -1)*(trace_seam+2*surface+slope+6*bs)
+
+    displacement, momentum = mp.zeros(chart.cols,1), mp.zeros(chart.cols,1)
+    if inner:
+        reference = compact_master_reference()
+        smooth_rule = radial_rule([*cuts, *(Fraction(i,32) for i in range(8,25))], nodes, weights)
+        examples, targets = [], []
+        for r,w in smooth_rule:
+            g, = spline_jet(displacement_knots,r*r,4,0,drop=4)
+            root = mp.sqrt(w)
+            examples.append((root*r**3*g).tolist())
+            targets.append(root*reference(r)[0])
+        scalar_basis = mp.matrix(examples)
+        coefficient = product(inverse(product(scalar_basis.T,scalar_basis)),
+                              product(scalar_basis.T,mp.matrix(targets)))
+        q_columns = matrix(raw_sample[:4,:,base_count:base_count+len(coefficient)].reshape(-1,len(coefficient)))
+        displacement = product(load,product(q_columns,coefficient))
+        p_samples = []
+        for r in radius:
+            s = r*r
+            f,df = spline_jet(momentum_knots,s,4,1,drop=2)
+            p_samples.append(compact_spline_amplitudes(s, mp.fdot(f,fixed_momentum), mp.fdot(df,fixed_momentum)))
+        momentum = product(load,matrix(np.asarray(p_samples,dtype=object).T.ravel()))
+    return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum)
+
+
+def stack(*blocks):
+    return mp.matrix([row for block in blocks for row in block.tolist()])
+
+
+def diagonal(*blocks):
+    result = mp.zeros(sum(a.rows for a in blocks), sum(a.cols for a in blocks))
+    row = col = 0
+    for a in blocks:
+        result[row:row+a.rows,col:col+a.cols] = a
+        row, col = row+a.rows, col+a.cols
+    return result
+
+
+def with_corner(block, cross, last):
+    result = mp.zeros(block.rows+1)
+    n = block.rows
+    result[:n,:n], result[n:n+1,:n] = block, cross
+    result[:n,n:n+1], result[n,n] = cross.T,last
+    return result
+
+
+@dataclass
+class Link:
+    identity: object
+    hamiltonian_drift: object
+    multiplier_flow: object
+    primary: object
+    frames: object
+    charge_start: int
+    phase: object
+    shear: object
+
+
+def assemble_link(faces, primary_cutoff):
+    kappa = mp.mpf('.1')
+    masses, lapses, crosses, spatial = [], [], [], []
+    shift_count = faces[0].shift.cols
+    for sign,face in zip((1,-1),faces):
+        masses.append(with_corner(face.mass,-kappa*sign*face.trace/2,-4*kappa*sign))
+        ends = mp.matrix([8*kappa*sign,2*kappa*sign]+[0]*(face.lapse.rows-2))
+        lapses.append(stack(face.lapse.T,ends.T).T)
+        crosses.append(stack(product(-face.mass,face.shift),
+                             mp.matrix([[-2*kappa*sign,-6*kappa*sign]+[0]*(shift_count-2)])))
+        spatial.append(with_corner(face.spatial,face.embedding,-12*kappa*sign))
+    mass, cross = diagonal(*masses), stack(*crosses)
+    lapse = stack(*(a.T for a in lapses)).T
+    tangent = complement(row_span(lapse,mp.mpf('1e-12'))[0])
+    restricted = product(tangent.T,product(mass,tangent))
+    kin_inverse, kernel = kinetic_inverse(restricted)
+    mixed = product(tangent.T,cross)
+    kmixed = product(kin_inverse,mixed)
+    shift_square = product(mixed.T,kmixed)
+    for face in faces:
+        shift_square -= product(face.shift.T,product(face.mass,face.shift))
+    shift_square = (shift_square+shift_square.T)/2
+    print(f"kinetic nullity={kernel.cols}, shift square={mp.nstr(mp.norm(shift_square),8)}", flush=True)
+
+    count = tangent.cols
+    nq = count+6
+    n = 2*(nq+shift_count)
+    identity = mp.eye(n)
+    frames,charges = identity[count:nq,:],identity[nq+count:2*nq,:]
+    p_slots = slice(nq,nq+count)
+    shift_slots = slice(2*nq,2*nq+shift_count)
+    sigma_p = identity[2*nq+shift_count:,:]
+    configuration, velocity = mp.zeros(tangent.rows,n), mp.zeros(tangent.rows,n)
+    configuration[:,:count] = tangent
+    velocity[:,p_slots] = product(tangent,kin_inverse)
+    velocity[:,shift_slots] = product(-tangent,kmixed)
+    shift_rows, hessian = mp.zeros(shift_count,n), mp.zeros(n)
+    shift_rows[:,p_slots], shift_rows[:,shift_slots] = -kmixed.T, shift_square
+    hessian[:count,:count] = product(tangent.T,product(diagonal(*spatial),tangent))
+    hessian[p_slots,p_slots], hessian[shift_slots,shift_slots] = kin_inverse, shift_square
+    hessian[p_slots,shift_slots], hessian[shift_slots,p_slots] = -kmixed,-kmixed.T
+    boundary,energies,fluxes = [],[],[]
+    displacement,momentum = [],[]
+    start = 0
+    for side,face in enumerate(faces):
+        sign = 1-2*side
+        end = start+face.mass.rows
+        metric,radial_embedding = configuration[start:end,:],configuration[end:end+1,:]
+        face_velocity = velocity[start:end,:]
+        face_velocity[:,shift_slots] -= face.shift
+        face_p = product(face.mass,face_velocity)
+        time,eta = frames[3*side:3*side+1,:],frames[3*side+2:3*side+3,:]
+        radial = product(face.radial,face_p)+(6*time-2*eta)/16
+        tangential = product(face.tangential,face_p)+(-time+eta)/16
+        energy = product(face.energy,metric)
+        area = kappa*sign*(product(face.trace,metric)/2+2*radial_embedding)
+        boundary.append(charges[3*side:3*side+3,:]-stack(-sign*energy,96*kappa*sign*tangential,area))
+        energies.append(energy)
+        fluxes.append(stack(radial,tangential))
+        displacement.append(stack(face.displacement,mp.zeros(1,1)))
+        momentum.append(stack(face.momentum,mp.zeros(1,1)))
+        start = end+1
+    relative = frames[:3,:]-frames[3:,:]
+    null_momenta = mp.zeros(kernel.cols,n)
+    null_momenta[:,p_slots] = kernel.T
+    constraints = stack(*boundary,shift_rows,null_momenta,fluxes[0]-fluxes[1],
+                        energies[0]-energies[1],relative[1:,:],sigma_p)
+    primary, discard, retain = row_span(constraints,primary_cutoff)
+    print(f"physical primary rank={primary.rows}, gap={mp.nstr(discard,8)}/{mp.nstr(retain,8)}",flush=True)
+    translation = (frames[:3,:]+frames[3:,:]).T
+    move = 6*kappa*(charges[1:2,:]-charges[4:5,:]).T
+    translation[:,0:1] -= move
+    translation[:,2:3] += move
+    shear = product(translation,relative)/2
+    phase = mp.zeros(n,2)
+    phase[:count,0:1] = product(tangent.T,stack(*displacement))
+    phase[p_slots,1:2] = product(tangent.T,stack(*momentum))
+    return Link(identity,canonical_rows(hessian,nq,shift_count),canonical_rows(primary.T,nq,shift_count),
+                primary,frames,nq+count,phase,shear)
+
+
+def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
+    if name == 'average':
+        push = pull = link.identity
+        frame = (link.frames[:3,:]+link.frames[3:,:])/2
+    else:
+        push,pull = link.identity-link.shear,link.identity+link.shear
+        frame = link.frames[:3,:]
+    rows = row_span(product(stack(link.primary,frame),push),primary_cutoff)[0]
+    drift = product(pull,product(link.hamiltonian_drift,push))
+    flow_seed = product(pull,link.multiplier_flow)
+    flow = product(flow_seed,whitener(product(flow_seed.T,flow_seed)))
+    phase = product(pull,link.phase)
+    slots = slice(link.charge_start,link.charge_start+6)
+    charge_map = rows[:,slots]
+    orthogonal = row_span(charge_map.T,primary_cutoff)[0].T
+    restricted = product(orthogonal.T,charge_map)
+    coeff = product(restricted.T,product(inverse(product(restricted,restricted.T)),
+                                        product(orthogonal.T,product(-rows,phase[:,1:2]))))
+    phase[slots,1:2] += coeff
+    histories = [rows]
+    diagnostics = []
+    stringify = lambda x: mp.nstr(x,16)
+    print(f"{name} primary residual={[stringify(mp.norm(product(rows,phase[:,k:k+1]))) for k in range(2)]}",
+          flush=True)
+    apply_drift, apply_flow = multiply_right(drift), multiply_right(flow)
+    derivative, mapping = apply_drift(rows), apply_flow(rows)
+    for stage in range(1,9):
+        resolved, m_drop, m_keep = row_span(mapping.T,multiplier_cutoff)
+        remainder = derivative-product(resolved.T,product(resolved,derivative))
+        remainder -= product(product(remainder,rows.T),rows)
+        new, r_drop, r_keep = row_span(remainder,row_cutoff)
+        if new.rows:
+            new -= product(product(new,rows.T),rows)
+            new = product(whitener(product(new,new.T)).T,new)
+            rows = stack(rows,new)
+            derivative = stack(derivative,apply_drift(new))
+            mapping = stack(mapping,apply_flow(new))
+        histories.append(rows)
+        added = [stringify(mp.norm(product(new,phase[:,k:k+1]))) for k in range(2)]
+        total = [stringify(mp.norm(product(rows,phase[:,k:k+1]))) for k in range(2)]
+        entry = dict(stage=stage, rows=rows.rows, added=new.rows, multipliers=resolved.rows,
+                     added_qp=added, total_qp=total,
+                     rows_gap=[stringify(r_drop),stringify(r_keep)],
+                     multiplier_gap=[stringify(m_drop),stringify(m_keep)])
+        diagnostics.append(entry)
+        print(f"{name} {json.dumps(entry)}",flush=True)
+    return histories,diagnostics
+
+
+def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
+    with mp.workdps(digits):
+        print(f"cells={len(edges)-1}, panels={panels}, order={order}, digits={digits}",flush=True)
+        key = order, digits
+        if key not in shell_cache:
+            nodes,weights = mp.gauss_quadrature(order,'legendre')
+            tests = smearing_lifts(3,rational_mesh=True)
+            shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
+                                               for degree,continuity,drop in ((5,1,2),(4,0,1)))
+            shell_edges = [2-r for r in reversed(edges)]
+            shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,mp.mpf(args.chart_cutoff))
+            shell_cache[key] = nodes, weights, tests, shift_count, shell
+        nodes,weights,tests,shift_count,outer = shell_cache[key]
+        packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
+        packet_edges = sorted({*edges,*packet})
+        inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,mp.mpf(args.chart_cutoff))
+        link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff))
+        data,histories = {},[]
+        for gauge in ('average','inner'):
+            history, data[gauge] = preservation(link,gauge,mp.mpf(args.primary_cutoff),
+                                                 mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
+            histories.append(history)
+        data['gauge_span'] = [mp.nstr(mp.norm(a-product(product(a,b.T),b)),12)
+                              for a,b in zip(*histories)]
+        print(f"common-frame gauge span defects={data['gauge_span']}",flush=True)
+        return dict(cells=len(edges)-1,panels=panels,order=order,digits=digits,
+                    physical_primary_rank=link.primary.rows,**data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('archive',type=Path)
+    parser.add_argument('--cells',type=int,required=True,choices=(4,5))
+    parser.add_argument('--panels',type=int,nargs='+',default=[8,16,32])
+    parser.add_argument('--orders',type=int,nargs='+',default=[20,28])
+    parser.add_argument('--digits',type=int,nargs='+',default=[35,50])
+    parser.add_argument('--chart-cutoff',default='1e-10')
+    parser.add_argument('--primary-cutoff',default='1e-10')
+    parser.add_argument('--multiplier-cutoff',default='1e-8')
+    parser.add_argument('--row-cutoff',default='1e-6')
+    parser.add_argument('--output',type=Path)
+    args = parser.parse_args()
+    if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
+        parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
+    cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
+    if not all(mp.isfinite(mp.mpf(value)) and mp.mpf(value) > 0 for value in cutoffs.values()):
+        parser.error('Rank cutoffs must be finite and positive')
+    edges = sorted({Fraction(0),Fraction(1,3),Fraction(2,3),Fraction(5,6),Fraction(1),
+                    *([Fraction(1,2)] if args.cells == 5 else [])})
+    with np.load(args.archive,allow_pickle=False) as archive:
+        _, profile, _ = next(fixed_momenta(archive,list(map(float,edges))))
+    coefficients = list(map(float,profile.c[:-2]))
+    print('frozen binary64 physical momentum coefficients:',[v.hex() for v in coefficients],flush=True)
+    data = []
+    shell_cache = {}
+    for panels in args.panels:
+        for order in args.orders:
+            for digits in args.digits:
+                case = run_case(edges,coefficients,panels,order,digits,args,shell_cache)
+                case['momentum_hex'] = [v.hex() for v in coefficients]
+                case['cutoffs'] = cutoffs
+                case['collar_half_width'] = str(HALF_WIDTH)
+                data.append(case)
+                if args.output:
+                    with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:
+                        json.dump(data,report,indent=2)
+                        report.write('\n')
+                    Path(report.name).replace(args.output)
+
+
+if __name__ == '__main__':
+    main()
