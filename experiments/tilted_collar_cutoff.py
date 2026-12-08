@@ -3,7 +3,7 @@
 import numpy as np
 from numpy.polynomial.legendre import leggauss
 from scipy.integrate import quad
-from scipy.linalg import eigvalsh, solve
+from scipy.linalg import solve
 from scipy.optimize import brentq
 from scipy.special import erfc, exp1
 
@@ -162,13 +162,20 @@ def schur(matrix, interior):
     return matrix[interior:, interior:] - left.T @ ext, ext
 
 
+def ghost_spectrum(stiffness, mass):
+    """Reduce the definite pencil K-λM to an ordinary symmetric spectrum."""
+    # SciPy's generalized eigensolvers have crashed on some Linux runners.
+    # The Cholesky congruence gives the same spectrum through NumPy's LAPACK.
+    lower = np.linalg.cholesky(mass)
+    scaled = np.linalg.solve(lower, np.linalg.solve(lower, stiffness).T).T
+    return np.linalg.eigvalsh((scaled + scaled.T)/2)
+
+
 def ghost_boundary_match(center, slope, radial_cells, time_cells, cutoffs):
     """Evaluate the bulk determinant ratio and its mass-normalized trace Schur factor."""
     stiffness, mass, ni = ghost_matrices(center, slope, radial_cells, time_cells)
-    # The generalized divide-and-conquer driver in SciPy 1.9 can crash
-    # on the Linux runner. Both spectra are small enough for the QR driver.
-    free = eigvalsh(stiffness, mass, driver="gv")
-    fixed = eigvalsh(stiffness[:ni, :ni], mass[:ni, :ni], driver="gv")
+    free = ghost_spectrum(stiffness, mass)
+    fixed = ghost_spectrum(stiffness[:ni, :ni], mass[:ni, :ni])
     assert min(free[0], fixed[0]) > 0
     trace_mass = schur(mass, ni)[0]
     for z in (0., 40., 500., 4000.):

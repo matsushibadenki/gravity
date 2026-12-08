@@ -3,13 +3,13 @@
 import numpy as np
 from numpy.polynomial import Polynomial
 from numpy.polynomial.legendre import leggauss
-from scipy.linalg import eigvalsh, svd
+from scipy.linalg import svd
 from scipy.optimize import brentq
 from scipy.special import ive, kve, logsumexp
 
 from curved_collar_angular_domain import orbital_basis
 from tilted_collar_angular_domain import CAP_TIMES, HALF_WIDTH
-from tilted_collar_cutoff import ghost_matrices
+from tilted_collar_cutoff import ghost_matrices, ghost_spectrum
 
 
 def scaled_radial(r, walls, decay, degree):
@@ -254,10 +254,10 @@ def ghost_heat_checks():
         traces = []
         for nr, nt in ((4, 6), (8, 12), (16, 24)):
             stiffness, mass, interior = ghost_matrices(1.4, slope, nr, nt)
-            radial_metric = eigvalsh(stiffness, mass)
-            position = eigvalsh(stiffness[:interior, :interior], mass[:interior, :interior])
+            radial_metric = ghost_spectrum(stiffness, mass)
+            position = ghost_spectrum(stiffness[:interior, :interior], mass[:interior, :interior])
             scalar_k, scalar_m, _ = ghost_matrices(1.4, slope, nr, nt, dirichlet_degree=2)
-            common = eigvalsh(scalar_k, scalar_m)
+            common = ghost_spectrum(scalar_k, scalar_m)
             assert min(radial_metric[0], position[0], common[0]) > 0
             common_heat = 2 * np.exp(-bands[:, None] * common).sum(axis=1)
             traces.append([common_heat + np.exp(-bands[:, None] * values).sum(axis=1)
