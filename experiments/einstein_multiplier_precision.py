@@ -295,7 +295,7 @@ def spline_values(knots, s, *, left_limit=False, second=False):
 
 def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=None,
                       profile_count=4, bulk_master=False, quadrature_order=None, seam_controls=False,
-                      compact_control=False, compact_packet="smooth"):
+                      compact_control=False, compact_packet="smooth", strong_compact_lift=False):
     """Independently assemble the radial Gram and kinetic trace blocks."""
     with mp.workdps(digits):
         if shape is None:
@@ -510,12 +510,17 @@ def check_spline_gram(edges, shape, digits, *, audit_kinetic=False, smearings=No
 
                 compact_probe = compact_observations(edges, transform, basis_at, nodes, weights,
                                                      packet=compact_packet)
+            strong_trial = None
+            if strong_compact_lift and edges[-1] == 1:
+                from einstein_compact_master_momentum import compact_spline_loads
+
+                strong_trial = compact_spline_loads(edges, knots, transform, spline_values, nodes, weights)
             return (inertia, kinetic, trace, radial_deriv, joint if generators is not None else None,
                     charge_rows, energy, transform@spatial@transform.T, transform@(load+distance_load),
                     anchor, smearings.lapse_count, transform@load, transform@distance_load,
                     transform@profile_load, profile_anchor, master_bulk,
                     {power: transform@load for power, (_, load) in control_loads.items()},
-                    [transform@load for load in compact_loads], compact_probe)
+                    [transform@load for load in compact_loads], compact_probe, strong_trial)
         return np.array(root.tolist(),dtype=float)
 
 
@@ -1043,6 +1048,15 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
             spatial_reference = np.column_stack((to_array(pullback@p.T@tangent.T@compact_load).ravel(),
                                                  to_array(references[3]).ravel()))
             frame_charge_indices = np.arange(nq+count, 2*nq)
+            strong_trial = strong_momentum = None
+            if faces[0][19] is not None:
+                metric_load, momentum_load, momentum_coefficients = faces[0][19]
+                inner_tangent = tangent[:metric_load.rows, :]
+                momentum_basis = to_array(pullback@p.T@inner_tangent.T@momentum_load)
+                coefficients = to_array(momentum_coefficients).ravel()
+                strong_momentum = (momentum_basis, coefficients)
+                strong_trial = np.column_stack((to_array(pullback@q.T@inner_tangent.T@metric_load),
+                                                momentum_basis@coefficients))
             drift_arrays = [(name, to_array(block)) for name, block in drift_parts]
             sampled_stages = {0, 1, 6, 8, 42, 49, 50, len(histories[-1])-1}
             diagnostics = audit_history([to_array(rows) for rows, _ in histories[-1]], observations,
@@ -1052,7 +1066,8 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
                                         stages=sampled_stages,
                                         primary_groups=[(name, to_array(group)) for name, group in raw_groups],
                                         boundary_flux=boundary_flux, spatial_reference=spatial_reference,
-                                        frame_charge_indices=frame_charge_indices)
+                                        frame_charge_indices=frame_charge_indices, strong_trial=strong_trial,
+                                        strong_momentum=strong_momentum)
             if history_output is not None:
                 history_output.update({f"{label}_compact_{name}": value for name, value in (
                     ("observations", observations), ("targets", targets), ("references", anchors),
@@ -1063,6 +1078,10 @@ def audit_full_primary(faces, masses, tangent, inverse, null_basis, *, common_ch
                     ("frame_charge_indices", frame_charge_indices),
                     ("multiplier_cutoff", cutoff if cutoff is not None else np.nan),
                     ("phase_diagnostics", diagnostics))})
+                if strong_trial is not None:
+                    history_output[f"{label}_compact_strong_trial"] = strong_trial
+                    history_output[f"{label}_compact_strong_momentum_basis"] = momentum_basis
+                    history_output[f"{label}_compact_strong_momentum_target"] = coefficients
         if history_output is not None:
             if faces[0][17]:
                 history_output[f"{label}_compact_state"] = compact_state
@@ -2129,6 +2148,8 @@ if __name__ == "__main__":
     parser.add_argument("--compact-master-control", action="store_true")
     parser.add_argument("--compact-packet", choices=("smooth", "spline"), default="smooth",
                         help="choose the original smooth bump or the exactly representable tensor control")
+    parser.add_argument("--strong-compact-lift", action="store_true",
+                        help="fit the smooth packet with compact master splines on the tensor mesh")
     parser.add_argument("--seam-master-controls", action="store_true")
     parser.add_argument("--trace-lapse-knots", action="store_true",
                         help="export the four added proper lapse moments in a jump basis")
@@ -2141,6 +2162,9 @@ if __name__ == "__main__":
     parser.add_argument("--save-profile-map", type=Path)
     parser.add_argument("--compare-profile-maps", type=Path, nargs="+")
     args = parser.parse_args()
+    if args.strong_compact_lift and not (args.compact_master_control and args.rational_mesh
+                                        and args.compact_packet == "smooth" and args.cells >= 2):
+        parser.error("--strong-compact-lift requires the smooth compact control on a rational mesh")
     if args.compact_packet != "smooth" and not (args.compact_master_control and args.rational_mesh):
         parser.error("--compact-packet spline requires --compact-master-control and --rational-mesh")
     if args.nested_knots and (not args.nested_four or not (
@@ -2274,7 +2298,8 @@ if __name__ == "__main__":
                                                  quadrature_order=args.quadrature_order,
                                                  seam_controls=args.seam_master_controls,
                                                  compact_control=args.compact_master_control,
-                                                 compact_packet=args.compact_packet)
+                                                 compact_packet=args.compact_packet,
+                                                 strong_compact_lift=args.strong_compact_lift)
                 faces.append(face)
                 inertias.append(face[0])
                 if fine_test_faces is not None:

@@ -1,10 +1,11 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 7 December 2026
+Updated 8 December 2026
 
 ## Current research decision
 
-- 🟠 [Next] Build a compact, constraint-compatible spline lift of the smooth master momentum and pair it with the weak-force displacement lift. Check both master time derivatives and the canonical pairing before extending the homogeneous chain. Keep the original lapse and shift spaces for the first comparison. [Compact seam and force benchmarks](docs/roadmap/02c_adm_constraint_closure.md#weak-spatial-force-and-the-compact-seam)
+- 🟠 [Next] Refine the compact displacement inside the packet support and measure convergence in the master acceleration and the canonical pairing. Audit the range of the proper shift space against the continuum shift of the same spline momentum. Follow the same state through further homogeneous preservation once these initial comparisons converge. [Compact spline phase benchmark](docs/roadmap/02c_adm_constraint_closure.md#constraint-compatible-lift-of-the-smooth-master-momentum)
+- 🟢 [Done] Lift the smooth packet's momentum in a compact spline space that satisfies the strong momentum equations and the finite primary constraints. Compare its time derivatives and pairing with both the weak-force displacement fit and an independently fitted compact displacement at the first preservation step. [Compact spline phase benchmark](docs/roadmap/02c_adm_constraint_closure.md#constraint-compatible-lift-of-the-smooth-master-momentum)
 - 🟢 [Done] Derive the continuum spatial force, test it on the production tensor space, and compare the original and weak-force displacement fits. Verify the exactly represented spline packet with a charge-only momentum completion. [Compact seam and force benchmarks](docs/roadmap/02c_adm_constraint_closure.md#weak-spatial-force-and-the-compact-seam)
 - 🟢 [Done] Fit independent displacement and momentum observations to the source-free ADM data and their time derivatives on three nested tensor meshes. Account for remaining multiplier directions, bound state corrections, and audit the canonical pairing separately from the observation residuals. [Compact phase-space results](docs/roadmap/02c_adm_constraint_closure.md#independent-compact-master-displacement-and-momentum)
 - 🟠 [Next] In the companion clock chain, tighten the source-step dependence of the entropy error. Two finite-step responses are negative at $a=1/32$, while the finer-grid and continuum signs remain open. [Clock-chain results](docs/roadmap/04_benchmarks_and_open_problems.md)

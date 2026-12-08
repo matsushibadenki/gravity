@@ -514,6 +514,36 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_phase_audit.py \
   /tmp/qieg-seam-force.npz --stages 0
 ```
 
+### Constraint-compatible lift of the smooth master momentum
+
+Fit the original smooth packet on the nested four- and five-cell tensor meshes with the three-cell lapse and shift spaces, the source-free ADM equations, and the half-width $1/8$ held fixed. Set $s=r^2$ and expand $P_h=r^3 f_h(s)$ in quartic $C^1$ splines. Drop the two endpoint modes at the common penultimate knot $r=5/6$ for a $C^1$ zero extension. In the compact representative $a+2b=0$, the two exact momentum constraints give the continuous tensor field
+
+$$
+(a,b,c,d)=\left(\frac{s f_h}{6},-\frac{s f_h}{12},
+\frac{s(2s f_h'+7 f_h)}{12},\frac{s f_h}{12}\right).
+$$
+
+Here the prime is differentiation in $s$. The fields are piecewise within the quartic tensor chart and have vanishing flux in a neighborhood of the seam. Determine the momentum coefficients by the scalar $L^2(dr)$ projection of the independent continuum $P=3v/8$. Apply the same tensor Gram and lapse pullback as in the original calculation. Attempt primary completion using only boundary charges. Retain the weak-force displacement fit as one comparison. For a second comparison restrict the displacement to a compact $C^3$ quartic master spline, dropping the four endpoint modes, and minimize the same weak-force and initial-displacement objective in that subspace. A $C^3$ displacement also allows a continuous strong tensor reconstruction of the first momentum derivative. Neither fit uses the measured master time derivatives, the seam residual, or the canonical pairing as targets. [Spline construction](../../experiments/einstein_compact_master_momentum.py) · [Common-chart audit](../../experiments/einstein_compact_phase_audit.py)
+
+The scalar $L^2$ projection satisfies the strong continuum equations. Its relative approximation errors are $0.1041$ and $0.09016$ on four and five cells, while the finite primary residuals after charge completion are $1.481\times10^{-5}$ and $1.138\times10^{-6}$ in both gauges. In an $L^2$-orthonormal spline basis with canonical image $U$, let $C$ be the stage-zero primary rows and $E$ the frame-charge directions. Restrict coefficients to the kernel of $(I-\Pi_{CE})CU$, where $\Pi_{CE}$ projects onto the charge-resolvable row image. Project the scalar target onto this kernel and then complete the charges. All bulk corrections remain in the original compact divergence-free spline space. Compare the resulting state with the independently fitted displacement and hold out both Hamiltonian time derivatives, the flux derivatives, and the canonical pairing.
+
+Run both mesh configurations from the preceding section with `--strong-compact-lift --max-stage 1`. The new archive stores the canonical trial modes, the unconstrained scalar target, and the pullback of its bulk momentum. The projection and the strong tensor reconstruction change with the tensor mesh. The physical target, support cutoff, gauge prescription, multiplier cutoff, and test spaces are the same on the two meshes.
+
+For an independent comparison on the fitted spline state, write $\Psi_h=r^3g_h(s)$ and calculate $\dot\Psi_h=8P_h/3$, $\dot P_h=3r^3(14g_h'+4s g_h'')/8$, and the pairing $\tfrac45\int\Psi_hP_h\,dr$. Evaluate the first derivative at the 80 inner master sample points and test the second against the eight orthonormalized inner momentum test functions. Both exterior targets vanish. Compare these to the ADM velocity obtained by resolving the determined part of the primary multipliers. The measured error against the original smooth packet includes approximation of the initial data as well as any finite Hamiltonian error.
+
+The charge quotient has rank two on both meshes, out of nine and twelve momentum modes. The relative scalar momentum errors after imposing that quotient are $0.1122$ and $0.1030$. The completed momenta satisfy the primary rows to a relative residual below $4.2\times10^{-16}$ in both gauges. With the original weak-force displacement, the relative $\dot\Psi$ errors against the smooth target drop from $0.5754$ to $0.1115$ and from $0.6614$ to $0.1022$ after allowing the free primary multipliers. The displacement in this comparison still fails the first preservation conditions, with row norms $1.417\times10^{-3}$ and $9.093\times10^{-4}$.
+
+With the compact displacement, the first added preservation rows have norm below $5.5\times10^{-18}$ for both configuration and momentum. The resolved radial and tangential seam flux derivatives are below $6.6\times10^{-14}$ in magnitude. The table compares the maximum errors across the two gauges. The pairing target for the original smooth packet is $4.8560\times10^{-4}$.
+
+| Tensor cells per face | Relative $\dot P$ error against smooth packet | Relative $\dot P$ error on fitted spline | Relative $\dot\Psi$ error on fitted spline | Pairing of fitted spline | Absolute pairing difference from the spline integral |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | $0.8463$ | $7.35\times10^{-13}$ | $2.423\times10^{-3}$ | $2.4432344\times10^{-4}$ | $3.80\times10^{-19}$ |
+| 5 | $0.7673$ | $1.02\times10^{-12}$ | $3.180\times10^{-3}$ | $2.7602280\times10^{-4}$ | $2.50\times10^{-18}$ |
+
+The small same-state $\dot P$ and pairing differences identify the compact displacement approximation as the main source of their errors against the smooth packet on these meshes. The same-state $\dot\Psi$ error increases at this refinement. The two meshes and first preservation step provide no continuum or terminal-closure result.
+
+The continuum shift that brings the kinetic metric velocity to the master representative has tangential smearing proportional to $s f_h$ and radial smearing proportional to $-(3f_h+s f_h')$. For a generic $C^1$ quartic $f_h$, the tangential smearing can have degree five and the radial smearing can be only $C^0$ at the added knots. The production proper shift space is $C^1$ quartic on the coarser knot sequence. These distinct ranges motivate checking the kinetic velocity with the exact shift and with its discrete representation while keeping the initial momentum and the seam traces fixed.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

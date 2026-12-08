@@ -323,3 +323,39 @@ def test_compact_spline_phase_data_belong_to_the_quartic_tensor_space():
         polynomial = sp.Poly(sp.cancel(component.subs(symbolic_velocity, velocity).doit()), R)
         assert all(degree <= 8 and degree % 2 == 0 for (degree,), _ in polynomial.terms())
         assert polynomial.eval(cutoff) == polynomial.diff().eval(cutoff) == 0
+
+
+def test_compact_master_spline_lifts_preserve_bulk_constraints_and_cutoff():
+    import mpmath as mp
+    from einstein_compact_master_momentum import (
+        compact_spline_amplitudes, compact_spline_knots, master_metric,
+    )
+    from einstein_compatible_momentum_basis import R, amplitudes
+    from einstein_multiplier_precision import spline_values
+
+    s = sp.Symbol("s")
+    profile = sp.Function("f")(s)
+    master = R**3*profile.subs(s, R**2)
+    for order, expected in ((1, amplitudes(master, sp.S.Zero)), (2, master_metric(master))):
+        tensor = compact_spline_amplitudes(s, *(profile.diff(s, j) for j in range(order+1)))
+        assert all(sp.simplify(sp.sympify(a).subs(s, R**2)-b) == 0
+                   for a, b in zip(tensor, expected))
+
+    with mp.workdps(35):
+        edges = [mp.mpf(r)/6 for r in (0, 2, 4, 5, 6)]
+        for continuity, dropped in ((3, 4), (1, 2)):
+            knots = compact_spline_knots(edges, continuity)
+            # Check the support and the first derivative from inside, where
+            # spline_values would otherwise choose the identically zero side.
+            terminal = spline_values(knots, knots[-1], left_limit=True, second=True)
+            assert all(not any(row[:-dropped]) for row in terminal[:min(dropped, 3)])
+
+
+def test_compact_spline_momentum_projection_preserves_charge_resolvable_modes():
+    from einstein_compact_phase_audit import compatible_spline_momentum
+
+    primary = np.array([[1., 0., 1.], [0., 1., 0.]])
+    momentum, error, rank = compatible_spline_momentum(primary, [2], np.eye(3)[:, :2], np.array([.6, .5]))
+    assert rank == 1
+    np.testing.assert_allclose(momentum, [.6, 0., 0.])
+    np.testing.assert_allclose(error, .8)

@@ -64,7 +64,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Compare the weak spatial force of the smooth packet with its continuum value in both seam channels. A force-aware displacement fit reduces the early defects. For a spline packet that already satisfies the bulk constraints, the boundary-charge completion preserves its independently specified momentum and recovers both master time derivatives and the canonical pairing. [Compact seam and force benchmarks](02c_adm_constraint_closure.md#weak-spatial-force-and-the-compact-seam)
 
-🟠 [Next] Build a compact strong-momentum spline lift for the smooth packet and verify that the original shift and lapse spaces admit a charge completion. Test both time derivatives and the canonical pairing at the first preservation step, then continue the chain with the same state. [Compact seam and force benchmarks](02c_adm_constraint_closure.md#weak-spatial-force-and-the-compact-seam)
+🟢 [Done] Construct a compact strong-momentum spline lift for the smooth packet and satisfy the finite primary conditions by projecting its scalar coefficients and completing the boundary charges. Check both master time derivatives and the canonical pairing with the original weak-force fit and a compact displacement through the first preservation step. [Compact spline phase benchmark](02c_adm_constraint_closure.md#constraint-compatible-lift-of-the-smooth-master-momentum)
+
+🟠 [Next] Refine the compact displacement only within the packet support to improve its master acceleration and pairing with the independent momentum. Compare the continuum shift of the fitted momentum with the proper shift range before varying the test space. Use the same refined phase data when extending the homogeneous preservation chain. [Compact spline phase benchmark](02c_adm_constraint_closure.md#constraint-compatible-lift-of-the-smooth-master-momentum)
 
 ## Established results
 

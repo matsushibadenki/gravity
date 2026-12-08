@@ -163,3 +163,68 @@ def compact_phase_profiles(packet="smooth"):
         return [(0, 0, 0, 0)]*4
 
     return evaluate
+
+
+def compact_spline_knots(edges, continuity):
+    """Use the penultimate tensor knot as the end of the packet trial space."""
+    squares = [r*r for r in edges[:-1]]
+    return [squares[0]]*5 + [s for s in squares[1:-1] for _ in range(4-continuity)] + [squares[-1]]*5
+
+
+def compact_spline_amplitudes(s, value, first, second=None):
+    """Reconstruct the tensor amplitudes from a scalar r^3 f(r^2)."""
+    if second is None:
+        return s*value/6, -s*value/12, s*(2*s*first + 7*value)/12, s*value/12
+    angular = 2*s*(s*first + 3*value)
+    return angular + s*s*(14*first + 4*s*second), 0, angular, 0
+
+
+def compact_spline_loads(edges, tensor_knots, transform, spline_values, nodes, weights):
+    """Lift compact master splines through the production tensor Gram matrix."""
+    import mpmath as mp
+
+    displacement_knots = compact_spline_knots(edges, 3)
+    momentum_knots = compact_spline_knots(edges, 1)
+    # Drop the endpoint modes to make the zero extension C^3 and C^1.
+    metric_count = len(displacement_knots)-5-4
+    momentum_count = len(momentum_knots)-5-2
+    metric_load = mp.zeros(transform.rows, metric_count)
+    momentum_load = mp.zeros(transform.rows, momentum_count)
+    master_gram, master_load = mp.zeros(momentum_count), mp.zeros(momentum_count, 1)
+    target_squared = mp.mpf(0)
+    reference = compact_master_reference()
+    cuts = sorted({*edges, *(mp.mpf(i)/32 for i in range(1, 32))})
+    for lo, hi in zip(cuts[:-1], cuts[1:]):
+        for node, weight in zip(nodes, weights):
+            r = (lo+hi+(hi-lo)*node)/2
+            s = r*r
+            measure = (hi-lo)*weight/2
+            target = 3*reference(r)[1]/8
+            target_squared += measure*target**2
+            if r >= edges[-2]:
+                continue
+            shape, _ = spline_values(tensor_knots, s)
+            value, first, second = spline_values(displacement_knots, s, second=True)
+            p_value, p_first = spline_values(momentum_knots, s)
+            p_values = mp.matrix(p_value[:momentum_count])*r**3
+            master_gram += measure*(p_values@p_values.T)
+            master_load += (measure*target)*p_values
+            q_tensors = [compact_spline_amplitudes(s, *jet)
+                         for jet in zip(value[:metric_count], first[:metric_count], second[:metric_count])]
+            p_tensors = [compact_spline_amplitudes(s, *jet)
+                         for jet in zip(p_value[:momentum_count], p_first[:momentum_count])]
+            for load, tensors in ((metric_load, q_tensors), (momentum_load, p_tensors)):
+                for j, (a, b, c, d) in enumerate(tensors):
+                    dual = (s*(a+2*c), a+6*b-c+6*d, s*(2*a+6*b), s*s*a)
+                    for i, basis in enumerate(shape):
+                        if basis:
+                            factor = measure*s*mp.mpf(".8")*basis
+                            for k, coefficient in enumerate(dual):
+                                load[4*i+k, j] += factor*coefficient
+    whitener = mp.cholesky(master_gram)**-1
+    target_norm = mp.sqrt(target_squared)
+    coefficients = whitener@master_load/target_norm
+    error = mp.sqrt(max(0, 1 - (coefficients.T@coefficients)[0]))
+    print(f"Compact spline lift: support=0..{mp.nstr(edges[-2], 9)}, metric modes={metric_count}, "
+          f"momentum modes={momentum_count}, relative master momentum error={mp.nstr(error, 9)}", flush=True)
+    return transform@metric_load, target_norm*transform@momentum_load@whitener.T, coefficients

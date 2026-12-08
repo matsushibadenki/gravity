@@ -143,9 +143,22 @@ def audit_spatial_force(label, flux, bulk, exact, reference_momentum, phases,
         yield name, state, observed, velocity
 
 
+def compatible_spline_momentum(rows, charges, basis, target):
+    """Project in the scalar mass norm after eliminating boundary charges."""
+    charge_rows = rows[:, charges]
+    constraint = rows@basis
+    constrained = constraint - charge_rows@np.linalg.lstsq(charge_rows, constraint, rcond=1e-10)[0]
+    _, singular, right = np.linalg.svd(constrained, full_matrices=False)
+    rejected = right[singular > 1e-10*np.linalg.norm(basis, 2)]
+    coefficients = target - rejected.T@(rejected@target)
+    error = np.sqrt(max(0., 1-coefficients@coefficients))
+    return basis@coefficients, error, len(rejected)
+
+
 def audit_history(history, observations, targets, references, drift, flow, poisson,
                   field_count, expected_pairing, label, cutoff, drift_parts=(), stages=None,
-                  primary_groups=(), boundary_flux=None, spatial_reference=None, frame_charge_indices=None):
+                  primary_groups=(), boundary_flux=None, spatial_reference=None, frame_charge_indices=None,
+                  strong_trial=None, strong_momentum=None):
     """Test reachable initial jets, quotient free multipliers, and fit the flow jointly."""
     shape = slice(0, field_count)
     momentum = slice(field_count, None)
@@ -206,18 +219,39 @@ def audit_history(history, observations, targets, references, drift, flow, poiss
                 graph_q = tangent@state_fit(operator, goal, tangent.T@references[:, 0])
                 graph = np.column_stack((graph_q, fitted[:, 1]))
                 phases = [("observation", fitted), ("graph", graph)]
-                if frame_charge_indices is not None:
-                    momentum_reference = references[:, 1]
+                def complete_momentum(momentum_reference, name):
                     coefficients = np.linalg.lstsq(rows[:, frame_charge_indices], -rows@momentum_reference,
                                                     rcond=1e-10)[0]
                     completed = momentum_reference.copy()
                     completed[frame_charge_indices] += coefficients
-                    relative_defect = np.linalg.norm(rows@completed)/np.linalg.norm(momentum_reference)
-                    print(f"Compact charge-only momentum completion ({label}): "
+                    reference_norm = max(np.linalg.norm(momentum_reference), np.finfo(float).tiny)
+                    relative_defect = np.linalg.norm(rows@completed)/reference_norm
+                    print(f"Compact {name} ({label}): "
                           f"primary relative defect={relative_defect:.9g}, "
                           f"reference pairing={momentum_reference@form@references[:, 0]:.12g}", flush=True)
-                    if relative_defect < 1e-10:
+                    return completed if relative_defect < 1e-10 else None
+
+                if frame_charge_indices is not None:
+                    completed = complete_momentum(references[:, 1], "charge-only momentum completion")
+                    if completed is not None:
                         phases.append(("graph with charge-only momentum", np.column_stack((graph_q, completed))))
+                if strong_trial is not None:
+                    metric_modes = np.linalg.qr(strong_trial[:, :-1])[0]
+                    defect = np.linalg.norm(rows@metric_modes)
+                    print(f"Compact strong metric primary defect ({label}): {defect:.9g}", flush=True)
+                    completed = complete_momentum(strong_trial[:, -1], "strong spline momentum completion")
+                    if strong_momentum is not None:
+                        basis, target = strong_momentum
+                        compatible, error, rank = compatible_spline_momentum(rows, frame_charge_indices, basis, target)
+                        print(f"Compact compatible momentum ({label}): constraint rank={rank}/{len(target)}, "
+                              f"relative master momentum error={error:.9g}", flush=True)
+                        completed = complete_momentum(compatible, "compatible spline momentum completion")
+                    if completed is not None:
+                        phases.append(("graph with strong spline momentum", np.column_stack((graph_q, completed))))
+                        if defect < 1e-10:
+                            operator = np.vstack((state_map@metric_modes, bulk@metric_modes/force_norm))
+                            compact_q = metric_modes@state_fit(operator, goal, metric_modes.T@references[:, 0])
+                            phases.append(("strong spline pair", np.column_stack((compact_q, completed))))
 
                 def tangent_velocity(vector):
                     return vector - flow@inverse@rows@vector
@@ -232,12 +266,16 @@ def audit_history(history, observations, targets, references, drift, flow, poiss
                 for name, phase, observed, velocity in comparisons:
                     relative_correction = np.linalg.norm(phase[:, 0]-references[:, 0])/np.linalg.norm(references[:, 0])
                     pairing = phase[:, 1]@form@phase[:, 0]
+                    preserved = (f", next-stage defect={fmt(np.linalg.norm(history[1]@phase, axis=0))}"
+                                 if len(history) > 1 else "")
                     print(f"Compact {name} phase comparison ({label}): "
                           f"initial={fmt(errors(state_map@phase, initial_targets))}, "
                           f"velocity={fmt(errors(observed, jet_targets))}, "
+                          f"resolved velocity={fmt(errors(velocity_map@velocity, jet_targets))}, "
                           f"displacement correction={relative_correction:.9g}, "
                           f"tangency={fmt(np.linalg.norm(rows@velocity, axis=0))}, "
-                          f"pairing={pairing:.12g}, pairing deviation={pairing-expected_pairing:.9g}", flush=True)
+                          f"pairing={pairing:.12g}, pairing deviation={pairing-expected_pairing:.9g}"
+                          f"{preserved}", flush=True)
         if stage == 0 and drift_parts:
             norm = np.linalg.norm(incident_defect)
             parts = [(name, np.vdot(incident_defect, unresolved.T@rows@block@fitted).real/norm)
@@ -361,7 +399,12 @@ def replay(archive, stages=None, replay_through=None):
                       spatial_reference=archive[key("compact_spatial_reference")]
                       if key("compact_spatial_reference") in archive else None,
                       frame_charge_indices=archive[key("compact_frame_charge_indices")]
-                      if key("compact_frame_charge_indices") in archive else None)
+                      if key("compact_frame_charge_indices") in archive else None,
+                      strong_trial=archive[key("compact_strong_trial")]
+                      if key("compact_strong_trial") in archive else None,
+                      strong_momentum=(archive[key("compact_strong_momentum_basis")],
+                                       archive[key("compact_strong_momentum_target")])
+                      if key("compact_strong_momentum_basis") in archive else None)
         replayed = True
     if not replayed:
         raise ValueError("No compact phase observations in this archive")
