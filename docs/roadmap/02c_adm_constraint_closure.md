@@ -705,6 +705,50 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
   --cells 5 --panels 32 --orders 28 --digits 50 --compare-master --output MASTER_RATES_CONTROL.json
 ```
 
+### Compact lapse completion in the ADM link
+
+Keep half-width $1/8$, the same packet displacement fit, and the original physical momentum spline. For every displacement spline $\Psi_j=r^3 g_j(s)$ with $s=r^2$, add the lapse
+
+$$n_j=\frac{\Psi_j'+3\Psi_j/r}{32}=\frac{s}{16}(3g_j+s\,\partial_s g_j).$$
+
+The $C^3$ zero extension of $g_j$ gives a $C^2$ lapse at the support cutoff $r=5/6$. Each lapse is regular at the center and its seam value and derivative vanish. Integrate its Hessian-minus-Laplacian tensor against the existing inner tensor basis. Its outer block and seam embedding coefficient are zero. Orthonormalize the previous shared lapse row space first. Remove that projection from each new row, resolve only the independent quotient at the original lapse threshold, and take the orthogonal complement of the combined rows. Apply it to the configuration and its canonical momentum before rebuilding the kinetic inverse and the preservation chain.
+
+Measure three types of effect before comparing the new preservation rows. First, test the Hessian family and the independently evaluated lapse derivative after the revised projection. Second, test the displacement loss, the canonical pairing and the weak master momentum after lifting the projected covectors back to the common tensor chart. The weak probes have $g(s)=s^k(1-s)^3$ for $k=0,\ldots,7$. The tensor pairing with their master metric variation integrates the distributional master momentum by parts. The probes are regular at the center and their metric variations vanish at the seam. Third, reconstruct the oriented seam energy, flux and area together with the completed charges in both calculations. Insert the original charges in the revised phase data and measure the primary residual separately from the free charge completion.
+
+Recompute the two gauge histories. Record both the norm of the newly added orthonormal rows on the state and $\|Rz\|$ from the original projected preservation equations before normalizing them. The raw norms use the inherited-row metric of each calculation. Compare the pure master time derivatives on the revised link independently of the preservation rows.
+
+The continuous lapse family contributes 10, 18, 34 and 66 independent rows on the five-cell 8-, 16-, 32- and 64-panel links. The original lapse rank is 13. At 32 panels the normalized projection defect drops from $0.999683$ to $1.66\times10^{-37}$ at 35 working digits and to $2.46\times10^{-52}$ at 50 digits. At 64 panels it is $7.52\times10^{-38}$. The 32-panel pure master acceleration matches the revised ADM drift modulo primary multipliers to relative $1.34\times10^{-22}$ at 35 digits and $3.95\times10^{-43}$ at 50 digits. At 64 panels that relative error is $4.38\times10^{-21}$. The displacement projection error and change of the canonical pairing are at working precision. The projected momentum representative changes by about $96\%$ in tensor norm along the lapse normal space. Independent weak master moments agree within $1.73\times10^{-29}$ in relative norm on the three paired meshes.
+
+At 64 panels a binary64 seed initially counted duplicate compact rows as independent and produced a singular Gram matrix. Guard the initial SVD rank against the scale of the seed error. Certify retained and discarded components at the original multiprecision cutoff and use the multiprecision SVD when those checks do not certify a seed. The repaired 64-panel compact quotient retains 66 rows with a lower retained bound of $7.26\times10^{-4}$ and discarded norm below $6.53\times10^{-28}$ at the same $10^{-12}$ cutoff.
+
+The two free charge completions give different boundary data. On the five-cell reference, at 8, 32 and 64 panels the reconstructed seam vector and charge vector change by $2.15350\times10^{-5}$ and $1.83531\times10^{-4}$, respectively, for the momentum lift. Reusing the earlier charges leaves primary residuals $4.51373\times10^{-7}$, $5.31899\times10^{-8}$ and $2.50201\times10^{-8}$ for those meshes. Both gauges give these values. Compact support of the new lapse tensors supplies a direct test of their geometric seam traces. The charge difference enters when the finite kinetic inverse reconstructs the seam data.
+
+Restrict the kernel of the kinetic matrix to velocities which leave the shift equations invariant. Apply the seam traces to this kernel and solve for the original seam data in its image. At 8, 32 and 64 panels the seam map has rank one. The momentum-lift seam residuals after this solve are $4.55\times10^{-31}$, $3.91\times10^{-31}$ and $1.64\times10^{-41}$. The 64-panel boundary test uses 42 digits. Reusing the original charges and substituting the velocity into the unnormalized primary equations reduces the momentum-lift residual from $1.83531\times10^{-4}$ to $1.99\times10^{-29}$, $2.30\times10^{-30}$ and $6.48\times10^{-39}$, respectively, in both gauges. This is a recovery of the same initial seam data. The preservation histories in the table use the range representative with free charge completion.
+
+| Reference cells | Packet panels | Raw stage 5 before | Raw stage 5 after | Raw stage 6 before | Raw stage 6 after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 16 | $5.07735\times10^{-6}$ | $7.38425\times10^{-6}$ | $4.03956\times10^{-3}$ | $8.84078\times10^{-4}$ |
+| 4 | 32 | $3.66461\times10^{-6}$ | $1.21222\times10^{-5}$ | $6.09314\times10^{-4}$ | $6.82452\times10^{-4}$ |
+| 5 | 8 | $1.10999\times10^{-5}$ | $1.26498\times10^{-5}$ | $2.68598\times10^{-4}$ | $1.40289\times10^{-4}$ |
+| 5 | 16 | $5.00960\times10^{-6}$ | $7.89541\times10^{-6}$ | $3.12517\times10^{-3}$ | $4.45497\times10^{-4}$ |
+| 5 | 32 | $4.08045\times10^{-6}$ | $1.50504\times10^{-5}$ | $7.11335\times10^{-4}$ | $7.40969\times10^{-4}$ |
+| 5 | 64 | $2.97981\times10^{-6}$ | $1.22256\times10^{-5}$ | $1.43032\times10^{-4}$ | $1.88845\times10^{-3}$ |
+
+These average-gauge results use free charge completion in each link. Through 32 panels the stage-6 row still contracts with the independent master acceleration after the lapse leakage is removed. Enlargement improves the direct Hamiltonian comparison with the master equations. The preservation residual decreases at some resolutions and increases at others. A fixed-charge comparison needs the seam transport to be resolved first.
+
+Through 32 panels both gauges retain one new row per stage from stage 2 through stage 8. With 64 panels both gauges retain two per stage at the original multiplier cutoff $10^{-8}$, at both 35 and 42 working digits. At stage 2 the discarded multiplier direction has scale $9.27508\times10^{-9}$. The common-chart row-span defect reaches $5.27\times10^{-12}$ at 42 digits. On the identical 42-digit action, reducing the multiplier cutoff to $10^{-9}$ retains the weak direction, keeps 13 multiplier directions from stage 2, and recovers one new row per stage through stage 8 in both gauges. The span defect is $4.84\times10^{-31}$. The raw stage-6 displacement residual changes from $1.88845\times10^{-3}$ to $1.48846\times10^{-4}$ in the average gauge. The late rows depend on the multiplier cutoff. The geometric classification of the weak direction and fixed-charge propagation remain open.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 8 16 32 64 --orders 20 --digits 35 --compact-lapse --compare-master --output LAPSE.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 8 32 --orders 20 --digits 35 --compact-lapse --compare-master \
+  --compare-boundary --output LAPSE_BOUNDARY.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 64 --orders 20 --digits 42 --compact-lapse --compare-master \
+  --compare-boundary --multiplier-cutoff 1e-9 --output LAPSE_CUTOFF_CONTROL.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

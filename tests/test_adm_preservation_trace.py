@@ -3,7 +3,12 @@ import mpmath as mp
 from einstein_compact_link_precision import (
     common_tangent_trace,
     compare_master_rates,
+    extend_lapse_span,
+    fit_null_seam,
+    lapse_tensor,
+    master_momentum_probes,
     product,
+    row_span,
     trace_preservation_row,
 )
 
@@ -61,3 +66,53 @@ def test_master_rate_comparison_keeps_inherited_and_multiplier_effects_separate(
     assert mp.mpf(result['spline']['primary_defect']) == 7
     assert mp.mpf(result['spline']['reconstruction']) == 0
     assert mp.almosteq(mp.mpf(result['spline']['difference_mod_multipliers']),mp.mpf(4)/7)
+
+
+def test_compact_lapse_extension_keeps_seam_test_and_counts_only_new_directions():
+    with mp.workdps(45):
+        baseline = mp.matrix([[1,0,0,0],[0,0,0,1]])
+        compact = mp.matrix([[1,2,0,0],[0,4,0,0],[0,0,0,3]])
+        tangent,audit = extend_lapse_span(baseline,compact,mp.mpf('1e-12'))
+        assert audit['baseline_rank'] == 2
+        assert audit['candidate_count'] == 3
+        assert audit['added_rank'] == 1
+        assert audit['compact_leak_before'] > mp.mpf('.5')
+        assert audit['compact_leak_after'] < mp.mpf('1e-42')
+        assert mp.norm(product(baseline,tangent)) < mp.mpf('1e-42')
+        assert mp.almosteq(abs(tangent[2,0]),mp.mpf(1))
+
+
+def test_weak_master_momentum_probes_annihilate_a_lapse_tensor():
+    with mp.workdps(45):
+        nodes, weights = mp.gauss_quadrature(24,'legendre')
+        radius = [(r+1)/2 for r in nodes]
+        probes = master_momentum_probes(radius)
+        lapse = []
+        for r in radius:
+            s = r*r
+            lapse.append(lapse_tensor(s,(1-s)**3,-3*(1-s)**2,6*(1-s)))
+        covector = mp.matrix([[entry*weight*r*r*w/2
+                              for w,r,entry in zip(weights,radius,lapse_component)]
+                             for weight,lapse_component in zip((1,12,2,12),zip(*lapse))])
+        load = mp.matrix([x for row in covector.tolist() for x in row])
+        assert mp.norm(product(probes.T,load)) < mp.mpf('1e-40')
+
+
+def test_large_seed_scale_cannot_raise_the_working_precision_rank_cutoff():
+    with mp.workdps(45):
+        scale = mp.mpf('1e16')
+        value = mp.matrix([[scale,scale,0],[2*scale,2*scale,0],[0,0,mp.mpf('.01')]])
+        span,discarded,retained = row_span(value,mp.mpf('1e-12'))
+        assert span.rows == 2
+        assert discarded < mp.mpf('1e-12') < retained
+        assert mp.norm(value-product(product(value,span.T),span)) < mp.mpf('1e-26')
+
+
+def test_null_seam_fit_resolves_only_the_reachable_charge_direction():
+    with mp.workdps(45):
+        response = mp.matrix([[0,0],[1,2],[-1,-2]])
+        target = mp.matrix([[3],[5],[-5]])
+        coefficient,rank = fit_null_seam(response,target,mp.mpf('1e-12'))
+        assert rank == 1
+        assert mp.norm(coefficient-mp.matrix([1,2])) < mp.mpf('1e-42')
+        assert mp.norm(target-product(response,coefficient)-mp.matrix([3,0,0])) < mp.mpf('1e-42')

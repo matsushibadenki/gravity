@@ -76,7 +76,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Evaluate independent master time derivatives on the fixed packet. The stage-5 residual is reproduced by the continuum velocity. At stage 6 the analytic lapse term accounts for the difference between the master acceleration and the existing ADM link. [Independent master evolution](02c_adm_constraint_closure.md#independent-master-evolution-at-stages-5-and-6)
 
-🟠 [Next] Include the compact analytic lapse smearing space in the same finite restriction. Check the lapse projection, seam charges, and representability of the fixed canonical data before rerunning both preservation chains. [Independent master evolution](02c_adm_constraint_closure.md#independent-master-evolution-at-stages-5-and-6)
+🟢 [Done] Add the compact analytic lapse smearing space. Recover the master evolution in the lapse quotient and compare both preservation chains with free charge completion. A rank-one kinetic null response restores the original seam data in the initial-state equations. [Compact lapse completion](02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
+
+🟠 [Next] Retain the seam-active kinetic null response in the boundary Hamiltonian reduction and repeat preservation at fixed charges. [Compact lapse completion](02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
 
 ## Established results
 

@@ -3,7 +3,7 @@
 import argparse
 import json
 from bisect import bisect_left, bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -114,19 +114,27 @@ def whitener(gram):
 def row_span(value, cutoff):
     """Return an MP-orthonormal row span and working-precision rank bounds."""
     u, singular, _ = np.linalg.svd(as_double(value), full_matrices=False)
-    rank = np.count_nonzero(singular > float(cutoff))
+    # A large block can lift exact zeros above the physical cutoff in the
+    # binary64 seed. The checks below still use the original cutoff.
+    seed_floor = 8*np.finfo(float).eps*max(value.rows,value.cols)*max(singular,default=0.)
+    rank = np.count_nonzero(singular > max(float(cutoff),seed_floor))
     if rank == 0 and mp.norm(value) < cutoff:
         return mp.zeros(0, value.cols), mp.norm(value), mp.mpf(0)
     if rank:
         combination = matrix(u[:, :rank].T/singular[:rank, None])
         trial = product(combination, value)
-        normalizer = whitener(product(trial, trial.T)).T
-        span = product(normalizer, trial)
-        discarded = mp.norm(value-product(product(value, span.T), span))
-        orthogonality = mp.norm(product(span,span.T)-mp.eye(span.rows))
-        retained = mp.sqrt(1-orthogonality)/mp.norm(product(normalizer, combination))
-        if discarded < cutoff < retained:
-            return span, discarded, retained
+        try:
+            normalizer = whitener(product(trial, trial.T)).T
+        except (ValueError, ArithmeticError):
+            # The seeded columns did not certify an independent subspace.
+            pass
+        else:
+            span = product(normalizer, trial)
+            discarded = mp.norm(value-product(product(value, span.T), span))
+            orthogonality = mp.norm(product(span,span.T)-mp.eye(span.rows))
+            retained = mp.sqrt(1-orthogonality)/mp.norm(product(normalizer, combination))
+            if discarded < cutoff < retained:
+                return span, discarded, retained
     _, s, right = mp.svd(value)
     rank = sum(v > cutoff for v in s)
     return right[:rank, :], (s[rank] if rank < len(s) else mp.mpf(0)), (s[rank-1] if rank else mp.mpf(0))
@@ -239,10 +247,12 @@ class Face:
     momentum: object
     master_rates: dict | None = None
     master_projection_error: dict | None = None
+    compact_lapse: object = None
+    master_probes: object = None
 
 
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
-                  compare_master=False):
+                  compare_master=False, compact_lapse=False, compare_boundary=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_knots = spline_knots(edges, 4, 0)
@@ -349,6 +359,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     embedding = -mp.mpf('.1')*(1 if inner else -1)*(trace_seam+2*surface+slope+6*bs)
 
     displacement, momentum = mp.zeros(chart.cols,1), mp.zeros(chart.cols,1)
+    compact_rows, master_probes = None, None
     if inner:
         reference = compact_master_reference()
         smooth_rule = radial_rule([*cuts, *(Fraction(i,32) for i in range(8,25))], nodes, weights)
@@ -363,6 +374,15 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                               product(scalar_basis.T,mp.matrix(targets)))
         q_columns = matrix(raw_sample[:4,:,base_count:base_count+len(coefficient)].reshape(-1,len(coefficient)))
         displacement = product(load,product(q_columns,coefficient))
+        if compact_lapse:
+            # The next two tensor groups are the master acceleration and the
+            # Hessian of (Psi' + 3 Psi/r)/32. Integrate the latter as a lapse test.
+            count = len(coefficient)
+            hessian_start = base_count+2*count
+            hessian = matrix(raw_sample[:4,:,hessian_start:hessian_start+count].reshape(-1,count))
+            compact_rows = product(load,hessian).T
+        if compare_boundary:
+            master_probes = product(load,master_momentum_probes(radius)).T
         p_samples = []
         for r in radius:
             s = r*r
@@ -374,7 +394,25 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                 radius, roots, normalized, normalized_gram, displacement_knots, coefficient,
                 momentum_knots, fixed_momentum)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
-                master_rates,master_error)
+                master_rates,master_error,compact_rows,master_probes)
+
+
+def master_momentum_probes(radius):
+    """Use regular analytic metric variations to measure weak master momentum."""
+    samples = []
+    for r in radius:
+        s, edge = r*r, 1-r*r
+        values = []
+        for degree in range(8):
+            power = s**degree
+            first = degree*s**max(0,degree-1)
+            second = degree*(degree-1)*s**max(0,degree-2)
+            g = power*edge**3
+            dg = first*edge**3-3*power*edge**2
+            ddg = second*edge**3-6*first*edge**2+6*power*edge
+            values.append(compact_spline_amplitudes(s,g,dg,ddg))
+        samples.append(values)
+    return matrix(np.asarray(samples,dtype=object).transpose(2,0,1).reshape(-1,8))
 
 
 def project_master_rates(radius, roots, normalized, gram, displacement_knots, displacement,
@@ -440,6 +478,29 @@ class Link:
     shear: object
     drift_parts: tuple = ()
     master_rates: dict | None = None
+    lapse_audit: dict | None = None
+    seam_observables: object = None
+    null_seam_response: object = None
+    raw_primary: object = None
+    null_primary_response: object = None
+
+
+def extend_lapse_span(baseline, compact, cutoff):
+    """Retain the shared lapse tests and resolve only the independent compact quotient."""
+    existing = row_span(baseline,cutoff)[0]
+    residual = compact-product(product(compact,existing.T),existing)
+    added, discarded, retained = row_span(residual,cutoff)
+    if added.rows:
+        added -= product(product(added,existing.T),existing)
+        added = product(whitener(product(added,added.T)).T,added)
+    complete = stack(existing,added)
+    tangent = complement(complete)
+    scale = mp.norm(compact)
+    audit = dict(baseline_rank=existing.rows, added_rank=added.rows, candidate_count=compact.rows,
+                 added_rank_gap=[discarded,retained],
+                 compact_leak_before=mp.norm(residual)/scale,
+                 compact_leak_after=mp.norm(product(compact,tangent))/scale)
+    return tangent,audit
 
 
 def projected_face_terms(full_basis, faces, blocks):
@@ -495,7 +556,7 @@ def action_drifts(faces, tangent, momentum_to_velocity, masses, spatial, crosses
     return tuple(parts)
 
 
-def assemble_link(faces, primary_cutoff, trace_rows=False):
+def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
     kappa = mp.mpf('.1')
     masses, lapses, crosses, spatial = [], [], [], []
     shift_count = faces[0].shift.cols
@@ -508,7 +569,18 @@ def assemble_link(faces, primary_cutoff, trace_rows=False):
         spatial.append(with_corner(face.spatial,face.embedding,-12*kappa*sign))
     mass, cross = diagonal(*masses), stack(*crosses)
     lapse = stack(*(a.T for a in lapses)).T
-    tangent = complement(row_span(lapse,mp.mpf('1e-12'))[0])
+    lapse_cutoff = mp.mpf('1e-12')
+    lapse_audit = None
+    if faces[0].compact_lapse is None:
+        tangent = complement(row_span(lapse,lapse_cutoff)[0])
+    else:
+        compact = mp.zeros(faces[0].compact_lapse.rows,lapse.cols)
+        compact[:,:faces[0].mass.rows] = faces[0].compact_lapse
+        tangent,lapse_audit = extend_lapse_span(lapse,compact,lapse_cutoff)
+        lapse_audit['coarse_leak_after'] = mp.norm(product(lapse,tangent))/mp.norm(lapse)
+        inner = faces[0]
+        seam = stack(inner.trace,inner.radial,inner.tangential,inner.energy,inner.embedding)
+        lapse_audit['compact_seam_defect'] = mp.norm(product(inner.compact_lapse,seam.T))/mp.norm(compact)
     restricted = product(tangent.T,product(mass,tangent))
     kin_inverse, kernel = kinetic_inverse(restricted)
     mixed = product(tangent.T,cross)
@@ -537,7 +609,16 @@ def assemble_link(faces, primary_cutoff, trace_rows=False):
     hessian[:count,:count] = product(tangent.T,product(diagonal(*spatial),tangent))
     hessian[p_slots,p_slots], hessian[shift_slots,shift_slots] = kin_inverse, shift_square
     hessian[p_slots,shift_slots], hessian[shift_slots,p_slots] = -kmixed,-kmixed.T
-    boundary,energies,fluxes = [],[],[]
+    boundary,energies,fluxes,areas,null_fluxes = [],[],[],[],[]
+    null_velocity = None
+    if attach_seam:
+        shift_on_kernel = product(mixed.T,kernel)
+        shift_constraints = row_span(shift_on_kernel,primary_cutoff)[0]
+        allowed_kernel = product(kernel,complement(shift_constraints))
+        null_velocity = product(tangent,allowed_kernel)
+        if lapse_audit is not None:
+            lapse_audit['kinetic_null_defect'] = mp.norm(product(restricted,allowed_kernel))/mp.norm(restricted)
+            lapse_audit['kinetic_null_shift_rank'] = shift_constraints.rows
     displacement,momentum = [],[]
     start = 0
     for side,face in enumerate(faces):
@@ -555,6 +636,10 @@ def assemble_link(faces, primary_cutoff, trace_rows=False):
         boundary.append(charges[3*side:3*side+3,:]-stack(-sign*energy,96*kappa*sign*tangential,area))
         energies.append(energy)
         fluxes.append(stack(radial,tangential))
+        areas.append(area)
+        if attach_seam:
+            null_face_p = product(face.mass,null_velocity[start:end,:])
+            null_fluxes.append(product(stack(face.radial,face.tangential),null_face_p))
         displacement.append(stack(face.displacement,mp.zeros(1,1)))
         momentum.append(stack(face.momentum,mp.zeros(1,1)))
         start = end+1
@@ -563,6 +648,14 @@ def assemble_link(faces, primary_cutoff, trace_rows=False):
     null_momenta[:,p_slots] = kernel.T
     constraints = stack(*boundary,shift_rows,null_momenta,fluxes[0]-fluxes[1],
                         energies[0]-energies[1],relative[1:,:],sigma_p)
+    null_primary_response = None
+    if attach_seam:
+        null_primary_response = mp.zeros(constraints.rows,null_velocity.cols)
+        for side,response in enumerate(null_fluxes):
+            null_primary_response[3*side+1:3*side+2,:] = -96*kappa*(1-2*side)*response[1:2,:]
+        flux_start = 6+shift_count+null_momenta.rows
+        null_primary_response[6:6+shift_count,:] = -product(mixed.T,allowed_kernel)
+        null_primary_response[flux_start:flux_start+2,:] = null_fluxes[0]-null_fluxes[1]
     primary, discard, retain = row_span(constraints,primary_cutoff)
     print(f"physical primary rank={primary.rows}, gap={mp.nstr(discard,8)}/{mp.nstr(retain,8)}",flush=True)
     translation = (frames[:3,:]+frames[3:,:]).T
@@ -571,8 +664,24 @@ def assemble_link(faces, primary_cutoff, trace_rows=False):
     translation[:,2:3] += move
     shear = product(translation,relative)/2
     phase = mp.zeros(n,2)
-    phase[:count,0:1] = product(tangent.T,stack(*displacement))
-    phase[p_slots,1:2] = product(tangent.T,stack(*momentum))
+    body_phase = stack(*displacement)
+    body_momentum = stack(*momentum)
+    phase[:count,0:1] = product(tangent.T,body_phase)
+    phase[p_slots,1:2] = product(tangent.T,body_momentum)
+    if lapse_audit is not None:
+        for label, target, reduced in (('displacement',body_phase,phase[:count,0:1]),
+                                       ('momentum',body_momentum,phase[p_slots,1:2])):
+            loss = target-product(tangent,reduced)
+            lapse_audit[label+'_loss'] = mp.norm(loss)/mp.norm(target)
+        lapse_audit['pairing_before'] = product(body_phase.T,body_momentum)[0]
+        lapse_audit['pairing_after'] = product(phase[:count,0:1].T,phase[p_slots,1:2])[0]
+        if faces[0].master_probes is not None:
+            probes = faces[0].master_probes
+            inner_projection = product(tangent[:probes.cols,:],phase[p_slots,1:2])
+            probe_base = product(probes,faces[0].momentum)
+            probe_revised = product(probes,inner_projection)
+            lapse_audit['master_momentum_probe_error'] = mp.norm(probe_revised-probe_base)/mp.norm(probe_base)
+            lapse_audit['master_momentum_probe_shift'] = mp.norm(probe_revised-probe_base)
     drift = canonical_rows(hessian,nq,shift_count)
     parts = (action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
                            kin_inverse,mixed,shift_seed,n,nq,shift_count,p_slots,shift_slots)
@@ -585,8 +694,17 @@ def assemble_link(faces, primary_cutoff, trace_rows=False):
             target = mp.zeros(n,2)
             target[:count,0:1], target[p_slots,1:2] = body[:,0:1],body[:,1:2]
             rates[name] = target
+        if lapse_audit is not None:
+            reference_lapse = (faces[0].master_rates['spline_adm'][:,1]
+                               -faces[0].master_rates['spline'][:,1])
+            reduced_lapse = rates['spline_adm'][p_slots,1]-rates['spline'][p_slots,1]
+            lapse_audit['reference_lapse_leak_after'] = mp.norm(reduced_lapse)/mp.norm(reference_lapse)
     return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
-                primary,frames,nq+count,phase,shear,parts,rates)
+                primary,frames,nq+count,phase,shear,parts,rates,lapse_audit,
+                stack(*energies,*fluxes,*areas) if lapse_audit is not None or attach_seam else None,
+                stack(mp.zeros(2,null_velocity.cols),*null_fluxes,mp.zeros(2,null_velocity.cols))
+                if attach_seam else None,
+                constraints if attach_seam else None,null_primary_response)
 
 
 def preservation_parent(rows, resolved, remainder, new, state):
@@ -676,7 +794,7 @@ def common_tangent_trace(average, inner, inherited_average, inherited_inner, inn
                          for key,row in average_rows.items()} if resolved else None)
 
 
-def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
+def prepare_phase(link, name, primary_cutoff):
     if name == 'average':
         push = pull = link.identity
         frame = (link.frames[:3,:]+link.frames[3:,:])/2
@@ -684,9 +802,6 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
         push,pull = link.identity-link.shear,link.identity+link.shear
         frame = link.frames[:3,:]
     rows = row_span(product(stack(link.primary,frame),push),primary_cutoff)[0]
-    drift = product(pull,product(link.hamiltonian_drift,push))
-    flow_seed = product(pull,link.multiplier_flow)
-    flow = product(flow_seed,whitener(product(flow_seed.T,flow_seed)))
     phase = product(pull,link.phase)
     slots = slice(link.charge_start,link.charge_start+6)
     charge_map = rows[:,slots]
@@ -694,6 +809,55 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
     restricted = product(orthogonal.T,charge_map)
     charge_completion = product(restricted.T,product(inverse(product(restricted,restricted.T)),orthogonal.T))
     phase[slots,1:2] -= product(charge_completion,product(rows,phase[:,1:2]))
+    return push,pull,rows,phase,slots,charge_completion
+
+
+def fit_null_seam(response, target, cutoff):
+    """Fit seam data in the allowed kinetic kernel without changing canonical data."""
+    rows = row_span(response.T,cutoff)[0]
+    if not rows.rows:
+        return mp.zeros(response.cols,target.cols),0
+    restricted = product(rows,response)
+    normal = product(restricted,restricted.T)
+    coefficients = product(restricted.T,product(inverse(normal),product(rows,target)))
+    return coefficients,rows.rows
+
+
+def compare_boundary_states(baseline, revised, gauge, cutoff):
+    """Prepare both links and check the revised constraints at the earlier charges."""
+    old_push,_,_,old_phase,old_slots,_ = prepare_phase(baseline,gauge,cutoff)
+    push,pull,rows,phase,slots,_ = prepare_phase(revised,gauge,cutoff)
+    earlier, current = product(old_push,old_phase), product(push,phase)
+    old_charges = earlier[old_slots,:]
+    charges = current[slots,:]
+    old_seam = product(baseline.seam_observables,earlier)
+    seam = product(revised.seam_observables,current)
+    current[slots,:] = old_charges
+    old_charge_residual = product(rows,product(pull,current))
+    target = old_seam-seam
+    coefficients, rank = fit_null_seam(revised.null_seam_response,target,cutoff)
+    null_residual = target-product(revised.null_seam_response,coefficients)
+    raw_fixed = product(revised.raw_primary,current)
+    restored_primary = raw_fixed+product(revised.null_primary_response,coefficients)
+
+    def norms(values):
+        return [mp.nstr(mp.norm(values[:,i]),16) for i in (0,1)]
+
+    return dict(seam_before=norms(old_seam), seam_after=norms(seam),
+                seam_difference=norms(seam-old_seam),
+                charge_before=norms(old_charges), charge_after=norms(charges),
+                charge_difference=norms(charges-old_charges),
+                primary_with_original_charges=norms(old_charge_residual), null_seam_rank=rank,
+                seam_mismatch_outside_kinetic_kernel=norms(null_residual),
+                raw_primary_with_original_charges=norms(raw_fixed),
+                raw_primary_after_null_correction=norms(restored_primary))
+
+
+def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
+    push,pull,rows,phase,slots,charge_completion = prepare_phase(link,name,primary_cutoff)
+    drift = product(pull,product(link.hamiltonian_drift,push))
+    flow_seed = product(pull,link.multiplier_flow)
+    flow = product(flow_seed,whitener(product(flow_seed.T,flow_seed)))
     references = {}
     if link.master_rates:
         for reference_name, target in link.master_rates.items():
@@ -703,6 +867,22 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
     histories = [rows]
     diagnostics, traces = [], {}
     stringify = lambda x: mp.nstr(x,16)
+    link_audit = None
+    if link.lapse_audit is not None:
+        native = product(push,phase)
+        seam = product(link.seam_observables,native)
+        link_audit = dict(primary=[stringify(mp.norm(product(rows,phase[:,i]))) for i in (0,1)],
+                          seam=[stringify(mp.norm(seam[:,i])) for i in (0,1)],
+                          charge=[stringify(mp.norm(native[slots,i])) for i in (0,1)])
+        if references:
+            rates = product(drift,phase)
+            residue = mp.matrix([[dp,dq] for dq,dp in rates.tolist()])-references['spline']
+            quotient = residue-product(flow,product(flow.T,residue))
+            link_audit['master_difference_mod_multipliers'] = [
+                stringify(mp.norm(quotient[:,i])/mp.norm(references['spline'][:,i])) for i in (0,1)]
+            link_audit['reference_primary'] = [
+                stringify(mp.norm(product(rows,references['spline'][:,i]))) for i in (0,1)]
+        print(f"{name} compact phase audit={link_audit}",flush=True)
     print(f"{name} primary residual={[stringify(mp.norm(product(rows,phase[:,k:k+1]))) for k in range(2)]}",
           flush=True)
     apply_drift, apply_flow = multiply_right(drift), multiply_right(flow)
@@ -737,13 +917,15 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
                      added_qp=added, total_qp=total,
                      rows_gap=[stringify(r_drop),stringify(r_keep)],
                      multiplier_gap=[stringify(m_drop),stringify(m_keep)])
+        if link_audit is not None:
+            entry['raw_qp'] = [stringify(mp.norm(product(remainder,phase[:,i]))) for i in (0,1)]
         if link.drift_parts and stage in (5,6):
             entry['trace'] = trace
         if references and stage in (5,6):
             entry['master_comparison'] = comparison
         diagnostics.append(entry)
         print(f"{name} {json.dumps(entry)}",flush=True)
-    return histories,diagnostics,traces
+    return histories,diagnostics,traces,link_audit
 
 
 def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
@@ -762,14 +944,29 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
         packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
         packet_edges = sorted({*edges,*packet})
         inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
-                              mp.mpf(args.chart_cutoff),args.compare_master)
-        link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows)
+                              mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
+                              args.compare_boundary)
+        link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
         data,histories,traces = {},[],[]
+        if link.lapse_audit is not None:
+            data['lapse_extension'] = {
+                key:([mp.nstr(item,16) for item in value] if isinstance(value,list) else mp.nstr(value,16))
+                for key,value in link.lapse_audit.items()}
+            print(f"lapse extension={data['lapse_extension']}",flush=True)
+        if args.compare_boundary:
+            baseline = assemble_link((replace(inner,compact_lapse=None,master_rates=None),outer),
+                                     mp.mpf(args.primary_cutoff),attach_seam=True)
+            data['paired_boundary'] = {
+                gauge:compare_boundary_states(baseline,link,gauge,mp.mpf(args.primary_cutoff))
+                for gauge in ('average','inner')}
+            print(f"paired boundary={data['paired_boundary']}",flush=True)
         for gauge in ('average','inner'):
-            history, data[gauge], trace = preservation(link,gauge,mp.mpf(args.primary_cutoff),
-                                                        mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
+            history, data[gauge], trace, link_audit = preservation(
+                link,gauge,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
             histories.append(history)
             traces.append(trace)
+            if link_audit is not None:
+                data[gauge+'_phase_audit'] = link_audit
         data['gauge_span'] = [mp.nstr(mp.norm(a-product(product(a,b.T),b)),12)
                               for a,b in zip(*histories)]
         print(f"common-frame gauge span defects={data['gauge_span']}",flush=True)
@@ -813,8 +1010,14 @@ def main():
                         help='Trace the stage-5 momentum and stage-6 displacement preservation rows')
     parser.add_argument('--compare-master',action='store_true',
                         help='Contract independent continuum time derivatives with the preservation parents')
+    parser.add_argument('--compact-lapse',action='store_true',
+                        help='Add the lapse smearing generated by each compact displacement spline')
+    parser.add_argument('--compare-boundary',action='store_true',
+                        help='Check master momentum moments and compare both lapse spaces at the seam')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
+    if args.compare_boundary and not args.compact_lapse:
+        parser.error('--compare-boundary requires --compact-lapse')
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
