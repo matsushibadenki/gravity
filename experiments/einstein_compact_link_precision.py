@@ -14,7 +14,7 @@ from mpmath.libmp import from_man_exp, round_nearest
 from scipy.linalg import cholesky, solve_triangular
 
 from einstein_compact_local_refinement import fixed_momenta
-from einstein_compact_master_momentum import compact_master_reference, compact_spline_amplitudes
+from einstein_compact_master_momentum import compact_master_reference, compact_phase_profiles, compact_spline_amplitudes
 from einstein_compact_time_link import lapse_tensor, shift_columns
 from einstein_multiplier_precision import canonical_rows, exact_matrix_product, smearing_lifts
 
@@ -237,13 +237,17 @@ class Face:
     embedding: object
     displacement: object
     momentum: object
+    master_rates: dict | None = None
+    master_projection_error: dict | None = None
 
 
-def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff):
+def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
+                  compare_master=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_knots = spline_knots(edges, 4, 0)
     base_count = 4*(len(metric_knots)-5)
+    master_rates, master_error = None, None
     if inner:
         displacement_knots = spline_knots(packet_edges[:-1], 4, 3)
         momentum_knots = spline_knots(edges[:-1], 4, 1)
@@ -365,7 +369,42 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             f,df = spline_jet(momentum_knots,s,4,1,drop=2)
             p_samples.append(compact_spline_amplitudes(s, mp.fdot(f,fixed_momentum), mp.fdot(df,fixed_momentum)))
         momentum = product(load,matrix(np.asarray(p_samples,dtype=object).T.ravel()))
-    return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum)
+        if compare_master:
+            master_rates, master_error = project_master_rates(
+                radius, roots, normalized, normalized_gram, displacement_knots, coefficient,
+                momentum_knots, fixed_momentum)
+    return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
+                master_rates,master_error)
+
+
+def project_master_rates(radius, roots, normalized, gram, displacement_knots, displacement,
+                         momentum_knots, momentum):
+    """Evaluate continuum equations on both the fixed spline data and the smooth target."""
+    analytic = compact_phase_profiles()
+    samples = {'spline': [], 'spline_adm': [], 'smooth': []}
+    for r in radius:
+        s = r*r
+        f, df, ddf = (mp.fdot(jet,momentum)
+                      for jet in spline_jet(momentum_knots,s,4,2,drop=2))
+        g, dg, ddg, dddg = (mp.fdot(jet,displacement)
+                            for jet in spline_jet(displacement_knots,s,4,3,drop=4))
+        qdot = compact_spline_amplitudes(s,8*f/3,8*df/3,8*ddf/3)
+        pdot = compact_spline_amplitudes(s,3*(14*dg+4*s*ddg)/8,3*(18*ddg+4*s*dddg)/8)
+        # Restore the analytic shift in the DeWitt velocity and the lapse in
+        # the Euler derivative of the unreduced spatial action.
+        shift = mp.mpf(8)/3*shift_columns(s,s*f,f+s*df,-(3*f+s*df),-(4*df+s*ddf))[:4]
+        lapse = lapse_tensor(s,(3*g+s*dg)/16,(4*dg+s*ddg)/16,(5*ddg+s*dddg)/16)
+        samples['spline'].append((qdot,pdot))
+        samples['spline_adm'].append((np.asarray(qdot)+shift,np.asarray(pdot)+lapse))
+        samples['smooth'].append(analytic(r)[2:])
+    gram_inverse = inverse(gram)
+    rates, errors = {}, {}
+    for name, values in samples.items():
+        targets = matrix(np.asarray(values,dtype=object).transpose(2,0,1).reshape(-1,2)*roots[:,None])
+        rates[name] = product(gram_inverse,product(normalized.T,targets))
+        residual = product(normalized,rates[name])-targets
+        errors[name] = [mp.norm(residual[:,i])/mp.norm(targets[:,i]) for i in (0,1)]
+    return rates, errors
 
 
 def stack(*blocks):
@@ -400,6 +439,7 @@ class Link:
     phase: object
     shear: object
     drift_parts: tuple = ()
+    master_rates: dict | None = None
 
 
 def projected_face_terms(full_basis, faces, blocks):
@@ -537,13 +577,20 @@ def assemble_link(faces, primary_cutoff, trace_rows=False):
     parts = (action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
                            kin_inverse,mixed,shift_seed,n,nq,shift_count,p_slots,shift_slots)
              if trace_rows else ())
+    rates = None
+    if faces[0].master_rates:
+        rates = {}
+        for name, derivatives in faces[0].master_rates.items():
+            body = product(tangent[:faces[0].mass.rows,:].T,derivatives)
+            target = mp.zeros(n,2)
+            target[:count,0:1], target[p_slots,1:2] = body[:,0:1],body[:,1:2]
+            rates[name] = target
     return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
-                primary,frames,nq+count,phase,shear,parts)
+                primary,frames,nq+count,phase,shear,parts,rates)
 
 
-def trace_preservation_row(rows, histories, resolved, remainder, new, derivative,
-                           state, flow, drift_parts, push, pull):
-    """Trace a rank-one added constraint before rescaling its singular value."""
+def preservation_parent(rows, resolved, remainder, new, state):
+    """Recover the multiplier-annihilating parent of an oriented raw row."""
     if product(new,state)[0] < 0:
         new = -new
     left = product(remainder,new.T)
@@ -551,6 +598,13 @@ def trace_preservation_row(rows, histories, resolved, remainder, new, derivative
     parent_coeff = left.T-product(product(left.T,resolved.T),resolved)
     parent = product(parent_coeff,rows)
     raw = product(left.T,remainder)
+    return parent_coeff,parent,raw,new
+
+
+def trace_preservation_row(rows, histories, resolved, remainder, new, derivative,
+                           state, flow, drift_parts, push, pull):
+    """Trace a rank-one added constraint before rescaling its singular value."""
+    parent_coeff,parent,raw,new = preservation_parent(rows,resolved,remainder,new,state)
     raw_signed = product(raw,state)[0]
     raw_row_norm = mp.norm(raw)
     projected_state = state-product(rows.T,product(rows,state))
@@ -582,6 +636,26 @@ def trace_preservation_row(rows, histories, resolved, remainder, new, derivative
     return result, dict(parent=parent_native,raw=product(raw,pull),
                         state=product(push,state),
                         **{key:product(row,pull) for key,row in pieces.items()})
+
+
+def compare_master_rates(parent, raw, rows, initial, state, rates, drift, flow):
+    """Contract independent derivatives before imposing the inherited equations."""
+    derivative = product(drift,state)
+    inherited = product(drift,product(rows.T,product(rows,state)))
+    stringify = lambda x: mp.nstr(x,16)
+    raw_signed = product(raw,state)[0]
+    correction = -product(parent,inherited)[0]
+    data = dict(raw=stringify(raw_signed), inherited_subtraction=stringify(correction))
+    for name, reference in rates.items():
+        difference = derivative-reference
+        physical_difference = difference-product(flow,product(flow.T,difference))
+        continuum = product(parent,reference)[0]
+        mismatch = product(parent,difference)[0]
+        data[name] = dict(continuum=stringify(continuum), difference=stringify(mismatch),
+                          reconstruction=stringify(abs(raw_signed-continuum-mismatch-correction)),
+                          primary_defect=stringify(mp.norm(product(initial,reference))),
+                          difference_mod_multipliers=stringify(mp.norm(physical_difference)/mp.norm(reference)))
+    return data
 
 
 def common_tangent_trace(average, inner, inherited_average, inherited_inner, inner_pull, cutoff):
@@ -618,9 +692,14 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
     charge_map = rows[:,slots]
     orthogonal = row_span(charge_map.T,primary_cutoff)[0].T
     restricted = product(orthogonal.T,charge_map)
-    coeff = product(restricted.T,product(inverse(product(restricted,restricted.T)),
-                                        product(orthogonal.T,product(-rows,phase[:,1:2]))))
-    phase[slots,1:2] += coeff
+    charge_completion = product(restricted.T,product(inverse(product(restricted,restricted.T)),orthogonal.T))
+    phase[slots,1:2] -= product(charge_completion,product(rows,phase[:,1:2]))
+    references = {}
+    if link.master_rates:
+        for reference_name, target in link.master_rates.items():
+            reference = product(pull,target)
+            reference[slots,:] -= product(charge_completion,product(rows,reference))
+            references[reference_name] = reference
     histories = [rows]
     diagnostics, traces = [], {}
     stringify = lambda x: mp.nstr(x,16)
@@ -633,15 +712,21 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
         remainder = derivative-product(resolved.T,product(resolved,derivative))
         remainder -= product(product(remainder,rows.T),rows)
         new, r_drop, r_keep = row_span(remainder,row_cutoff)
-        trace = None
+        trace, comparison = None, None
         if new.rows:
             new -= product(product(new,rows.T),rows)
             new = product(whitener(product(new,new.T)).T,new)
-            if link.drift_parts and stage in (5,6) and new.rows == 1:
-                component = 1 if stage == 5 else 0
-                trace, traces[stage] = trace_preservation_row(
-                    rows,histories,resolved,remainder,new,derivative,phase[:,component:component+1],
-                    flow,link.drift_parts,push,pull)
+            if (link.drift_parts or references) and stage in (5,6) and new.rows == 1:
+                component, rate_component = (1,0) if stage == 5 else (0,1)
+                state = phase[:,component:component+1]
+                if link.drift_parts:
+                    trace, traces[stage] = trace_preservation_row(
+                        rows,histories,resolved,remainder,new,derivative,state,
+                        flow,link.drift_parts,push,pull)
+                if references:
+                    _,parent,raw,_ = preservation_parent(rows,resolved,remainder,new,state)
+                    rates = {name:target[:,rate_component:rate_component+1] for name,target in references.items()}
+                    comparison = compare_master_rates(parent,raw,rows,histories[0],state,rates,drift,flow)
             rows = stack(rows,new)
             derivative = stack(derivative,apply_drift(new))
             mapping = stack(mapping,apply_flow(new))
@@ -654,6 +739,8 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
                      multiplier_gap=[stringify(m_drop),stringify(m_keep)])
         if link.drift_parts and stage in (5,6):
             entry['trace'] = trace
+        if references and stage in (5,6):
+            entry['master_comparison'] = comparison
         diagnostics.append(entry)
         print(f"{name} {json.dumps(entry)}",flush=True)
     return histories,diagnostics,traces
@@ -674,7 +761,8 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
         nodes,weights,tests,shift_count,outer = shell_cache[key]
         packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
         packet_edges = sorted({*edges,*packet})
-        inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,mp.mpf(args.chart_cutoff))
+        inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
+                              mp.mpf(args.chart_cutoff),args.compare_master)
         link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows)
         data,histories,traces = {},[],[]
         for gauge in ('average','inner'):
@@ -685,6 +773,10 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
         data['gauge_span'] = [mp.nstr(mp.norm(a-product(product(a,b.T),b)),12)
                               for a,b in zip(*histories)]
         print(f"common-frame gauge span defects={data['gauge_span']}",flush=True)
+        if args.compare_master:
+            data['master_projection_error'] = {
+                name:[mp.nstr(value,16) for value in errors]
+                for name,errors in inner.master_projection_error.items()}
         if args.trace_rows:
             difference = link.hamiltonian_drift-sum(
                 (part for _,part in link.drift_parts),mp.zeros(link.identity.rows))
@@ -719,6 +811,8 @@ def main():
     parser.add_argument('--row-cutoff',default='1e-6')
     parser.add_argument('--trace-rows',action='store_true',
                         help='Trace the stage-5 momentum and stage-6 displacement preservation rows')
+    parser.add_argument('--compare-master',action='store_true',
+                        help='Contract independent continuum time derivatives with the preservation parents')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:

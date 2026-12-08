@@ -28,6 +28,8 @@ The two-face ADM link includes the compact displacement refinement, the proper s
 
 The direct ADM term trace places the stage-5 momentum residual in the bulk kinetic term and the stage-6 displacement residual in the bulk spatial term. The explicit shift and boundary contributions have negligible contractions on these compact states. From 32 to 64 panels on the five-cell reference, the unnormalized residuals fall by factors of 1.37 and 4.97, respectively. The full unnormalized sequences vary nonmonotonically. Terminal closure and the continuum residual remain open. [ADM term trace](docs/roadmap/02c_adm_constraint_closure.md#adm-terms-in-the-stage-5-and-stage-6-preservation-equations)
 
+Independent evolution of the fixed momentum spline reproduces the stage-5 residual. At stage 6 the continuum master acceleration and the analytic lapse term nearly cancel on the preservation row. Their sum reproduces the ADM residual. The next comparison will add the missing compact lapse smearings to the constraint test space and check whether the same master and boundary data remain admissible. [Independent master evolution](docs/roadmap/02c_adm_constraint_closure.md#independent-master-evolution-at-stages-5-and-6)
+
 ## What we learned
 
 - Mutual-information distances, diffusion metrics, and dynamical propagation can disagree for the same vacuum. The nearest-neighbor Bell-pair grid has isotropic diffusion and an orientation-dependent entropy density.

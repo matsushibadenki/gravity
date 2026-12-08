@@ -662,8 +662,6 @@ The six Hamiltonian terms reconstruct the full drift with relative error below $
 
 At 32 panels in the common tangent space, the total unit covectors agree within $1.2\times10^{-32}$ at stage 5 and $3.6\times10^{-33}$ at stage 6. At 64 panels these differences are $6.65\times10^{-31}$ and $1.47\times10^{-30}$. At stage 6 the bulk and boundary spatial covectors differ between gauges by opposing terms of norm $9.44\times10^{-9}$ at 32 panels and $3.24\times10^{-10}$ at 64 panels, in units of the total row norm. Their differences cancel in the spatial sum to working precision.
 
-For the next continuum check, apply the two reconstructed parent rows to the same independent master evolution used for the initial-data benchmark, $\dot\Psi=8P/3$ and $\dot P=3(\partial_r^2-6/r^2)\Psi/8$. Use the same lapse restriction and boundary-charge convention on these independently lifted derivatives. Measure separately the parent contraction of the continuum lift and the contraction of the difference between the ADM drift and that lift. This tests whether the observed residuals arise in the finite representation or survive on the continuum derivative.
-
 ```sh
 OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
   --cells 5 --panels 4 8 16 32 64 --orders 20 --digits 35 --trace-rows --output TERM_TRACE.json
@@ -672,6 +670,40 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
 ```
 
 For the independent four-cell reference, use its archive with `--cells 4 --panels 4 8 16 32`. Each packet-panel sweep keeps the physical momentum spline on that reference mesh fixed.
+
+### Independent master evolution at stages 5 and 6
+
+Use the original source-free link, fixed half-width $1/8$, and fixed physical momentum spline on each reference mesh. Evaluate the continuum master evolution
+
+$$\dot\Psi=\frac83P,\qquad \dot P=\frac38\left(\partial_r^2-\frac6{r^2}\right)\Psi$$
+
+on the fitted initial splines and independently on the analytic smooth packet. On the fitted data, use piecewise derivatives of the same $P_h$ and $\Psi_h$ that initialize the link. The $C^1$ and $C^3$ zero extensions make these derivative formulas valid as distributions without delta terms. Reconstruct the four tensor components of the metric velocity and momentum derivative. Compute their weighted least-squares projections in the existing inner-face tensor chart with the outer targets zero. Report the relative projection errors before applying the lapse restriction. Use the same lapse pullback and complete only the boundary charges. Evaluate the remaining primary defect independently of the preservation test.
+
+Write $T$ for a lifted continuum derivative evaluated on the indicated state, $L$ for the recovered multiplier-annihilating parent, and $C$ for the inherited orthonormal rows. The direct signed preservation residual is
+
+$$L D(1-C^\mathsf{T}C)z = LT + L(Dz-T) - L D C^\mathsf{T}Cz.$$
+
+Use the momentum-only lift for stage 5 and the displacement-only lift for stage 6. The first term measures the independent reference on the parent, the second is the ADM difference against that same reference, and the third keeps the effect of the inherited state projection explicit. Test the reference on the parent before any projection onto the inherited constraint surface. Also report the difference of the derivative vectors modulo the allowed primary multiplier flow. The fitted-spline comparison keeps the input data fixed. The analytic packet comparison additionally contains the change in the initial data.
+
+The matched ADM reference adds the analytic shift gradient to the master metric velocity using $u=\dot\Psi/r$ and $v=-(r\dot\Psi'+3\dot\Psi)/(2r^3)$. The unreduced spatial Euler derivative adds the Hessian-minus-Laplacian tensor of $n=(\Psi'+3\Psi/r)/32$ to the master momentum derivative. Here primes mean derivatives in $r$. Evaluate both companions from the same initial splines before applying the tensor projection and the existing lapse restriction. Their contribution to $LT$ is the difference of the two matched-reference contractions. No new constraints enter this comparison.
+
+The stage-5 parent gives the same residual on the independently evaluated velocity of the fixed momentum spline. At 32 panels on the five-cell mesh, both contractions are $4.08044544\times10^{-6}$. The vector difference modulo the primary multiplier flow is $2.94\times10^{-27}$ relative to the reference in the average gauge. The inherited equations can therefore test the exact master velocity of the chosen finite packet. Changing the approximation to the smooth initial state is a separate test.
+
+At stage 6 on that mesh, the pure master acceleration gives a parent contraction of $0.4231598253$. Its difference from the raw ADM term is $-0.4224484907$. The analytic lapse tensor contributes the same difference and brings the reference contraction to $7.11334567\times10^{-4}$. With this contribution the primary defect falls from $0.1220$ to $1.78\times10^{-28}$ and the relative vector difference modulo the primary multipliers falls from $0.9982$ to $1.33\times10^{-22}$. These values are in the average gauge. The analytic lapse contribution survives the present lapse restriction. This identifies the term in the finite link responsible for the large cancellation.
+
+| Packet panels on five cells | Stage-5 continuum velocity and raw ADM residual | Stage-6 continuum acceleration | Stage-6 lapse contribution | Stage-6 sum and raw ADM residual |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | $4.08044544\times10^{-6}$ | $0.4231598253$ | $-0.4224484907$ | $7.11334567\times10^{-4}$ |
+| 64 | $2.97981251\times10^{-6}$ | $0.01959898003$ | $-0.01945594805$ | $1.43031976\times10^{-4}$ |
+
+The table uses the average gauge and the fixed initial splines. The inner gauge shows the same reproduction of its raw residuals. The inherited-state subtraction is at most $2.2\times10^{-22}$ in the finest case. At 32 panels the matched master tensor rates have weighted relative projection errors below $2.4\times10^{-35}$ before lapse reduction. In the same 32-panel calculation, changing from 35 digits and 20 Gauss points to 50 digits and 28 Gauss points preserves the displayed contractions. For the lapse-completed stage-6 derivative the relative vector difference drops to $3.95\times10^{-43}$ in the higher-precision comparison. At 64 panels it is $4.38\times10^{-21}$ at 35 digits. These tests leave the terminal closure and continuum limit of the finite constraint chain open.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 4 8 16 32 64 --orders 20 --digits 35 --compare-master --output MASTER_RATES.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 32 --orders 28 --digits 50 --compare-master --output MASTER_RATES_CONTROL.json
+```
 
 ### Relational tests for conformal structure and physical scale
 

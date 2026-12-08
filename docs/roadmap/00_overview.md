@@ -74,7 +74,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Resolve the stage-5 and stage-6 contributions of the ADM action and directly measure both gauge-local unnormalized preservation residuals at fixed compact momentum. [ADM term trace](02c_adm_constraint_closure.md#adm-terms-in-the-stage-5-and-stage-6-preservation-equations)
 
-🟠 [Next] Compare the parent-row contractions with the independently lifted continuum time derivatives to separate finite representation error from a surviving preservation defect. [ADM term trace](02c_adm_constraint_closure.md#adm-terms-in-the-stage-5-and-stage-6-preservation-equations)
+🟢 [Done] Evaluate independent master time derivatives on the fixed packet. The stage-5 residual is reproduced by the continuum velocity. At stage 6 the analytic lapse term accounts for the difference between the master acceleration and the existing ADM link. [Independent master evolution](02c_adm_constraint_closure.md#independent-master-evolution-at-stages-5-and-6)
+
+🟠 [Next] Include the compact analytic lapse smearing space in the same finite restriction. Check the lapse projection, seam charges, and representability of the fixed canonical data before rerunning both preservation chains. [Independent master evolution](02c_adm_constraint_closure.md#independent-master-evolution-at-stages-5-and-6)
 
 ## Established results
 

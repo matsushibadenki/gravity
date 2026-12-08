@@ -1,6 +1,11 @@
 import mpmath as mp
 
-from einstein_compact_link_precision import common_tangent_trace, product, trace_preservation_row
+from einstein_compact_link_precision import (
+    common_tangent_trace,
+    compare_master_rates,
+    product,
+    trace_preservation_row,
+)
 
 
 def test_preservation_trace_resolves_multipliers_and_inherited_rows():
@@ -38,3 +43,21 @@ def test_tangent_comparison_removes_inherited_components_and_a_common_row_scale(
     assert result['tangent_dimension'] == 1
     assert list(map(float,result['scales'])) == [3.,6.]
     assert set(map(float,result['defects'].values())) == {0.}
+
+
+def test_master_rate_comparison_keeps_inherited_and_multiplier_effects_separate():
+    eye = mp.eye(3)
+    inherited = eye[:1,:]
+    drift = mp.matrix([[2,0,5],[0,0,2],[0,0,0]])
+    state = mp.matrix([3,0,1])
+    reference = mp.matrix([7,0,0])
+    result = compare_master_rates(inherited,mp.matrix([[0,0,5]]),inherited,inherited,
+                                  state,{'spline':reference},drift,eye[:,1:2])
+
+    assert mp.mpf(result['raw']) == 5
+    assert mp.mpf(result['inherited_subtraction']) == -6
+    assert mp.mpf(result['spline']['continuum']) == 7
+    assert mp.mpf(result['spline']['difference']) == 4
+    assert mp.mpf(result['spline']['primary_defect']) == 7
+    assert mp.mpf(result['spline']['reconstruction']) == 0
+    assert mp.almosteq(mp.mpf(result['spline']['difference_mod_multipliers']),mp.mpf(4)/7)
