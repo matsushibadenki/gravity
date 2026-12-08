@@ -621,7 +621,7 @@ The physical primary ranks are 123 and 139 on the four- and five-cell reference 
 | 32 | $5.0480\times10^{-8}$ | $3.4523\times10^{-6}$ |
 | 64 | $1.1765\times10^{-8}$ | $6.6313\times10^{-8}$ |
 
-The stage-5 residual decreases along this five-cell sequence. The stage-6 residual peaks at 16 panels and then drops by a factor of about 52 from 32 to 64 panels. On the four-cell reference the 4-, 8- and 16-panel stage-5 residuals are $6.5362\times10^{-7}$, $9.0865\times10^{-7}$ and $2.2026\times10^{-7}$. The corresponding stage-6 residuals are $1.2912\times10^{-5}$, $3.4386\times10^{-6}$ and $5.3005\times10^{-5}$. These values describe normalized new rows in the common chart. For the five-cell 32-to-64 comparison the norms before normalizing the single new row decrease by factors of about 1.4 and 5.0 at stages 5 and 6, respectively. The finite refinement data leave terminal closure and the continuum residual open.
+The stage-5 residual decreases along this five-cell sequence. The stage-6 residual peaks at 16 panels and then drops by a factor of about 52 from 32 to 64 panels. On the four-cell reference the 4-, 8- and 16-panel stage-5 residuals are $6.5362\times10^{-7}$, $9.0865\times10^{-7}$ and $2.2026\times10^{-7}$. The corresponding stage-6 residuals are $1.2912\times10^{-5}$, $3.4386\times10^{-6}$ and $5.3005\times10^{-5}$. These values describe normalized new rows in the common chart. The direct unnormalized measurements below use the same finite constraint chains.
 
 ```sh
 OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
@@ -631,6 +631,47 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
 ```
 
 Use the four-cell archive with `--cells 4`. The JSON report gives the ranks, retained and discarded row bounds, the new and cumulative state residuals, and the gauge-span differences. The report records the physical momentum coefficients in hexadecimal so the two sweeps can be checked against each other.
+
+### ADM terms in the stage-5 and stage-6 preservation equations
+
+Use the same homogeneous link, $1/8$ collar half-width, fixed spline momentum and boundary-charge completion. Write $D$ for the canonical Hamiltonian drift, $F$ for the allowed multiplier flow and $C$ for the orthonormal rows inherited at the start of a stage. With $Y$ spanning the image of $CF$ in the row-index space, the unnormalized preservation equation is
+
+$$Rz=(1-Y^\mathsf{T}Y)CD(1-C^\mathsf{T}C)z.$$
+
+Measure $\|Rz\|$ directly on the momentum-only lift at stage 5 and the displacement-only lift at stage 6. For each retained rank-one row with unit right vector $n$, choose the sign so $nz\geq0$ and set $u=Rn^\mathsf{T}/\|Rn^\mathsf{T}\|$. This gives the unnormalized retained covector $u^\mathsf{T}R$ and its parent $L=u^\mathsf{T}(1-Y^\mathsf{T}Y)C$. Verify $LF=0$ at working precision and reconstruct $u^\mathsf{T}R$ from the projected contractions $LD_j(1-C^\mathsf{T}C)$. Grouping the coefficients of $L$ by the stage that added each inherited row gives a second reconstruction of the signed residual.
+
+Keep the same lapse tangent map $V$ and the same inverse $I$ on the range of the restricted kinetic matrix for all six terms. Split the spatial Hessian into the face integrals and the explicit embedding terms, pulled back through $V$. Split the zero-shift kinetic Hessian into face and corner pieces $W^\mathsf{T}K_jW$ with $W=VI$. Their sum is $I$ because $I(V^\mathsf{T}KV)I=I$. Split the projected shift cross block $M=M_{\rm bulk}+M_{\rm boundary}$ using the metric and embedding rows before the lapse pullback. Use $M_{\rm bulk}^\mathsf{T}IM_{\rm bulk}$ minus the original bare shift square for the bulk shift term. Assign the quadratic terms containing at least one $M_{\rm boundary}$ to the boundary shift contribution. Compare each drift contribution in the common canonical chart and evaluate its signed contraction on the corresponding state. These contributions depend on the specified action split and parent normalization.
+
+Report the norm of the raw residual vector on the packet in each gauge. A nonorthogonal frame change can alter this norm even on the same physical packet. For an additional covector comparison, transport both inherited row sets to the same canonical chart and restrict each term to the intersection of their tangent spaces. Compare the contributions there in units of the corresponding total restricted row norm. This leaves the direct $\|Rz\|$ measurements in their original gauge metrics.
+
+| Reference cells | Packet panels | Stage 5, average | Stage 5, inner | Stage 6, average | Stage 6, inner |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 4 | $6.55364\times10^{-6}$ | $6.55364\times10^{-6}$ | $4.82308\times10^{-4}$ | $4.82325\times10^{-4}$ |
+| 4 | 8 | $1.33776\times10^{-5}$ | $1.33776\times10^{-5}$ | $1.42089\times10^{-4}$ | $1.42092\times10^{-4}$ |
+| 4 | 16 | $5.07735\times10^{-6}$ | $5.07735\times10^{-6}$ | $4.03956\times10^{-3}$ | $4.03961\times10^{-3}$ |
+| 4 | 32 | $3.66461\times10^{-6}$ | $3.66461\times10^{-6}$ | $6.09314\times10^{-4}$ | $6.09315\times10^{-4}$ |
+| 5 | 4 | $7.00590\times10^{-6}$ | $7.00590\times10^{-6}$ | $5.41938\times10^{-4}$ | $5.41959\times10^{-4}$ |
+| 5 | 8 | $1.10999\times10^{-5}$ | $1.10999\times10^{-5}$ | $2.68598\times10^{-4}$ | $2.68603\times10^{-4}$ |
+| 5 | 16 | $5.00960\times10^{-6}$ | $5.00960\times10^{-6}$ | $3.12517\times10^{-3}$ | $3.12520\times10^{-3}$ |
+| 5 | 32 | $4.08045\times10^{-6}$ | $4.08045\times10^{-6}$ | $7.11335\times10^{-4}$ | $7.11336\times10^{-4}$ |
+| 5 | 64 | $2.97981\times10^{-6}$ | $2.97981\times10^{-6}$ | $1.43031976\times10^{-4}$ | $1.43031984\times10^{-4}$ |
+
+Both gauge-local raw residuals drop on the five-cell 32-to-64 comparison. The reduction factors are 1.37 for momentum and 4.97 for displacement. The unnormalized sequences are nonmonotone. In particular, the raw stage-6 residual is larger at 32 panels than at 4 panels, although the unit-row residual is smaller. The average-gauge stage-6 row norm grows from $206.046$ to $2156.916$ between 32 and 64 panels, accounting for the difference between the raw reduction factor and the normalized factor of about 52. At 32 panels, increasing precision from 35 to 50 digits and then increasing the Gauss order from 20 to 28 changes the reported raw residuals by at most $1.5\times10^{-16}$ in relative terms. Terminal closure and a zero continuum residual remain open.
+
+The six Hamiltonian terms reconstruct the full drift with relative error below $7.4\times10^{-34}$. The reconstructed preservation covectors differ from the direct ones by at most $1.6\times10^{-31}$ in norm. The stage-5 momentum contraction comes from the bulk kinetic action. The stage-6 displacement contraction comes from the bulk spatial action applied to the stage-5 parent component. In the average gauge at 32 panels on the five-cell reference, the stage-5 boundary kinetic covector has norm $1.06$, while its contraction on the compact momentum packet is below $2\times10^{-50}$ at 50 working digits. The corresponding stage-6 boundary spatial covector has norm $0.0111$ and a contraction below $3\times10^{-50}$ on the compact displacement. The boundary equations and shift constraints remain in the lapse and multiplier projections that determine both parents.
+
+At 32 panels in the common tangent space, the total unit covectors agree within $1.2\times10^{-32}$ at stage 5 and $3.6\times10^{-33}$ at stage 6. At 64 panels these differences are $6.65\times10^{-31}$ and $1.47\times10^{-30}$. At stage 6 the bulk and boundary spatial covectors differ between gauges by opposing terms of norm $9.44\times10^{-9}$ at 32 panels and $3.24\times10^{-10}$ at 64 panels, in units of the total row norm. Their differences cancel in the spatial sum to working precision.
+
+For the next continuum check, apply the two reconstructed parent rows to the same independent master evolution used for the initial-data benchmark, $\dot\Psi=8P/3$ and $\dot P=3(\partial_r^2-6/r^2)\Psi/8$. Use the same lapse restriction and boundary-charge convention on these independently lifted derivatives. Measure separately the parent contraction of the continuum lift and the contraction of the difference between the ADM drift and that lift. This tests whether the observed residuals arise in the finite representation or survive on the continuum derivative.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 4 8 16 32 64 --orders 20 --digits 35 --trace-rows --output TERM_TRACE.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 32 --orders 20 28 --digits 50 --trace-rows --output TERM_TRACE_CONTROL.json
+```
+
+For the independent four-cell reference, use its archive with `--cells 4 --panels 4 8 16 32`. Each packet-panel sweep keeps the physical momentum spline on that reference mesh fixed.
 
 ### Relational tests for conformal structure and physical scale
 

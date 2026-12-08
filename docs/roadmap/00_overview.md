@@ -72,7 +72,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Rebuild the refined link at multiprecision with rational spline knots. Resolve the primary and preservation ranks independently in both gauges and track the stage-5 and stage-6 residuals with the physical momentum fixed. [Multiprecision preservation](02c_adm_constraint_closure.md#multiprecision-assembly-and-preservation-of-the-refined-link)
 
-🟠 [Next] Trace the resolved stage-5 and stage-6 rows to their ADM terms and test the normalized and unnormalized residual scaling on the same compact data. [Multiprecision preservation](02c_adm_constraint_closure.md#multiprecision-assembly-and-preservation-of-the-refined-link)
+🟢 [Done] Resolve the stage-5 and stage-6 contributions of the ADM action and directly measure both gauge-local unnormalized preservation residuals at fixed compact momentum. [ADM term trace](02c_adm_constraint_closure.md#adm-terms-in-the-stage-5-and-stage-6-preservation-equations)
+
+🟠 [Next] Compare the parent-row contractions with the independently lifted continuum time derivatives to separate finite representation error from a surviving preservation defect. [ADM term trace](02c_adm_constraint_closure.md#adm-terms-in-the-stage-5-and-stage-6-preservation-equations)
 
 ## Established results
 

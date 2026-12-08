@@ -399,9 +399,63 @@ class Link:
     charge_start: int
     phase: object
     shear: object
+    drift_parts: tuple = ()
 
 
-def assemble_link(faces, primary_cutoff):
+def projected_face_terms(full_basis, faces, blocks):
+    """Pull back the face metric blocks and embedding terms separately."""
+    bulk = mp.zeros(full_basis.cols)
+    boundary = bulk.copy()
+    start = 0
+    for face, block in zip(faces, blocks):
+        size = face.mass.rows
+        end = start+size
+        basis = full_basis[start:end,:]
+        edge = full_basis[end:end+1,:]
+        bulk += product(basis.T,product(block[:size,:size],basis))
+        mixed = product(edge.T,product(block[size:,:size],basis))
+        boundary += mixed+mixed.T+block[size,size]*product(edge.T,edge)
+        start = end+1
+    return bulk,boundary
+
+
+def action_drifts(faces, tangent, momentum_to_velocity, masses, spatial, crosses,
+                  kinetic_inverse, mixed, shift_seed, n, nq, shift_count, p_slots, shift_slots):
+    """Partition the assembled Hessian while holding the lapse and kinetic maps fixed."""
+    boundary_cross = []
+    for cross in crosses:
+        face_cross = mp.zeros(cross.rows,shift_count)
+        embedding = cross.rows-1
+        face_cross[embedding:,:] = cross[embedding:,:]
+        boundary_cross.append(face_cross)
+    boundary_mixed = product(tangent.T,stack(*boundary_cross))
+    bulk_mixed = mixed-boundary_mixed
+    bulk_response = product(kinetic_inverse,bulk_mixed)
+    boundary_response = product(kinetic_inverse,boundary_mixed)
+    bulk_shift = product(bulk_mixed.T,bulk_response)-shift_seed
+    # Keep the mixed products with the boundary cross term that generates them.
+    boundary_shift = (product(boundary_mixed.T,bulk_response)
+                      +product(bulk_mixed.T,boundary_response)
+                      +product(boundary_mixed.T,boundary_response))
+    potentials = projected_face_terms(tangent,faces,spatial)
+    kinetics = projected_face_terms(momentum_to_velocity,faces,masses)
+    parts = []
+    for index, sector in enumerate(('bulk','boundary')):
+        for term, slots, block in (('spatial',slice(0,tangent.cols),potentials[index]),
+                                   ('kinetic',p_slots,kinetics[index])):
+            hessian = mp.zeros(n)
+            hessian[slots,slots] = block
+            parts.append((f'{sector}_{term}',canonical_rows(hessian,nq,shift_count)))
+        response = (bulk_response,boundary_response)[index]
+        square = (bulk_shift,boundary_shift)[index]
+        hessian = mp.zeros(n)
+        hessian[p_slots,shift_slots], hessian[shift_slots,p_slots] = -response,-response.T
+        hessian[shift_slots,shift_slots] = (square+square.T)/2
+        parts.append((f'{sector}_shift',canonical_rows(hessian,nq,shift_count)))
+    return tuple(parts)
+
+
+def assemble_link(faces, primary_cutoff, trace_rows=False):
     kappa = mp.mpf('.1')
     masses, lapses, crosses, spatial = [], [], [], []
     shift_count = faces[0].shift.cols
@@ -419,9 +473,10 @@ def assemble_link(faces, primary_cutoff):
     kin_inverse, kernel = kinetic_inverse(restricted)
     mixed = product(tangent.T,cross)
     kmixed = product(kin_inverse,mixed)
-    shift_square = product(mixed.T,kmixed)
+    shift_seed = mp.zeros(shift_count)
     for face in faces:
-        shift_square -= product(face.shift.T,product(face.mass,face.shift))
+        shift_seed += product(face.shift.T,product(face.mass,face.shift))
+    shift_square = product(mixed.T,kmixed)-shift_seed
     shift_square = (shift_square+shift_square.T)/2
     print(f"kinetic nullity={kernel.cols}, shift square={mp.nstr(mp.norm(shift_square),8)}", flush=True)
 
@@ -478,8 +533,73 @@ def assemble_link(faces, primary_cutoff):
     phase = mp.zeros(n,2)
     phase[:count,0:1] = product(tangent.T,stack(*displacement))
     phase[p_slots,1:2] = product(tangent.T,stack(*momentum))
-    return Link(identity,canonical_rows(hessian,nq,shift_count),canonical_rows(primary.T,nq,shift_count),
-                primary,frames,nq+count,phase,shear)
+    drift = canonical_rows(hessian,nq,shift_count)
+    parts = (action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
+                           kin_inverse,mixed,shift_seed,n,nq,shift_count,p_slots,shift_slots)
+             if trace_rows else ())
+    return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
+                primary,frames,nq+count,phase,shear,parts)
+
+
+def trace_preservation_row(rows, histories, resolved, remainder, new, derivative,
+                           state, flow, drift_parts, push, pull):
+    """Trace a rank-one added constraint before rescaling its singular value."""
+    if product(new,state)[0] < 0:
+        new = -new
+    left = product(remainder,new.T)
+    left /= mp.norm(left)
+    parent_coeff = left.T-product(product(left.T,resolved.T),resolved)
+    parent = product(parent_coeff,rows)
+    raw = product(left.T,remainder)
+    raw_signed = product(raw,state)[0]
+    raw_row_norm = mp.norm(raw)
+    projected_state = state-product(rows.T,product(rows,state))
+    parent_native = product(parent,pull)
+    pieces = {}
+    for name, drift in drift_parts:
+        contribution = product(product(parent_native,drift),push)
+        pieces[name] = contribution-product(product(contribution,rows.T),rows)
+    reconstructed = sum(pieces.values(),mp.zeros(1,rows.cols))
+    rate = product(derivative,projected_state)
+    start = 0
+    ancestors = {}
+    for level, history in enumerate(histories):
+        stop = history.rows
+        ancestors[level] = (mp.norm(parent_coeff[:,start:stop]),
+                            product(parent_coeff[:,start:stop],rate[start:stop,:])[0])
+        start = stop
+    report = dict(raw_norm=mp.norm(product(remainder,state)), raw_signed=raw_signed,
+                  row_norm=raw_row_norm, flow_defect=mp.norm(product(parent,flow)),
+                  reconstruction_defect=mp.norm(reconstructed-raw),
+                  alignment_defect=mp.norm(raw/raw_row_norm-new),
+                  ancestor_defect=abs(sum(value for _,value in ancestors.values())-raw_signed))
+    stringify = lambda x: mp.nstr(x,16)
+    result = {key:stringify(value) for key,value in report.items()}
+    result['terms'] = {key:dict(signed=stringify(product(row,state)[0]),
+                                norm=stringify(mp.norm(row))) for key,row in pieces.items()}
+    result['ancestors'] = {key:dict(weight=stringify(weight),signed=stringify(value))
+                           for key,(weight,value) in ancestors.items()}
+    return result, dict(parent=parent_native,raw=product(raw,pull),
+                        state=product(push,state),
+                        **{key:product(row,pull) for key,row in pieces.items()})
+
+
+def common_tangent_trace(average, inner, inherited_average, inherited_inner, inner_pull, cutoff):
+    """Compare representatives only on directions tangent to both inherited systems."""
+    shared_rows = row_span(stack(inherited_average,product(inherited_inner,inner_pull)),cutoff)[0]
+
+    def restrict(values):
+        return {key:value-product(product(value,shared_rows.T),shared_rows)
+                for key,value in values.items() if key not in ('state','parent')}
+
+    average_rows, inner_rows = restrict(average), restrict(inner)
+    average_scale, inner_scale = mp.norm(average_rows['raw']), mp.norm(inner_rows['raw'])
+    resolved = (average_scale > cutoff*mp.norm(average['raw'])
+                and inner_scale > cutoff*mp.norm(inner['raw']))
+    return dict(tangent_dimension=shared_rows.cols-shared_rows.rows,
+                scales=[mp.nstr(scale,16) for scale in (average_scale,inner_scale)],
+                defects={key:mp.nstr(mp.norm(row/average_scale-inner_rows[key]/inner_scale),16)
+                         for key,row in average_rows.items()} if resolved else None)
 
 
 def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
@@ -502,7 +622,7 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
                                         product(orthogonal.T,product(-rows,phase[:,1:2]))))
     phase[slots,1:2] += coeff
     histories = [rows]
-    diagnostics = []
+    diagnostics, traces = [], {}
     stringify = lambda x: mp.nstr(x,16)
     print(f"{name} primary residual={[stringify(mp.norm(product(rows,phase[:,k:k+1]))) for k in range(2)]}",
           flush=True)
@@ -513,9 +633,15 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
         remainder = derivative-product(resolved.T,product(resolved,derivative))
         remainder -= product(product(remainder,rows.T),rows)
         new, r_drop, r_keep = row_span(remainder,row_cutoff)
+        trace = None
         if new.rows:
             new -= product(product(new,rows.T),rows)
             new = product(whitener(product(new,new.T)).T,new)
+            if link.drift_parts and stage in (5,6) and new.rows == 1:
+                component = 1 if stage == 5 else 0
+                trace, traces[stage] = trace_preservation_row(
+                    rows,histories,resolved,remainder,new,derivative,phase[:,component:component+1],
+                    flow,link.drift_parts,push,pull)
             rows = stack(rows,new)
             derivative = stack(derivative,apply_drift(new))
             mapping = stack(mapping,apply_flow(new))
@@ -526,9 +652,11 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
                      added_qp=added, total_qp=total,
                      rows_gap=[stringify(r_drop),stringify(r_keep)],
                      multiplier_gap=[stringify(m_drop),stringify(m_keep)])
+        if link.drift_parts and stage in (5,6):
+            entry['trace'] = trace
         diagnostics.append(entry)
         print(f"{name} {json.dumps(entry)}",flush=True)
-    return histories,diagnostics
+    return histories,diagnostics,traces
 
 
 def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
@@ -547,15 +675,33 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
         packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
         packet_edges = sorted({*edges,*packet})
         inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,mp.mpf(args.chart_cutoff))
-        link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff))
-        data,histories = {},[]
+        link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows)
+        data,histories,traces = {},[],[]
         for gauge in ('average','inner'):
-            history, data[gauge] = preservation(link,gauge,mp.mpf(args.primary_cutoff),
-                                                 mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
+            history, data[gauge], trace = preservation(link,gauge,mp.mpf(args.primary_cutoff),
+                                                        mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
             histories.append(history)
+            traces.append(trace)
         data['gauge_span'] = [mp.nstr(mp.norm(a-product(product(a,b.T),b)),12)
                               for a,b in zip(*histories)]
         print(f"common-frame gauge span defects={data['gauge_span']}",flush=True)
+        if args.trace_rows:
+            difference = link.hamiltonian_drift-sum(
+                (part for _,part in link.drift_parts),mp.zeros(link.identity.rows))
+            data['action_reconstruction_relative'] = mp.nstr(
+                mp.norm(difference)/mp.norm(link.hamiltonian_drift),16)
+            average, inner = traces
+            data['common_trace_defects'] = {
+                stage:{key:mp.nstr(mp.norm(value-inner[stage][key]),16)
+                       for key,value in average[stage].items()}
+                for stage in average.keys() & inner.keys()}
+            data['common_tangent_trace'] = {
+                stage:common_tangent_trace(average[stage],inner[stage],histories[0][stage-1],
+                                           histories[1][stage-1],link.identity+link.shear,
+                                           mp.mpf(args.primary_cutoff))
+                for stage in average.keys() & inner.keys()}
+            print(f"transported trace defects={data['common_trace_defects']}",flush=True)
+            print(f"common tangent trace={data['common_tangent_trace']}",flush=True)
         return dict(cells=len(edges)-1,panels=panels,order=order,digits=digits,
                     physical_primary_rank=link.primary.rows,**data)
 
@@ -571,6 +717,8 @@ def main():
     parser.add_argument('--primary-cutoff',default='1e-10')
     parser.add_argument('--multiplier-cutoff',default='1e-8')
     parser.add_argument('--row-cutoff',default='1e-6')
+    parser.add_argument('--trace-rows',action='store_true',
+                        help='Trace the stage-5 momentum and stage-6 displacement preservation rows')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
