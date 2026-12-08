@@ -544,6 +544,35 @@ The small same-state $\dot P$ and pairing differences identify the compact displ
 
 The continuum shift that brings the kinetic metric velocity to the master representative has tangential smearing proportional to $s f_h$ and radial smearing proportional to $-(3f_h+s f_h')$. For a generic $C^1$ quartic $f_h$, the tangential smearing can have degree five and the radial smearing can be only $C^0$ at the added knots. The production proper shift space is $C^1$ quartic on the coarser knot sequence. These distinct ranges motivate checking the kinetic velocity with the exact shift and with its discrete representation while keeping the initial momentum and the seam traces fixed.
 
+### Local displacement refinement and the range of the shift
+
+Keep the curvature collar half-width at $1/8$ and recover the charge-completed momentum $P_h$ independently from each gauge archive. Validate the recovered scalar coefficients against the archived projection and the finite primary rows. Keep $P_h$ fixed during displacement refinement. Insert successively finer knot sets only inside the original smooth support $[1/4,3/4]$, using a $C^3$ quartic displacement basis and the same zero extension at $r=5/6$. Fit the displacement in $L^2(dr)$ using field values alone. On a separate, doubled Gaussian rule, evaluate the force from the unreduced ADM spatial quadratic form against the eight compact master test metrics. Check those weak moments against the analytic master acceleration and compute the strong $L^2$ acceleration error independently. [Local refinement control](../../experiments/einstein_compact_local_refinement.py)
+
+| Panels across the packet | Relative $L^2$ error in $\dot P$ | Relative weak ADM error in $\dot P$ | Absolute pairing error at fixed $P_h$, five-cell momentum |
+| ---: | ---: | ---: | ---: |
+| 16 | $0.7318$ | $8.574\times10^{-3}$ | $1.775\times10^{-7}$ |
+| 32 | $0.2136$ | $1.086\times10^{-3}$ | $1.807\times10^{-8}$ |
+| 64 | $9.490\times10^{-3}$ | $3.646\times10^{-6}$ | $5.636\times10^{-11}$ |
+| 128 | $2.386\times10^{-3}$ | $1.060\times10^{-7}$ | $1.516\times10^{-12}$ |
+| 256 | $1.627\times10^{-4}$ | $2.19\times10^{-11}$ | $3.03\times10^{-16}$ |
+
+The same refined displacement space is obtained from the four- and five-cell knots once both include the midpoint. Both gauges recover the same force and pairing at the digits shown. The projected ADM and master moments agree to $3.4\times10^{-14}$ in relative norm with quadrature orders 24 and 32. The fixed-momentum pairing limits are $0.000482431757$ and $0.000482813295$, with signed differences of $-3.164\times10^{-6}$ and $-2.783\times10^{-6}$ from the original smooth phase-space pairing. This remaining error comes from the fixed momentum. The refinements test the spatial form with compact constraint solutions in the inner domain and leave the original ADM time-link matrices in the preservation comparison.
+
+For the kinetic check, fit the exact shift gradient in the positive tensor norm with weights $(1,12,2,12)r^2\,dr$ on both faces and impose zero seam and outer-wall shift values. With the original proper shift basis the best relative tensor residual is $0.7289$ and $0.7642$ for the four- and five-cell momenta in both gauges. A tangential degree-five $C^1$ basis and a radial quartic $C^0$ basis on the momentum knots represent the same gradients to below $2.1\times10^{-15}$. This is a trial-space calculation. The original resolved ADM kinetic response still has relative errors $0.002423$ and $0.003180$ on those same states.
+
+In the enriched shift space the gradient of the radial smearing can jump by a finite amount at a momentum knot. The radial metric velocity of the master representative has the opposite jump, since their jump terms are $\pm(32/3)s^3[f_h'']$. On the five-cell momentum the largest jump is $52.88$ before adding the shift and below $1.8\times10^{-15}$ afterward. Use this pair when building the updated time-link bilinear form. The local action should act on the combined continuous metric velocity and preserve the proper shift seam and wall traces.
+
+As a separate diagnostic, replay the original finite-chart spline pair through stage 8 with the frozen $10^{-8}$ multiplier cutoff. The double-precision replay retains the archived stage-zero and stage-one ranks and row spaces to $1.7\times10^{-13}$. Both meshes pass stage 2 with cumulative defects below $2.4\times10^{-15}$. The first visible momentum defects at stage 3 are $6.14\times10^{-10}$ and $1.20\times10^{-10}$. The new momentum row norms at stage 5 are $2.94\times10^{-6}$ and $2.83\times10^{-6}$, and the new metric norms at stage 6 are $8.44\times10^{-6}$ and $8.01\times10^{-6}$. Both gauges agree, and changing the multiplier threshold to $10^{-9}$ or $10^{-7}$ reproduces these row norms. The higher-stage test of the enriched phase data requires the enriched shift and compact displacement to be assembled in one ADM time-link operator.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_local_refinement.py ARCHIVE \
+  --inner-knots 0 1/3 1/2 2/3 5/6 1 --order 24 --panels 16 32 64 128 256
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_phase_audit.py ARCHIVE \
+  --stages 0 --replay-through 8
+```
+
+Use the five-cell archive from the compact spline phase benchmark and omit the midpoint $1/2$ for the four-cell archive.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

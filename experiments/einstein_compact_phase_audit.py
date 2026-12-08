@@ -276,6 +276,15 @@ def audit_history(history, observations, targets, references, drift, flow, poiss
                           f"tangency={fmt(np.linalg.norm(rows@velocity, axis=0))}, "
                           f"pairing={pairing:.12g}, pairing deviation={pairing-expected_pairing:.9g}"
                           f"{preserved}", flush=True)
+                    if name == "strong spline pair" and len(history) > 2:
+                        for step, preceding, current in zip(range(2, len(history)), history[1:], history[2:]):
+                            # Replay re-orthogonalizes the cumulative row basis. Resolve
+                            # new rows by projection, independent of their ordering.
+                            new_rows = current-(current@preceding.T)@preceding
+                            added_defect = np.linalg.norm(new_rows@phase, axis=0)
+                            print(f"Compact fixed spline pair ({label}) stage={step}: "
+                                  f"added defect={fmt(added_defect)}, "
+                                  f"cumulative defect={fmt(np.linalg.norm(current@phase, axis=0))}", flush=True)
         if stage == 0 and drift_parts:
             norm = np.linalg.norm(incident_defect)
             parts = [(name, np.vdot(incident_defect, unresolved.T@rows@block@fitted).real/norm)

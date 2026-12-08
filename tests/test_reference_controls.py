@@ -359,3 +359,26 @@ def test_compact_spline_momentum_projection_preserves_charge_resolvable_modes():
     assert rank == 1
     np.testing.assert_allclose(momentum, [.6, 0., 0.])
     np.testing.assert_allclose(error, .8)
+
+
+def test_compact_local_refinement_retains_the_velocity_jump_cancellation():
+    from scipy.interpolate import BSpline
+
+    from einstein_compact_local_refinement import displacement_sweep, shift_sweep, velocity_jumps
+    from einstein_compact_master_momentum import compact_spline_knots
+
+    edges = [0., 1/3, 1/2, 2/3, 5/6, 1.]
+    knots = compact_spline_knots(edges, 1)
+    coefficients = np.r_[np.linspace(-.2, .2, len(knots)-7), 0., 0.]
+    momentum = BSpline(knots, coefficients, 4, extrapolate=False)
+    master, shift = velocity_jumps(momentum)
+    assert np.linalg.norm(master) > .1
+    np.testing.assert_allclose(master+shift, 0., atol=1e-12)
+    production, matched = shift_sweep(edges, momentum, 12)
+    assert production[0] > .1
+    assert matched[0] < 1e-12
+
+    coarse, refined = displacement_sweep(edges, momentum, (16, 64), 12)
+    assert refined[3] < coarse[3]/20
+    assert refined[5] < 1e-11
+    assert abs(refined[7]) < abs(coarse[7])/20

@@ -66,7 +66,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Construct a compact strong-momentum spline lift for the smooth packet and satisfy the finite primary conditions by projecting its scalar coefficients and completing the boundary charges. Check both master time derivatives and the canonical pairing with the original weak-force fit and a compact displacement through the first preservation step. [Compact spline phase benchmark](02c_adm_constraint_closure.md#constraint-compatible-lift-of-the-smooth-master-momentum)
 
-🟠 [Next] Refine the compact displacement only within the packet support to improve its master acceleration and pairing with the independent momentum. Compare the continuum shift of the fitted momentum with the proper shift range before varying the test space. Use the same refined phase data when extending the homogeneous preservation chain. [Compact spline phase benchmark](02c_adm_constraint_closure.md#constraint-compatible-lift-of-the-smooth-master-momentum)
+🟢 [Done] Refine the compact displacement within the packet support at fixed momentum. Compare the master acceleration and pairing, and measure the shift residual in the production trial space and in a matched space. Replay the original finite-chart pair through stage 8. [Local displacement refinement](02c_adm_constraint_closure.md#local-displacement-refinement-and-the-range-of-the-shift)
+
+🟠 [Next] Assemble the locally refined displacement and matched proper shift together in the same ADM time-link system. Track the cancellation at internal knots and repeat the kinetic and later preservation tests with the enriched data in both gauges. [Local displacement refinement](02c_adm_constraint_closure.md#local-displacement-refinement-and-the-range-of-the-shift)
 
 ## Established results
 
