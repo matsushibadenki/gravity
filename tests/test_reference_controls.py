@@ -382,3 +382,35 @@ def test_compact_local_refinement_retains_the_velocity_jump_cancellation():
     assert refined[3] < coarse[3]/20
     assert refined[5] < 1e-11
     assert abs(refined[7]) < abs(coarse[7])/20
+
+
+def test_compact_adm_link_recovers_the_fixed_momentum_velocity_in_both_gauges():
+    from scipy.interpolate import BSpline
+
+    from einstein_compact_local_refinement import evaluate, radial_rule, weighted_fit
+    from einstein_compact_master_momentum import compact_spline_knots
+    from einstein_compact_time_link import (
+        assemble_face, assemble_link, gauge_diagnostics, matched_shift_splines, smearing_lifts, spline_space,
+    )
+
+    edges = [0., 1/3, 2/3, 5/6, 1.]
+    modes = spline_space(compact_spline_knots(edges, 1), 4, 2)
+    radius, weights = radial_rule(edges, 20)
+    coefficients = weighted_fit(evaluate(modes, radius**2), np.maximum(0., 1-(1.5*radius)**2)**3, weights)
+    momentum = BSpline(modes.t, modes.c@coefficients, 4, extrapolate=False)
+    shifts = matched_shift_splines(edges)
+    tests = smearing_lifts(3, rational_mesh=True)
+    count = tests.shift_count+sum(spline.c.shape[1] for spline in shifts)
+    displacement_edges = sorted({*edges, .25, .5, .75})
+    displacement = spline_space(compact_spline_knots(displacement_edges, 3), 4, 4)
+    faces = (assemble_face(edges, tests, displacement, momentum, shifts, count, 16,
+                           direct_mass=True, kinetic_lift=True, spatial_lift=True),
+             assemble_face([2-r for r in reversed(edges)], tests, None, None, (), count, 16,
+                           direct_mass=True))
+    link = assemble_link(faces)
+    assert np.linalg.norm(link.shift_square) < 1e-10
+    for gauge in ('average', 'inner'):
+        history, velocity_error, acceleration_error = gauge_diagnostics(link, faces, momentum, gauge)
+        assert len(history) == 9
+        assert np.linalg.norm(velocity_error) < 1e-9
+        assert np.linalg.norm(acceleration_error) < 1e-8

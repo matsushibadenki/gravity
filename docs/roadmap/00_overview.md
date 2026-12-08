@@ -68,7 +68,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Refine the compact displacement within the packet support at fixed momentum. Compare the master acceleration and pairing, and measure the shift residual in the production trial space and in a matched space. Replay the original finite-chart pair through stage 8. [Local displacement refinement](02c_adm_constraint_closure.md#local-displacement-refinement-and-the-range-of-the-shift)
 
-🟠 [Next] Assemble the locally refined displacement and matched proper shift together in the same ADM time-link system. Track the cancellation at internal knots and repeat the kinetic and later preservation tests with the enriched data in both gauges. [Local displacement refinement](02c_adm_constraint_closure.md#local-displacement-refinement-and-the-range-of-the-shift)
+🟢 [Done] Assemble the locally refined displacement, matched shift and spatial force lifts in one ADM time-link system. Recover the initial master derivatives and verify the knot-jump cancellation in both gauges on the resolved charts. [Unified ADM time link](02c_adm_constraint_closure.md#refined-displacement-and-shift-in-one-adm-time-link)
+
+🟠 [Next] Stabilize the fine-chart primary and preservation ranks and trace the surviving stage-5 and stage-6 rows. Keep the fixed momentum and the validated kinetic and spatial lifts in the comparison. [Unified ADM time link](02c_adm_constraint_closure.md#refined-displacement-and-shift-in-one-adm-time-link)
 
 ## Established results
 

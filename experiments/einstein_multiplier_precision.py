@@ -2063,7 +2063,7 @@ def compare_homogeneous_histories(reference_path, trial_path, offset, audit_fram
                   f"{np.linalg.norm(b - (b @ a.T) @ a, 2):.9g}")
 
 
-def replay_homogeneous_history(archive, frame, cutoff, max_stage):
+def replay_homogeneous_history(archive, frame, cutoff, max_stage, *, row_cutoff=1e-6):
     """Independently eliminate allowed multiplier velocities in double precision."""
     rows = archive[f"{frame}_rows_0"]
     drift = archive[f"{frame}_drift"]
@@ -2075,7 +2075,7 @@ def replay_homogeneous_history(archive, frame, cutoff, max_stage):
         residual = left[:, rank:].T @ (rows @ drift)
         residual -= (residual @ rows.T) @ rows
         _, singular, right = np.linalg.svd(residual, full_matrices=False)
-        new_rows = right[singular > 1e-6]
+        new_rows = right[singular > row_cutoff]
         if len(new_rows):
             rows = np.linalg.qr(np.vstack((rows, new_rows)).T, mode="reduced")[0].T
         history.append(rows)

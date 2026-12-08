@@ -181,18 +181,19 @@ def shift_sweep(edges, momentum, order):
         return (residual, relative_norm(space[0]@coefficients-exact[0], exact[0], weights),
                 relative_norm(space[2]@coefficients-exact[2], exact[2], weights))
 
-    def matched_space(degree, continuity, zero_modes):
-        bounds = np.array(edges[:-1])**2
-        knots = np.r_[[bounds[0]]*(degree+1), np.repeat(bounds[1:-1], degree-continuity),
-                      [bounds[-1]]*(degree+1)]
-        spline = spline_space(knots, degree, zero_modes)
-        return evaluate(spline, s), evaluate(spline, s, 1)
-
-    f_modes, df_modes = matched_space(5, 1, 2)
-    g_modes, dg_modes = matched_space(4, 0, 1)
+    tangent, radial = matched_shift_splines(edges)
+    f_modes, df_modes = (evaluate(tangent, s, j) for j in (0, 1))
+    g_modes, dg_modes = (evaluate(radial, s, j) for j in (0, 1))
     f_zero, g_zero = np.zeros_like(f_modes), np.zeros_like(g_modes)
     matched = (np.c_[f_modes, g_zero], np.c_[df_modes, g_zero], np.c_[f_zero, g_modes], np.c_[f_zero, dg_modes])
     return project(jets), project(matched)
+
+
+def matched_shift_splines(edges):
+    bounds = np.array(edges[:-1])**2
+    return tuple(spline_space(np.r_[[bounds[0]]*(degree+1), np.repeat(bounds[1:-1], degree-continuity),
+                                  [bounds[-1]]*(degree+1)], degree, zero_modes)
+                 for degree, continuity, zero_modes in ((5, 1, 2), (4, 0, 1)))
 
 
 def main():
