@@ -254,8 +254,11 @@ def test_paired_mode_prefixes_match_independent_purities():
         direct[1, column] = mixture_log_purity(
             weights, canonical @ cov @ canonical.transpose(0, 2, 1),
             (canonical @ mu[..., None])[..., 0], batch=7)
-    np.testing.assert_allclose(logs, direct, atol=3e-15, rtol=0)
-    np.testing.assert_allclose(increments, -np.diff(direct, axis=1), atol=3e-15, rtol=0)
+    # The independent polar factorization and different batch reductions each
+    # contribute rounding error. An increment subtracts two log purities.
+    log_roundoff = 32*np.spacing(np.max(np.abs(direct)))
+    np.testing.assert_allclose(logs, direct, atol=log_roundoff, rtol=0)
+    np.testing.assert_allclose(increments, -np.diff(direct, axis=1), atol=2*log_roundoff, rtol=0)
     assert abs(increments[1, -1]-increments[0, -1]) > 1e-4
 
 
