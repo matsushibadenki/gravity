@@ -990,6 +990,61 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
 
 Add `--smooth-initial --exact-smooth-lift --compare-master --trace-rows` to use the analytic packet and evaluate the later rows. Use the lower multiplier cutoff on the finest collar.
 
+### Initial charge preparation in the preservation chain
+
+Keep the same analytic compact packet, flat initial frames, charge anchor, and collar half-width $1/8$. Denote the bare analytic packet in the discrete ADM chart by $z_0$. Let $a$ insert the original initial charge vector and let $d$ be the subsequent affine primary projection correction. The prepared state is $z=z_0+a+d$. The two differences can be evaluated on the same time link without modifying its Hamiltonian or constraint rows.
+
+Let $L$ be the retained multiplier-annihilating preservation parent, $D$ the ADM drift, $C$ the orthonormal inherited rows, and $b$ their affine right side. Write $w$ for the independent smooth master derivative in the same chart. The oriented raw residual is
+
+$$
+r=Lw+L(Dz_0-w)+LDa+LDd-LDC^{\mathsf T}(Cz-b).
+$$
+
+This measures the contribution from the evolution of the initial projection separately from the imposed charge vector and from the remaining analytic-packet comparison. The parent annihilates the covered multiplier image to working precision. The last term is the subsequent inherited-row subtraction. With $R=LD(1-C^{\mathsf T}C)$ the three state contributions after that subtraction are $Rz_0+LDC^{\mathsf T}b$, $Ra$, and $Rd$. All quantities use the same oriented parent, including when the individual diagnostic states do not lie on the inherited affine surface.
+
+For the boost comparison, split the signed forcing of each retained mode using the same state vectors. For the oriented left singular direction $u$ of $C_1 F$, the terms are $-u^{\mathsf T}C_1Dz_0$, $-u^{\mathsf T}C_1Da$, and $-u^{\mathsf T}C_1Dd$. Test the reconstruction in both gauges, record the spectral gap at the multiplier cutoff, and compare the same mode as the radial grids change. Extend the collar sweep from four to eight panels with the weak mode retained.
+
+#### Stage-5 preparation and inherited-row contributions
+
+The independent smooth master velocity agrees with the bare ADM derivative on the stage-5 parent. The difference between the prepared ADM derivative and that master velocity comes from $LDd$ to the measured precision. The imposed charge term $LDa$ is negligible on this parent. The subsequent inherited-row subtraction removes most of the response to the preparation correction. For example, at 16 interior and two collar panels the unprojected response $LDd=1.07168\times10^{-6}$ becomes $Rd=5.35113\times10^{-9}$, about $0.53\%$ of the final residual. The bare packet evaluated with the inherited affine rows gives the remaining $1.00931\times10^{-6}$ at that resolution. The four-panel refinement at each interior resolution also reduces the raw residual compared with two panels. The finite-grid comparison does not establish a continuum rate.
+
+| Interior panels | Collar panels | Raw stage-5 residual | Preparation $LDd$ before inherited rows | Preparation $Rd$ after inherited rows | Bare packet after inherited rows |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 2 | $1.01466\times10^{-6}$ | $1.07168\times10^{-6}$ | $5.35113\times10^{-9}$ | $1.00931\times10^{-6}$ |
+| 16 | 4 | $2.37587\times10^{-8}$ | $2.39155\times10^{-8}$ | $5.95163\times10^{-11}$ | $2.36992\times10^{-8}$ |
+| 16 | 8 | $4.51131\times10^{-12}$ | $4.51138\times10^{-12}$ | $5.60059\times10^{-15}$ | $4.50571\times10^{-12}$ |
+| 32 | 2 | $1.70680\times10^{-6}$ | $9.49736\times10^{-5}$ | $1.81765\times10^{-9}$ | $1.70499\times10^{-6}$ |
+| 32 | 4 | $4.61799\times10^{-9}$ | $-2.15230\times10^{-8}$ | $-2.07828\times10^{-11}$ | $4.63877\times10^{-9}$ |
+
+The table uses the average-frame raw parent. The master acceleration reproduces the stage-6 residual on each gauge's parent. These contractions carry the local normalization of the parent and yield slightly different displayed magnitudes under changes of gauge. On the common inherited tangent the normalized total rows at both stages agree within $2.86\times10^{-35}$ on these links. The initial momentum preparation has no resolved contribution to the stage-6 displacement test. At 16 interior panels, the average-frame stage-6 residual decreases from $1.01708\times10^{-4}$ to $3.47437\times10^{-7}$ and then to $9.58248\times10^{-12}$ along the two-, four-, and eight-panel collar sequence. At a fixed four-panel collar, increasing from 16 to 32 interior panels gives a larger stage-6 residual, $2.11565\times10^{-6}$. The two refinements must be kept independent. The preservation chains still add a row at stage 8 on these grids.
+
+Resolve the inherited subtraction in the orthonormal row blocks added at each stage. At 32 interior and two collar panels the primary block contributes $-9.49322\times10^{-5}$ to the subtraction on $d$, cancelling most of its direct $LDd=9.49736\times10^{-5}$. The stage-3 block adds $-3.95447\times10^{-8}$ to that subtraction. On the bare packet the primary block contributes $+9.49322\times10^{-5}$ and stage 3 contributes $-9.09092\times10^{-5}$. Together with the bare derivative $-2.32032\times10^{-6}$ and the smaller stage-1 contribution, these terms give the bare packet's residual in the table. Both gauges reproduce these contributions. This identifies the first inherited block after the primary treatment that materially changes the stage-5 response on this grid.
+
+#### Weak boost multiplier on the refined collar
+
+The directly archived momentum has $\beta/\sigma=-0.00295500$ at 16 interior and eight collar panels, from $-0.00220547$ at four collar panels. The eight-panel weak singular value is $5.42853\times10^{-10}$, with oriented area response $0.0718600346$ per unit multiplier. The contribution to the inner boost rate is $+2.12346545\times10^{-4}$ and the sum of the other retained directions is $-2.12360852\times10^{-4}$. The total $-1.43076\times10^{-8}$ therefore measures a cancellation across retained directions. Both frame gauges reproduce this result at cutoffs $10^{-11}$ and $10^{-12}$, with discarded singular values below $10^{-30}$ at the boost extraction step. At 32 interior panels the eight-panel ratio is $-0.00295501$ and the total rate is $-1.37698\times10^{-8}$ at cutoff $10^{-11}$ in both gauges. The increase in the magnitude of the weak-mode ratio from four to eight collar panels occurs on both interior grids.
+
+The prepared smooth momentum contains a different weak forcing at the same initial charge vector. At 32 interior and two collar panels, its weak forcing splits into $-2.01571\times10^{-8}$ from the bare packet, $-6.93393\times10^{-11}$ from the imposed charge, and $+1.35516\times10^{-6}$ from the primary projection. It gives $\beta/\sigma=56.8949$. At 16 interior panels the smooth ratio along the two-, four-, and eight-panel collar sequence is $0.370946$, $0.0600211$, and $-0.00288738$. The final inner boost rate there is $-4.87362\times10^{-6}$ in both gauges. The smallest retained multiplier singular value through stage 8 on that grid exceeds $5.42\times10^{-10}$ and the largest discarded value is below $1.37\times10^{-29}$. The ratios and residuals measure different contractions of the prepared packet. The weak-mode limit remains open.
+
+#### Test of an independent preparation
+
+For an alternate initial state $z+\delta z$ at fixed $L,D,C,b$, the change in the stage-5 residual is $R\delta z$. A correction supported on the normal space of $C$ makes no change. If the alternate state preserves the inherited affine data, $C\delta z=0$ and the change is $LD\delta z$. This gives a check on the construction of alternate packets. Preserve the original charge vector and flat frames, fit the independent master momentum and its canonical pairing, and audit the master time derivative and weak-mode drive without using them as fit targets. Use both gauges with the same physical data and test the same retained ranks. Assess the stage-5 row on the resulting data before inferring a continuum obstruction.
+
+#### Reproduction
+
+Use the five-cell momentum archive value above, Gauss order 20 and 42 working digits. For the two- and four-panel collar set `--panels 16 32 --boundary-panels 2 4 --multiplier-cutoff 1e-10`.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py \
+  --momentum-hex="$momentum" --cells 5 --panels 16 --boundary-panels 8 \
+  --orders 20 --digits 42 --compact-lapse --compare-boundary --fixed-charge \
+  --charge-transport --boost-spectrum --smooth-initial --exact-smooth-lift \
+  --compare-master --trace-rows --multiplier-cutoff 1e-11 --multiplier-cutoff 1e-12 \
+  --output COLLAR_EIGHT_SMOOTH.json
+```
+
+Omit the four smooth-packet and tracing flags for the archived momentum. The JSON includes `master_comparison.preparation` on the stage-5 and stage-6 rows. Within it, `inherited_by_stage` resolves the orthogonal inherited-row blocks in preservation order, starting with the primary block. The signed forcing components are reported in `drive_parts` for each singular direction.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

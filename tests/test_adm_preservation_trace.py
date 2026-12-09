@@ -23,9 +23,30 @@ from einstein_compact_link_precision import (
     row_span,
     seam_charge_map,
     smooth_compact_jets,
+    trace_initial_preparation,
     trace_preservation_row,
 )
 from einstein_compact_master_momentum import compact_phase_profiles
+
+
+def test_preparation_trace_separates_initial_charge_from_projection():
+    with mp.workdps(45):
+        parent = mp.matrix([[1,0,0]])
+        raw = mp.matrix([[0,3,4]])
+        drift = mp.matrix([[2,3,4],[0,0,0],[0,0,0]])
+        trace = trace_initial_preparation(
+            parent,raw,parent,mp.matrix([4]),drift,mp.matrix([5,3,2]),
+            mp.matrix([1,2,1]),mp.matrix([1,2,0]),mp.matrix([7,0,0]),(1,))
+        assert mp.mpf(trace['master']) == 7
+        assert mp.mpf(trace['bare_derivative_gap']) == 1
+        assert mp.mpf(trace['initial_charge_rate']) == 4
+        assert mp.mpf(trace['initial_projection_rate']) == 15
+        assert mp.mpf(trace['inherited_subtraction']) == -2
+        assert mp.mpf(trace['bare_after_inherited']) == 14
+        assert mp.mpf(trace['charge_after_inherited']) == 4
+        assert mp.mpf(trace['projection_after_inherited']) == 7
+        assert list(map(mp.mpf,trace['inherited_by_stage'][0].values())) == [6,0,-8]
+        assert mp.mpf(trace['reconstruction']) == 0
 
 
 def test_preservation_trace_resolves_multipliers_and_inherited_rows():

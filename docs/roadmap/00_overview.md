@@ -88,7 +88,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Refine the boundary energy and area tests on the same mesh. Resolve the weak direction at the lower cutoff on the finest collar. Include the analytic compact packet and its lapse and shift tests and measure the affine corrections in both gauge sections. [Joint collar and smooth-packet verification](02c_adm_constraint_closure.md#joint-collar-refinement-of-the-energy-and-area-tests)
 
-🟠 [Next] Track the same weak mode on a finer collar and isolate the time derivative of the smooth momentum correction that preserves the original initial charges. Compare its stage-5 contribution and the stage-6 master projection as the interior and collar meshes are varied independently. [Joint collar and smooth-packet verification](02c_adm_constraint_closure.md#joint-collar-refinement-of-the-energy-and-area-tests)
+🟢 [Done] Split the weak-mode forcing and the stage-5 preservation residual into contributions from the bare master packet, the imposed charges, and the primary projection. Track the same weak direction at eight collar panels and compare the independent stage-6 master acceleration with the finite ADM residual. [Initial charge preparation](02c_adm_constraint_closure.md#initial-charge-preparation-in-the-preservation-chain)
+
+🟠 [Next] Identify the ADM equations behind the stage-3 contribution to the stage-5 residual. Test an independent smooth preparation at the same charges with the master derivatives and weak multiplier forcing held out from the fit. [Initial charge preparation](02c_adm_constraint_closure.md#initial-charge-preparation-in-the-preservation-chain)
 
 ## Established results
 

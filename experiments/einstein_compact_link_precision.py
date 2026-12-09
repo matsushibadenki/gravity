@@ -545,6 +545,7 @@ class Link:
     charge_levels: object = None
     primary_groups: tuple = ()
     dressed_primary: object = None
+    initial_seed: object = None
 
 
 def extend_lapse_span(baseline, compact, cutoff):
@@ -869,6 +870,49 @@ def compare_master_rates(parent, raw, rows, initial, state, rates, drift, flow, 
     return data
 
 
+def trace_initial_preparation(parent, raw, rows, offsets, drift, state, seed, bare, reference,
+                              history_sizes=()):
+    """Split the prepared state's preservation residual at fixed inherited rows."""
+    rate_row = product(parent,drift)
+    anchor = seed-bare
+    projection = state-seed
+    master = product(parent,reference)[0]
+    bare_gap = product(rate_row,bare)[0]-master
+    anchor_rate = product(rate_row,anchor)[0]
+    projection_rate = product(rate_row,projection)[0]
+    inherited = -product(rate_row,product(rows.T,product(rows,state)-offsets))[0]
+    affine = product(rate_row,product(rows.T,offsets))[0]
+    raw_residual = product(raw,state)[0]+affine
+    bare_residual = product(raw,bare)[0]+affine
+    anchor_residual = product(raw,anchor)[0]
+    projection_residual = product(raw,projection)[0]
+    stringify = lambda x: mp.nstr(x,16)
+    # The retained raw row already includes the homogeneous inherited projection.
+    data = dict(master=stringify(master), bare_derivative_gap=stringify(bare_gap),
+                initial_charge_rate=stringify(anchor_rate), initial_projection_rate=stringify(projection_rate),
+                initial_projection_velocity_norm=stringify(mp.norm(product(drift,projection))),
+                inherited_subtraction=stringify(inherited),
+                bare_after_inherited=stringify(bare_residual),
+                charge_after_inherited=stringify(anchor_residual),
+                projection_after_inherited=stringify(projection_residual),
+                split_defect=stringify(abs(raw_residual-mp.fsum((bare_residual,anchor_residual,
+                                                               projection_residual)))),
+                reconstruction=stringify(abs(raw_residual
+                                                -mp.fsum((master,bare_gap,anchor_rate,projection_rate,inherited)))))
+    if history_sizes:
+        weights = product(rate_row,rows.T)
+        defects = dict(bare=offsets-product(rows,bare), charge=-product(rows,anchor),
+                       projection=-product(rows,projection))
+        start = 0
+        stages = []
+        for stop in history_sizes:
+            stages.append({name:stringify(product(weights[:,start:stop],value[start:stop,:])[0])
+                           for name,value in defects.items()})
+            start = stop
+        data['inherited_by_stage'] = stages
+    return data
+
+
 def common_tangent_trace(average, inner, inherited_average, inherited_inner, inner_pull, cutoff):
     """Compare representatives only on directions tangent to both inherited systems."""
     shared_rows = row_span(stack(inherited_average,product(inherited_inner,inner_pull)),cutoff)[0]
@@ -968,7 +1012,7 @@ def fixed_charge_link(link, baseline, cutoff, initial_charges=None, project_init
         audit['active_master_velocity_norm'] = mp.nstr(mp.norm(product(link.master_field,active_velocity)),16)
     return replace(link,primary=primary,multiplier_flow=flow,hamiltonian_drift=drift,drift_parts=parts,
                    fixed_phase=phase,active_velocity=active_velocity,seam_observables=seam,
-                   dressed_primary=remaining),audit
+                   dressed_primary=remaining,initial_seed=initial_seed if project_initial else None),audit
 
 
 def affine_offsets(equations, rows, values):
@@ -1015,7 +1059,7 @@ def multiplier_modes(mapping, cutoff):
     return sigma,left,right
 
 
-def boost_multiplier_spectrum(link, rows, initial_rows, drift, flow, push, phase, cutoff):
+def boost_multiplier_spectrum(link, rows, initial_rows, drift, flow, push, pull, phase, cutoff):
     """Trace each resolved contribution to the oriented boost-rate difference."""
     mapping = product(rows,flow)
     sigma,left,right = multiplier_modes(mapping,cutoff)
@@ -1024,6 +1068,15 @@ def boost_multiplier_spectrum(link, rows, initial_rows, drift, flow, push, phase
     charges = native[link.charge_start:link.charge_start+6,:]
     boost = (charges[5:6,:]-charges[2:3,:])/2
     drive = -product(left.T,product(rows,product(drift,phase[:,1])))
+    drive_parts = {}
+    if link.initial_seed is not None:
+        # Apply the native ADM drift to the seed and preparation in the same gauge.
+        bare = link.phase[:,1]
+        anchor = link.initial_seed[:,1]-bare
+        correction = link.fixed_phase[:,1]-link.initial_seed[:,1]
+        source_rows = product(left.T,product(rows,pull))
+        for name,state in (('bare_packet',bare),('initial_charge',anchor),('initial_projection',correction)):
+            drive_parts[name] = -product(source_rows,product(link.hamiltonian_drift,state))
     primary = product(link.dressed_primary,native)
     group_end = initial_rows.rows
     modes = []
@@ -1048,6 +1101,9 @@ def boost_multiplier_spectrum(link, rows, initial_rows, drift, flow, push, phase
                           primary_norms={name:stringify(norm) for name,norm in groups.items()},
                           seam_per_unit=[stringify(sign*x) for x in seam[:,j]],
                           seam_contribution=[stringify(amplitude*x*sign) for x in seam[:,j]]))
+        if drive_parts:
+            modes[-1]['drive_parts'] = {name:stringify(sign*part[j]) for name,part in drive_parts.items()}
+            modes[-1]['drive_split_defect'] = stringify(abs(mp.fsum(part[j] for part in drive_parts.values())-drive[j]))
     return dict(modes=modes,orthogonality=stringify(mp.norm(product(right.T,right)-mp.eye(len(sigma)))),
                 spectral_defect=stringify(mp.norm(product(mapping,right)-product(left,mp.diag(sigma)))),
                 drive_norm=stringify(mp.norm(drive)),
@@ -1276,6 +1332,12 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
                     rates = {name:target[:,rate_component:rate_component+1] for name,target in references.items()}
                     comparison = compare_master_rates(parent,raw,rows,histories[0],state,rates,drift,flow,
                                                       offsets[:,component:component+1] if fixed else None)
+                    if link.initial_seed is not None:
+                        seed = product(pull,link.initial_seed[:,component])
+                        bare = product(pull,link.phase[:,component])
+                        comparison['preparation'] = trace_initial_preparation(
+                            parent,raw,rows,offsets[:,component:component+1],
+                            drift,state,seed,bare,rates['smooth'],tuple(history.rows for history in histories))
             rows = stack(rows,new)
             derivative = stack(derivative,apply_drift(new))
             mapping = stack(mapping,apply_flow(new))
@@ -1301,7 +1363,7 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
                                                          multiplier_cutoff)
             if trace_boost:
                 audit['spectrum'] = boost_multiplier_spectrum(
-                    link,previous_rows,histories[0],drift,flow,push,phase,multiplier_cutoff)
+                    link,previous_rows,histories[0],drift,flow,push,pull,phase,multiplier_cutoff)
             charge_probe.update(audit=audit,image=image,rows=previous_rows,charges=charges)
             print(f"{name} seam charge transport={audit}",flush=True)
         if link.drift_parts and stage in (5,6):

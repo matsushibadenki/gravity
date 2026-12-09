@@ -1,10 +1,11 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 9 December 2026
+Updated 10 December 2026
 
 ## Current research decision
 
-- 🟠 [Next] Continue the joint collar refinement with the same weak mode retained by a certified singular-value gap. Compute the smooth momentum correction at the original charge vector and trace its time derivative separately from the analytic packet. Test the resulting stage-5 residual and the stage-6 master projection under independent interior and collar refinement. [Joint collar and smooth-packet verification](docs/roadmap/02c_adm_constraint_closure.md#joint-collar-refinement-of-the-energy-and-area-tests)
+- 🟠 [Next] Trace the stage-3 inherited contribution to the stage-5 residual back to its ADM equations. Test a smooth preparation that preserves the same charges and earlier constraints across independent interior and collar refinements. Audit the weak boost forcing and master derivatives without fitting either response. [Initial charge preparation](docs/roadmap/02c_adm_constraint_closure.md#initial-charge-preparation-in-the-preservation-chain)
+- 🟢 [Done] Separate the analytic master packet, initial charges, and primary projection in the multiprecision preservation trace. Measure their contributions before and after the inherited-row subtraction in both gauges, and extend the weak-mode comparison to eight collar panels. [Initial charge preparation](docs/roadmap/02c_adm_constraint_closure.md#initial-charge-preparation-in-the-preservation-chain)
 - 🟢 [Done] Refine the radial tests for boundary energy and area together. Track the weak multiplier across the cutoff change and compare the smooth packet with the independent master derivatives at the same initial charges and flat frames. [Joint collar and smooth-packet verification](docs/roadmap/02c_adm_constraint_closure.md#joint-collar-refinement-of-the-energy-and-area-tests)
 - 🟢 [Done] Resolve the boost response into multiplier singular directions in both gauges. Use shifted radial knots and a same-dimension control to separate geometric area response from the packet forcing. Compare the later ADM contractions with the independent master evolution of the discrete splines. [Multiplier spectrum and master derivatives](docs/roadmap/02c_adm_constraint_closure.md#multiplier-directions-carrying-the-boost-response)
 - 🟢 [Done] Vary the radial panels and multiplier cutoff independently in the conserved charge sector. Trace the unnormalized stage-5 and stage-6 residuals to the ADM action in both gauges, including the affine right sides and the seam velocity correction. [Boost-rate convergence and term trace](docs/roadmap/02c_adm_constraint_closure.md#boost-charge-rates-and-adm-terms-with-conserved-charge-sums)
