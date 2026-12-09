@@ -1,6 +1,10 @@
+from types import SimpleNamespace
+
 import mpmath as mp
 
 from einstein_compact_link_precision import (
+    affine_offsets,
+    common_charge_comparison,
     common_tangent_trace,
     compare_master_rates,
     extend_lapse_span,
@@ -116,3 +120,35 @@ def test_null_seam_fit_resolves_only_the_reachable_charge_direction():
         assert rank == 1
         assert mp.norm(coefficient-mp.matrix([1,2])) < mp.mpf('1e-42')
         assert mp.norm(target-product(response,coefficient)-mp.matrix([3,0,0])) < mp.mpf('1e-42')
+
+
+def test_affine_preservation_inherits_the_fixed_charge_level():
+    charge = mp.matrix([[1,0]])
+    offset, defect = affine_offsets(2*charge,charge,mp.matrix([6]))
+    assert offset[0] == 3 and defect == 0
+    drift = mp.matrix([[2,1],[0,0]])
+    derivative = product(charge,drift)
+    inherited = product(derivative,charge.T)
+    new = derivative-product(inherited,charge)
+    rhs, defect = affine_offsets(new,new,-product(inherited,offset))
+    assert rhs[0] == -6 and defect == 0
+    assert product(new,mp.matrix([3,-6]))[0] == rhs[0]
+    _, incompatible = affine_offsets(mp.matrix([[0,0]]),mp.zeros(0,2),mp.matrix([2]))
+    assert incompatible == 2
+
+
+def test_common_charge_comparison_transports_covectors_and_affine_levels():
+    with mp.workdps(45):
+        eye = mp.eye(4)
+        shear = mp.zeros(4)
+        shear[2,0] = 2
+        link = SimpleNamespace(identity=eye,shear=shear,fixed_phase=mp.matrix([3,0,1,0]))
+        initial = eye[:1,:]
+        physical = mp.matrix([[1,0,0,0],[0,0,1,0]])
+        histories = [[initial]+[physical]*8,
+                     [initial]+[product(physical,eye-shear)]*8]
+        offsets = [[mp.matrix([3])]+[mp.matrix([3,5])]*8]*2
+        data = common_charge_comparison(link,histories,offsets,mp.mpf('1e-12'))
+        assert all(check['ranks']==[1,1] for check in data.values())
+        assert all(mp.mpf(check['span_defect']) < mp.mpf('1e-42') for check in data.values())
+        assert all(mp.mpf(check['offsets_difference']) < mp.mpf('1e-42') for check in data.values())

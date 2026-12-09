@@ -749,6 +749,47 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
   --compare-boundary --multiplier-cutoff 1e-9 --output LAPSE_CUTOFF_CONTROL.json
 ```
 
+### ADM preservation at the original boundary charges
+
+Keep the source-free link, half-width $1/8$, and the frozen five-cell momentum spline. Write $Cz+S\nu=0$ for the original primary equations, with $z$ the canonical state and $\nu$ the velocities in the shift-compatible kinetic kernel. Let $N$ inject those velocities into the canonical configuration rates. Resolve the seam-active part against the original equations at every state:
+
+$$\nu_*(z)=-S^+Cz,\qquad
+ C_*=(I-SS^+)C,\qquad D_*=D-NS^+C.$$
+
+Here $S^+$ is the inverse on the retained range. Both the oriented flux equations and the boundary charge equations enter $S$ with their original signs. The null velocities in $\ker S$ remain free. Remove the active $N\,\mathrm{im}\,S^\mathsf T$ component from the generator range $JC_*^\mathsf T$ so that its value comes from the seam equations. Verify the original seam observables with $\nu_*(z)$ on the canonical packet that carries the boundary charges of the original lapse space.
+
+Prescribe the original six charge values by adding $Ez=Q_{\mathrm{old}}$ to the inherited equations in both gauges. The prescribed levels supply affine right sides. The matrix of allowed multipliers comes from the reduced physical primary equations and the remaining null velocities. The fixed charge levels therefore constrain the multipliers through preservation. At each stage write the inherited orthonormal equations as $C_jz=h_j$ and put $A_j=(I-Y_j^\mathsf TY_j)C_jD_*$. Here $Y_j$ spans the resolved multiplier image in the row-index space. The next equations are
+
+$$ A_j(I-C_j^\mathsf TC_j)z=-A_j C_j^\mathsf T h_j.$$
+
+Transport the right side to the new orthonormal rows using the same induced row map. Report its component outside the retained image as an affine inconsistency. This separates loss of affine consistency from a residual of the chosen initial packet. Check the first tangent derivative of the charge independently by solving the allowed multiplier equations at the original packet.
+
+At stage 2 of the 64-panel run, form the subspace retained at $10^{-9}$ and subtract the subspace retained at $10^{-8}$ from the same multiplier map. Transport this direction to the common canonical coordinates and measure its metric, frame, momentum, charge and shift components, its overlap with the seam-active kinetic velocity, and its action on the geometric seam data.
+
+The corrected link has primary rank 138 with 137 free multiplier directions on the five-cell reference. At 8, 16 and 32 panels it reproduces the original momentum-lift seam vector within $2.38\times10^{-30}$, $1.15\times10^{-30}$ and $4.60\times10^{-31}$, respectively. The first derivative can satisfy the charge conditions. The selected initial momentum first gives a resolved preservation discrepancy at stage 2. The affine right sides themselves remain consistent to the numerical accuracy of the reduction through the eight recorded stages.
+
+| Packet panels | Stage-2 raw momentum residual | Stage-6 raw displacement residual | New rows per stage, stages 2–8 |
+| ---: | ---: | ---: | ---: |
+| 8 | $2.10152\times10^{-5}$ | $5.12522\times10^{-3}$ | 3 |
+| 16 | $1.43172\times10^{-5}$ | $7.49695\times10^{-3}$ | 3 |
+| 32 | $1.41383\times10^{-5}$ | $7.22693\times10^{-4}$ | 3 |
+| 64 | $8.89279\times10^{-6}$ | $3.03785\times10^{-3}$ | 3 |
+
+The 64-panel calculation uses 42 working digits. The momentum-lift seam error is $6.57\times10^{-40}$ and its unnormalized initial primary residual is $3.27\times10^{-39}$. The weak direction in the charge-completed control has a native metric component of norm $0.99463$ and a charge component of norm $0.10351$ for unit multiplier flow. Its overlap with the seam-active kinetic velocity is $0.17849$, and the norm of its geometric seam response is $0.10351$ in both gauges. The fixed-charge reduction has no stage-2 multiplier in the same cutoff band. Its ranks and displayed residuals are the same through stage 8 at both cutoffs. This identifies the seam coupling within the declared canonical metric.
+
+The table uses the average gauge and the original multiplier cutoff $10^{-8}$. Transport gauge covectors back to the underlying native chart and compare them on the tangent to both sets of initial affine equations. Subtract the common initial state before comparing the transported right sides so that the test uses the same charge levels.
+
+At 8 and 32 panels the recovered initial master velocity agrees with the independent continuum lift to relative $9.51\times10^{-29}$ and $7.51\times10^{-28}$, respectively, in both gauges. On the common initial tangent, the stage-2, stage-6 and stage-8 row ranks are 7, 19 and 25 on both meshes in both gauges. The row spans differ by at most $1.25\times10^{-28}$ and the affine offsets by at most $9.60\times10^{-33}$. The original lapse link with the same prescribed charges also rejects the momentum at stage 2 at both resolutions. Its raw residuals are $8.05346\times10^{-6}$ and $4.09751\times10^{-6}$, respectively. The result leaves open which combinations of the original charges can stay fixed under evolution.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 8 32 --orders 20 --digits 35 --compact-lapse --compare-boundary \
+  --compare-master --fixed-charge --compare-fixed-baseline --output FIXED_CHARGES.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 64 --orders 20 --digits 42 --compact-lapse --compare-boundary \
+  --compare-master --fixed-charge --multiplier-cutoff 1e-9 --output FIXED_CHARGES_CONTROL.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

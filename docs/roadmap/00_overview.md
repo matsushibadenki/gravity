@@ -78,7 +78,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Add the compact analytic lapse smearing space. Recover the master evolution in the lapse quotient and compare both preservation chains with free charge completion. A rank-one kinetic null response restores the original seam data in the initial-state equations. [Compact lapse completion](02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
 
-🟠 [Next] Retain the seam-active kinetic null response in the boundary Hamiltonian reduction and repeat preservation at fixed charges. [Compact lapse completion](02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
+🟢 [Done] Include the seam-active kinetic null velocity in the time link. Recover the original charge data and compare the affine preservation equations between gauges. The original and enlarged lapse links both give a stage-2 momentum residual when all six charges are prescribed. [Fixed-charge preservation](02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
+
+🟠 [Next] Trace the first rejecting row to the boundary charge equations and derive the charge transport law needed for a common initial-state evolution comparison. [Fixed-charge preservation](02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
 
 ## Established results
 

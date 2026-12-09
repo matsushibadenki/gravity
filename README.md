@@ -30,7 +30,9 @@ The direct ADM term trace places the stage-5 momentum residual in the bulk kinet
 
 Independent evolution of the fixed momentum spline reproduces the stage-5 residual. At stage 6 the continuum master acceleration and the analytic lapse term nearly cancel on the preservation row. Their sum reproduces the original ADM residual. [Independent master evolution](docs/roadmap/02c_adm_constraint_closure.md#independent-master-evolution-at-stages-5-and-6)
 
-Adding the compact lapse tests removes this lapse contribution and recovers the pure master acceleration on the fixed data. The free charge completions differ, and the stage-6 preservation residual still survives on the tested links. A rank-one kinetic null response restores the original boundary charges in the initial-state equations while preserving the master momentum and pairing. The next test keeps this response in the time link and compares evolution at fixed charges. [Compact lapse completion](docs/roadmap/02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
+Adding the compact lapse tests removes this lapse contribution and recovers the pure master acceleration on the fixed data. The free charge completions differ, and the stage-6 preservation residual still survives on the tested links. A rank-one kinetic null response restores the original boundary charges in the initial-state equations and preserves the master momentum and pairing. [Compact lapse completion](docs/roadmap/02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
+
+The time link now retains the seam-active null velocity through the boundary equations. The original charge levels and the initial master velocity are recovered in both gauges. Prescribing all six charges at every link gives a stage-2 momentum residual in both lapse prescriptions. The priority is to derive the charge transport conditions and determine which combinations can remain fixed under evolution. [Fixed-charge preservation](docs/roadmap/02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
 
 ## What we learned
 

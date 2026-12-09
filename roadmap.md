@@ -1,10 +1,11 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 8 December 2026
+Updated 9 December 2026
 
 ## Current research decision
 
-- 🟠 [Next] Keep the seam-active null direction of the kinetic matrix in the time-link reduction. Solve for it with the original boundary charges and the shift equations, then replay both preservation chains at the same seam data. Identify the weak 64-panel multiplier direction geometrically and repeat the rank checks at both cutoffs. [Compact lapse completion](docs/roadmap/02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
+- 🟠 [Next] Trace the first rejecting fixed-charge row to the time, tangential and boost charge equations. Derive which charge combinations can remain fixed and which must evolve with the seam flux, then replay the original and enlarged lapse links from the same initial charge vector. [Fixed-charge preservation](docs/roadmap/02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
+- 🟢 [Done] Include the seam-active kinetic null velocity in the time link. Restore the original boundary data and repeat the affine preservation chains at those prescribed charge levels. Check the weak multiplier direction in the free and fixed-charge systems at 64 panels. [Fixed-charge preservation](docs/roadmap/02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
 - 🟢 [Done] Add the compact analytic lapse tests and remove the associated Hessian tensors. Check the fixed master data, compare the two free charge completions, and identify the rank-one kinetic null response that restores the original seam in the initial constraint equations. [Compact lapse completion](docs/roadmap/02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
 - 🟢 [Done] Contract independent master velocity and acceleration lifts with the stage-5 and stage-6 parents. Isolate the analytic lapse contribution to the stage-6 difference and separate the inherited-state projection from the ADM difference. [Independent master evolution](docs/roadmap/02c_adm_constraint_closure.md#independent-master-evolution-at-stages-5-and-6)
 - 🟢 [Done] Trace the stage-5 momentum and stage-6 displacement rows to their bulk, shift and boundary ADM terms. Measure the unnormalized preservation residual on the fixed compact data in both gauges. [ADM term trace](docs/roadmap/02c_adm_constraint_closure.md#adm-terms-in-the-stage-5-and-stage-6-preservation-equations)

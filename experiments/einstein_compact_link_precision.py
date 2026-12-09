@@ -15,7 +15,7 @@ from scipy.linalg import cholesky, solve_triangular
 
 from einstein_compact_local_refinement import fixed_momenta
 from einstein_compact_master_momentum import compact_master_reference, compact_phase_profiles, compact_spline_amplitudes
-from einstein_compact_time_link import lapse_tensor, shift_columns
+from einstein_compact_time_link import lapse_tensor, quadrupole_master, shift_columns
 from einstein_multiplier_precision import canonical_rows, exact_matrix_product, smearing_lifts
 
 try:
@@ -249,6 +249,7 @@ class Face:
     master_projection_error: dict | None = None
     compact_lapse: object = None
     master_probes: object = None
+    master_field: object = None
 
 
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
@@ -393,8 +394,10 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             master_rates, master_error = project_master_rates(
                 radius, roots, normalized, normalized_gram, displacement_knots, coefficient,
                 momentum_knots, fixed_momentum)
+    field = (matrix(quadrupole_master(radius,sample)*np.array([mp.sqrt(w) for w in radial_weight])[:,None])
+             if compare_boundary else None)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
-                master_rates,master_error,compact_rows,master_probes)
+                master_rates,master_error,compact_rows,master_probes,field)
 
 
 def master_momentum_probes(radius):
@@ -483,6 +486,10 @@ class Link:
     null_seam_response: object = None
     raw_primary: object = None
     null_primary_response: object = None
+    null_velocity: object = None
+    fixed_phase: object = None
+    active_velocity: object = None
+    master_field: object = None
 
 
 def extend_lapse_span(baseline, compact, cutoff):
@@ -699,12 +706,19 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
                                -faces[0].master_rates['spline'][:,1])
             reduced_lapse = rates['spline_adm'][p_slots,1]-rates['spline'][p_slots,1]
             lapse_audit['reference_lapse_leak_after'] = mp.norm(reduced_lapse)/mp.norm(reference_lapse)
+    master_field = None
+    if attach_seam and all(face.master_field is not None for face in faces):
+        fields = [stack(face.master_field.T,mp.zeros(1,face.master_field.rows)).T for face in faces]
+        master_field = mp.zeros(sum(m.rows for m in fields),n)
+        master_field[:,:count] = product(diagonal(*fields),tangent)
     return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
                 primary,frames,nq+count,phase,shear,parts,rates,lapse_audit,
                 stack(*energies,*fluxes,*areas) if lapse_audit is not None or attach_seam else None,
                 stack(mp.zeros(2,null_velocity.cols),*null_fluxes,mp.zeros(2,null_velocity.cols))
                 if attach_seam else None,
-                constraints if attach_seam else None,null_primary_response)
+                constraints if attach_seam else None,null_primary_response,
+                stack(allowed_kernel,mp.zeros(n-count,allowed_kernel.cols)) if attach_seam else None,
+                master_field=master_field)
 
 
 def preservation_parent(rows, resolved, remainder, new, state):
@@ -823,6 +837,52 @@ def fit_null_seam(response, target, cutoff):
     return coefficients,rows.rows
 
 
+def fixed_charge_link(link, baseline, cutoff):
+    """Eliminate the seam equation for the active Legendre-null velocity."""
+    response = link.null_primary_response
+    solve, rank = fit_null_seam(response,-link.raw_primary,cutoff)
+    active = row_span(response,cutoff)[0]
+    if not rank or active.rows != rank:
+        raise ArithmeticError('Could not resolve the seam-active kinetic kernel')
+    active_velocity = product(link.null_velocity,active.T)
+    remaining = link.raw_primary+product(response,solve)
+    primary = row_span(remaining,cutoff)[0]
+    nq = (link.charge_start+6)//2
+    generators = canonical_rows(primary.T,nq,link.identity.rows//2-nq)
+    free = generators-product(active_velocity,product(active_velocity.T,generators))
+    flow = row_span(free.T,cutoff)[0].T
+    drift = link.hamiltonian_drift+product(link.null_velocity,solve)
+
+    old_push,_,_,old_phase,old_slots,_ = prepare_phase(baseline,'average',cutoff)
+    old_phase = product(old_push,old_phase)
+    phase = link.phase.copy()
+    slots = slice(link.charge_start,link.charge_start+6)
+    phase[slots,:] = old_phase[old_slots,:]
+    velocity = product(solve,phase)
+    seam = link.seam_observables+product(link.null_seam_response,solve)
+    residual = product(link.raw_primary,phase)+product(response,velocity)
+    defect = product(seam,phase)-product(baseline.seam_observables,old_phase)
+    audit = dict(seam_rank=rank, physical_primary_rank=primary.rows, free_multiplier_rank=flow.cols,
+                 seam_error=[mp.nstr(mp.norm(defect[:,i]),16) for i in (0,1)],
+                 raw_primary=[mp.nstr(mp.norm(residual[:,i]),16) for i in (0,1)],
+                 active_free_overlap=mp.nstr(mp.norm(product(active_velocity.T,flow)),16),
+                 active_flow_defect=mp.nstr(mp.norm(product(active_velocity.T,drift)
+                                                  -product(active,solve)),16))
+    if link.master_field is not None:
+        audit['active_master_velocity_norm'] = mp.nstr(mp.norm(product(link.master_field,active_velocity)),16)
+    return replace(link,primary=primary,multiplier_flow=flow,hamiltonian_drift=drift,
+                   fixed_phase=phase,active_velocity=active_velocity,seam_observables=seam),audit
+
+
+def affine_offsets(equations, rows, values):
+    """Associate declared right sides with an orthonormal basis of the rows."""
+    if not rows.rows:
+        return mp.zeros(0,values.cols),mp.norm(values)
+    transform = product(equations,rows.T)
+    offsets = product(inverse(product(transform.T,transform)),product(transform.T,values))
+    return offsets,mp.norm(product(transform,offsets)-values)
+
+
 def compare_boundary_states(baseline, revised, gauge, cutoff):
     """Prepare both links and check the revised constraints at the earlier charges."""
     old_push,_,_,old_phase,old_slots,_ = prepare_phase(baseline,gauge,cutoff)
@@ -853,8 +913,65 @@ def compare_boundary_states(baseline, revised, gauge, cutoff):
                 raw_primary_after_null_correction=norms(restored_primary))
 
 
-def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
+def weak_multiplier_audit(mapping, flow, push, link):
+    lower, upper = mp.mpf('1e-9'), mp.mpf('1e-8')
+    strong = row_span(mapping,upper)[0]
+    retained = row_span(mapping,lower)[0]
+    weak = row_span(retained-product(product(retained,strong.T),strong),mp.mpf('1e-8'))[0]
+    native = product(push,product(flow,weak.T))
+    count = (link.charge_start-6)//2
+    nq = count+6
+    groups = dict(metric=slice(0,count), frame=slice(count,nq), momentum=slice(nq,link.charge_start),
+                  charge=slice(link.charge_start,2*nq), shift_phase=slice(2*nq,link.identity.rows))
+    stringify = lambda x: mp.nstr(x,16)
+    active = row_span(link.null_primary_response,mp.mpf('1e-10'))[0]
+    seam_velocity = product(link.null_velocity,active.T)
+    return dict(rank=weak.rows, scale=stringify(mp.norm(product(mapping,weak.T))),
+                components={name:stringify(mp.norm(native[slots,:])) for name,slots in groups.items()},
+                seam_velocity_overlap=stringify(mp.norm(product(seam_velocity.T,native))),
+                seam_response=stringify(mp.norm(product(link.seam_observables,native))))
+
+
+def common_charge_comparison(link, histories, affine_histories, cutoff):
+    """Compare the affine equations on the intersection of both initial frames."""
+    pull = link.identity+link.shear
+    common = row_span(stack(histories[0][0],product(histories[1][0],pull)),cutoff)[0]
+    results = {}
+    for stage in (2,6,8):
+        bases, displacements, inconsistencies = [], [], []
+        for gauge in (0,1):
+            equations = histories[gauge][stage]
+            if gauge:
+                equations = product(equations,pull)
+            relative = affine_histories[gauge][stage]-product(equations,link.fixed_phase)
+            projected = equations-product(product(equations,common.T),common)
+            basis = row_span(projected,cutoff)[0]
+            offsets, defect = affine_offsets(projected,basis,relative)
+            bases.append(basis)
+            displacements.append(product(basis.T,offsets))
+            inconsistencies.append(mp.nstr(defect,16))
+        left,right = bases
+        span_defect = max(mp.norm(left-product(product(left,right.T),right)),
+                          mp.norm(right-product(product(right,left.T),left)))
+        results[stage] = dict(ranks=[left.rows,right.rows],span_defect=mp.nstr(span_defect,16),
+                              offsets_difference=mp.nstr(mp.norm(displacements[0]-displacements[1]),16),
+                              inconsistency=inconsistencies)
+    return results
+
+
+def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diagnose_weak=False,
+                 affine_history=None):
     push,pull,rows,phase,slots,charge_completion = prepare_phase(link,name,primary_cutoff)
+    fixed = link.fixed_phase is not None
+    if fixed:
+        phase = product(pull,link.fixed_phase)
+        charge_rows = product(link.identity[slots,:],push)
+        equations = stack(rows,charge_rows)
+        values = stack(mp.zeros(rows.rows,2),link.fixed_phase[slots,:])
+        rows = row_span(equations,primary_cutoff)[0]
+        offsets, initial_inconsistency = affine_offsets(equations,rows,values)
+    else:
+        offsets = mp.zeros(rows.rows,2)
     drift = product(pull,product(link.hamiltonian_drift,push))
     flow_seed = product(pull,link.multiplier_flow)
     flow = product(flow_seed,whitener(product(flow_seed.T,flow_seed)))
@@ -862,18 +979,24 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
     if link.master_rates:
         for reference_name, target in link.master_rates.items():
             reference = product(pull,target)
-            reference[slots,:] -= product(charge_completion,product(rows,reference))
+            if not fixed:
+                reference[slots,:] -= product(charge_completion,product(rows,reference))
             references[reference_name] = reference
     histories = [rows]
+    if affine_history is not None:
+        affine_history.append(offsets)
     diagnostics, traces = [], {}
     stringify = lambda x: mp.nstr(x,16)
     link_audit = None
-    if link.lapse_audit is not None:
+    if link.lapse_audit is not None or fixed:
         native = product(push,phase)
         seam = product(link.seam_observables,native)
-        link_audit = dict(primary=[stringify(mp.norm(product(rows,phase[:,i]))) for i in (0,1)],
+        phase_defect = product(rows,phase)-offsets
+        link_audit = dict(primary=[stringify(mp.norm(phase_defect[:,i])) for i in (0,1)],
                           seam=[stringify(mp.norm(seam[:,i])) for i in (0,1)],
                           charge=[stringify(mp.norm(native[slots,i])) for i in (0,1)])
+        if fixed:
+            link_audit['initial_affine_inconsistency'] = stringify(initial_inconsistency)
         if references:
             rates = product(drift,phase)
             residue = mp.matrix([[dp,dq] for dq,dp in rates.tolist()])-references['spline']
@@ -883,20 +1006,36 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
             link_audit['reference_primary'] = [
                 stringify(mp.norm(product(rows,references['spline'][:,i]))) for i in (0,1)]
         print(f"{name} compact phase audit={link_audit}",flush=True)
-    print(f"{name} primary residual={[stringify(mp.norm(product(rows,phase[:,k:k+1]))) for k in range(2)]}",
+    print(f"{name} primary residual={[stringify(mp.norm((product(rows,phase)-offsets)[:,k])) for k in range(2)]}",
           flush=True)
     apply_drift, apply_flow = multiply_right(drift), multiply_right(flow)
     derivative, mapping = apply_drift(rows), apply_flow(rows)
+    if fixed:
+        rate = product(drift,phase)
+        correction, _ = fit_null_seam(mapping,-product(rows,rate),multiplier_cutoff)
+        rate += product(flow,correction)
+        native_rate = product(push,rate)
+        link_audit['initial_charge_rate'] = [stringify(mp.norm(native_rate[slots,i])) for i in (0,1)]
+        link_audit['initial_tangency'] = [stringify(mp.norm(product(rows,rate[:,i]))) for i in (0,1)]
+        if references and link.master_field is not None:
+            target = product(link.master_field,product(push,references['spline'][:,0]))
+            error = product(link.master_field,native_rate[:,1])-target
+            link_audit['initial_master_velocity_error'] = stringify(mp.norm(error)/mp.norm(target))
+        print(f"{name} fixed charge tangency={link_audit['initial_tangency']} "
+              f"charge rate={link_audit['initial_charge_rate']}",flush=True)
     for stage in range(1,9):
         resolved, m_drop, m_keep = row_span(mapping.T,multiplier_cutoff)
         remainder = derivative-product(resolved.T,product(resolved,derivative))
-        remainder -= product(product(remainder,rows.T),rows)
+        inherited = product(remainder,rows.T)
+        rhs = product(-inherited,offsets)
+        remainder -= product(inherited,rows)
         new, r_drop, r_keep = row_span(remainder,row_cutoff)
         trace, comparison = None, None
+        weak = weak_multiplier_audit(mapping,flow,push,link) if diagnose_weak and stage == 2 else None
         if new.rows:
             new -= product(product(new,rows.T),rows)
             new = product(whitener(product(new,new.T)).T,new)
-            if (link.drift_parts or references) and stage in (5,6) and new.rows == 1:
+            if not fixed and (link.drift_parts or references) and stage in (5,6) and new.rows == 1:
                 component, rate_component = (1,0) if stage == 5 else (0,1)
                 state = phase[:,component:component+1]
                 if link.drift_parts:
@@ -910,18 +1049,26 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff):
             rows = stack(rows,new)
             derivative = stack(derivative,apply_drift(new))
             mapping = stack(mapping,apply_flow(new))
+        new_offsets, inconsistency = affine_offsets(remainder,new,rhs) if fixed else (mp.zeros(new.rows,2),0)
+        offsets = stack(offsets,new_offsets) if new.rows else offsets
         histories.append(rows)
-        added = [stringify(mp.norm(product(new,phase[:,k:k+1]))) for k in range(2)]
-        total = [stringify(mp.norm(product(rows,phase[:,k:k+1]))) for k in range(2)]
+        if affine_history is not None:
+            affine_history.append(offsets)
+        added = [stringify(mp.norm((product(new,phase)-new_offsets)[:,k])) for k in range(2)]
+        total = [stringify(mp.norm((product(rows,phase)-offsets)[:,k])) for k in range(2)]
         entry = dict(stage=stage, rows=rows.rows, added=new.rows, multipliers=resolved.rows,
                      added_qp=added, total_qp=total,
                      rows_gap=[stringify(r_drop),stringify(r_keep)],
                      multiplier_gap=[stringify(m_drop),stringify(m_keep)])
         if link_audit is not None:
-            entry['raw_qp'] = [stringify(mp.norm(product(remainder,phase[:,i]))) for i in (0,1)]
+            entry['raw_qp'] = [stringify(mp.norm((product(remainder,phase)-rhs)[:,i])) for i in (0,1)]
+        if fixed:
+            entry['affine_inconsistency'] = stringify(inconsistency)
+        if weak is not None:
+            entry['weak_multiplier'] = weak
         if link.drift_parts and stage in (5,6):
             entry['trace'] = trace
-        if references and stage in (5,6):
+        if references and not fixed and stage in (5,6):
             entry['master_comparison'] = comparison
         diagnostics.append(entry)
         print(f"{name} {json.dumps(entry)}",flush=True)
@@ -938,7 +1085,8 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
             shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
                                                for degree,continuity,drop in ((5,1,2),(4,0,1)))
             shell_edges = [2-r for r in reversed(edges)]
-            shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,mp.mpf(args.chart_cutoff))
+            shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
+                                  mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary)
             shell_cache[key] = nodes, weights, tests, shift_count, shell
         nodes,weights,tests,shift_count,outer = shell_cache[key]
         packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
@@ -947,7 +1095,7 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
                               mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
                               args.compare_boundary)
         link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
-        data,histories,traces = {},[],[]
+        data,histories,traces,affine_histories = {},[],[],[]
         if link.lapse_audit is not None:
             data['lapse_extension'] = {
                 key:([mp.nstr(item,16) for item in value] if isinstance(value,list) else mp.nstr(value,16))
@@ -960,16 +1108,35 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
                 gauge:compare_boundary_states(baseline,link,gauge,mp.mpf(args.primary_cutoff))
                 for gauge in ('average','inner')}
             print(f"paired boundary={data['paired_boundary']}",flush=True)
+        if args.fixed_charge:
+            link,data['fixed_charge'] = fixed_charge_link(link,baseline,mp.mpf(args.primary_cutoff))
+            print(f"fixed charge link={data['fixed_charge']}",flush=True)
         for gauge in ('average','inner'):
+            affine_history = []
             history, data[gauge], trace, link_audit = preservation(
-                link,gauge,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
+                link,gauge,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff),
+                diagnose_weak=args.compare_boundary and panels >= 64,affine_history=affine_history)
             histories.append(history)
             traces.append(trace)
+            affine_histories.append(affine_history)
             if link_audit is not None:
                 data[gauge+'_phase_audit'] = link_audit
         data['gauge_span'] = [mp.nstr(mp.norm(a-product(product(a,b.T),b)),12)
                               for a,b in zip(*histories)]
-        print(f"common-frame gauge span defects={data['gauge_span']}",flush=True)
+        chart = 'local-coordinate' if args.fixed_charge else 'common-frame'
+        print(f"{chart} gauge span defects={data['gauge_span']}",flush=True)
+        if args.fixed_charge:
+            data['common_charge_comparison'] = common_charge_comparison(
+                link,histories,affine_histories,mp.mpf(args.primary_cutoff))
+            print(f"common charge comparison={data['common_charge_comparison']}",flush=True)
+        if getattr(args,'compare_fixed_baseline',False):
+            push,_,_,phase,_,_ = prepare_phase(baseline,'average',mp.mpf(args.primary_cutoff))
+            original = replace(baseline,fixed_phase=product(push,phase))
+            data['fixed_baseline'] = {}
+            for gauge in ('average','inner'):
+                _,chain,_,audit = preservation(original,gauge,mp.mpf(args.primary_cutoff),
+                                                mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
+                data['fixed_baseline'][gauge] = dict(stages=chain,phase=audit)
         if args.compare_master:
             data['master_projection_error'] = {
                 name:[mp.nstr(value,16) for value in errors]
@@ -1014,10 +1181,18 @@ def main():
                         help='Add the lapse smearing generated by each compact displacement spline')
     parser.add_argument('--compare-boundary',action='store_true',
                         help='Check master momentum moments and compare both lapse spaces at the seam')
+    parser.add_argument('--fixed-charge',action='store_true',
+                        help='Eliminate the active null velocity at the original charge levels')
+    parser.add_argument('--compare-fixed-baseline',action='store_true',
+                        help='Repeat the original lapse link at the same prescribed charge levels')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if args.compare_boundary and not args.compact_lapse:
         parser.error('--compare-boundary requires --compact-lapse')
+    if args.fixed_charge and (not args.compare_boundary or args.trace_rows):
+        parser.error('--fixed-charge requires --compare-boundary and uses its own drift audit')
+    if args.compare_fixed_baseline and not args.fixed_charge:
+        parser.error('--compare-fixed-baseline requires --fixed-charge')
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
