@@ -32,7 +32,7 @@ Independent evolution of the fixed momentum spline reproduces the stage-5 residu
 
 Adding the compact lapse tests removes this lapse contribution and recovers the pure master acceleration on the fixed data. The free charge completions differ, and the stage-6 preservation residual still survives on the tested links. A rank-one kinetic null response restores the original boundary charges in the initial-state equations and preserves the master momentum and pairing. [Compact lapse completion](docs/roadmap/02c_adm_constraint_closure.md#compact-lapse-completion-in-the-adm-link)
 
-The time link now retains the seam-active null velocity through the boundary equations. The original charge levels and the initial master velocity are recovered in both gauges. Prescribing all six charges at every link gives a stage-2 momentum residual in both lapse prescriptions. The priority is to derive the charge transport conditions and determine which combinations can remain fixed under evolution. [Fixed-charge preservation](docs/roadmap/02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
+The oriented sums of the inner and outer time, tangential and boost charges can be fixed. On the tested initial momentum packet, the stage-2 preservation equations require opposite boost rates on the two faces. Allowing the face charges to evolve through the seam equations reduces the stage-2 momentum residual below $2\times10^{-28}$ in both gauges on the 8-, 16- and 32-panel refinements. The boost rate has yet to converge under refinement, and the stage-5 momentum and stage-6 displacement residuals remain. [ADM boundary charge evolution](docs/roadmap/02c_adm_constraint_closure.md#which-adm-boundary-charges-can-remain-fixed)
 
 ## What we learned
 

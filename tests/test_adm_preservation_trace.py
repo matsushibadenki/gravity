@@ -4,7 +4,10 @@ import mpmath as mp
 
 from einstein_compact_link_precision import (
     affine_offsets,
+    charge_rate_obstruction,
+    common_charge_sums,
     common_charge_comparison,
+    common_conserved_levels,
     common_tangent_trace,
     compare_master_rates,
     extend_lapse_span,
@@ -13,6 +16,7 @@ from einstein_compact_link_precision import (
     master_momentum_probes,
     product,
     row_span,
+    seam_charge_map,
     trace_preservation_row,
 )
 
@@ -152,3 +156,25 @@ def test_common_charge_comparison_transports_covectors_and_affine_levels():
         assert all(check['ranks']==[1,1] for check in data.values())
         assert all(mp.mpf(check['span_defect']) < mp.mpf('1e-42') for check in data.values())
         assert all(mp.mpf(check['offsets_difference']) < mp.mpf('1e-42') for check in data.values())
+
+
+def test_oriented_charge_rates_and_unavoidable_charge_change():
+    with mp.workdps(45):
+        flux = mp.matrix([2,2,1,3,1,3,4,-4])
+        oriented = product(seam_charge_map(),flux)
+        assert oriented[0]+oriented[3] == 0
+        assert oriented[1]+oriented[4] == 0
+        assert oriented[2]+oriented[5] == 0
+        assert mp.norm(product(common_charge_sums(),oriented)) < mp.mpf('1e-42')
+        freedom = mp.matrix([[1],[-1],[0]])
+        rate = mp.matrix([2,-2,3])
+        defect = charge_rate_obstruction(freedom,rate,mp.mpf('1e-12'))
+        assert mp.norm(defect-mp.matrix([0,0,3])) < mp.mpf('1e-42')
+
+
+def test_conserved_charge_selection_intersects_the_two_lapse_spaces():
+    with mp.workdps(45):
+        eye = mp.eye(3)
+        levels = common_conserved_levels(eye[:2,:],eye[1:,:],mp.mpf('1e-12'))
+        assert levels.rows == 1
+        assert mp.norm(product(levels.T,levels)-product(eye[1:2,:].T,eye[1:2,:])) < mp.mpf('1e-42')

@@ -80,7 +80,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Include the seam-active kinetic null velocity in the time link. Recover the original charge data and compare the affine preservation equations between gauges. The original and enlarged lapse links both give a stage-2 momentum residual when all six charges are prescribed. [Fixed-charge preservation](02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
 
-🟠 [Next] Trace the first rejecting row to the boundary charge equations and derive the charge transport law needed for a common initial-state evolution comparison. [Fixed-charge preservation](02c_adm_constraint_closure.md#adm-preservation-at-the-original-boundary-charges)
+🟢 [Done] Identify the opposite boost rates required by the original initial momentum packet. Fix the three oriented charge sums and evolve the face differences through the seam equations. The stage-2 momentum obstruction drops to numerical precision in both gauges on the 8-, 16- and 32-panel refinements. [ADM boundary charge evolution](02c_adm_constraint_closure.md#which-adm-boundary-charges-can-remain-fixed)
+
+🟠 [Next] Resolve the remaining stage-5 and stage-6 residuals with the common charge sums held fixed. Determine whether the boost rate stabilizes when the radial refinement and the multiplier cutoff are varied independently. [ADM boundary charge evolution](02c_adm_constraint_closure.md#which-adm-boundary-charges-can-remain-fixed)
 
 ## Established results
 

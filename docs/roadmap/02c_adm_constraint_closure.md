@@ -790,6 +790,47 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
   --compare-master --fixed-charge --multiplier-cutoff 1e-9 --output FIXED_CHARGES_CONTROL.json
 ```
 
+### Which ADM boundary charges can remain fixed
+
+Use the same frozen momentum, half-width $1/8$, and original initial charges. Label the time, tangential and boost charges on face $f$ by $(Q_T,Q_X,Q_B)_f$, with orientation signs $s_{\rm in}=+1$ and $s_{\rm out}=-1$. The original boundary equations give
+
+$$Q_{T,f}=-s_f E_f,\qquad
+Q_{X,f}=96\kappa s_f J_{\parallel,f},\qquad
+Q_{B,f}=\mathcal A_f.$$
+
+Here $\mathcal A_f=\kappa s_f(\mathrm{tr}_{\partial}h_f/2+2\rho_f)$ already includes the face orientation. The symbol $\rho_f$ denotes the radial embedding, $\mathrm{tr}_{\partial}h_f$ is the metric trace at the face, and $\kappa=1/10$. The radial flux equation enters the same solve for the seam-active velocity. Differentiating the three charge equations gives the rate matrix $W$ on the eight seam observables $\mathcal S$, consisting of the two energies, the radial and tangential fluxes on each face, and the two signed corner area charges. The time and tangential charge sums vanish on the primary surface by energy and flux matching. The generator of the sum of the common time and common boost charges translates the time and boost frame variables equally. This leaves the tangential correction $(-t+\eta)/16$ invariant and cancels in the radial flux difference. It also preserves the reduced drift and primary generator equations. The common boost charge therefore supplies a conserved combination.
+
+At stage 2 let $C_1$ be the inherited rows for a link that carries the original initial charges and permits their rates to evolve. Write the canonical velocity as $Dz+F\lambda$, where $D$ is the Hamiltonian drift, $F$ is the multiplier flow and $z$ is the canonical state. Resolve $C_1F\lambda=-C_1Dz$ using the same cutoff as the preservation chain. For a tangent derivative $v$ and residual multiplier space $K=\ker(C_1F)$, the six rates are $Ev$ with remaining freedom $\mathrm{im}(EFK)$, where $E$ extracts the six charges. Compare $Ev$ with $W\dot{\mathcal S}$ from the dressed seam observables. The part of $Ev$ orthogonal to $\mathrm{im}(EFK)$ is the required rate that cannot be canceled at this stage. Test freezing each charge pair by restricting the rate and its multiplier freedom to that pair. Also compare the inherited fully frozen row space with the augmentation of the evolving-charge row space by the six value constraints. This checks that the trace addresses the same preservation condition.
+
+Determine charge combinations whose rates vanish for all states tangent to the resolved constraints and for all remaining multipliers in both gauges. Retain the confirmed common charge sums as affine equations in the time link. The individual charges evolve through the differentiated geometric seam equations. Compare both gauge histories in the common initial tangent and repeat the charge selection on the original lapse space to check that the result survives the lapse enlargement.
+
+In the tested stage-2 system the charge-rate image has rank three in both gauges. It is spanned by the three inner-minus-outer differences. The time, tangential and boost sums can be held fixed. Only the boost sum adds an independent level condition to the inherited rows. At 8 panels the fixed-momentum lift requires boost rates $(-0.04234075057,+0.04234075057)$ in the order inner, outer. The obstruction from freezing the boost pair has norm $0.05987886369$. Freezing the time or tangential pair gives a residual below $6\times10^{-28}$ on this packet. Those pairs can have nonzero difference rates on other admissible initial data. At 16 panels the inferred fully frozen inherited row space differs from the directly assembled fully frozen rows by at most $3.21\times10^{-27}$ in either gauge.
+
+The geometric equalities implement $Q_{j+1}-Q_j=W(\mathcal S_{j+1}-\mathcal S_j)$ at the endpoints of a linear time link. The preservation check differentiates this equality, including the seam-active null solve. The table reports the average gauge in the enlarged lapse space. The inner gauge reproduces the displayed values. The boost rate is the magnitude on one face in the declared ADM time units.
+
+| Panels | Multiplier cutoff | Absolute boost rate | Stage-2 momentum, all charges fixed | Stage-2 momentum, sums fixed | Stage-5 momentum, sums fixed | Stage-6 displacement, sums fixed |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | $10^{-8}$ | $0.04234075$ | $2.10\times10^{-5}$ | $1.06\times10^{-28}$ | $4.83\times10^{-5}$ | $1.40\times10^{-4}$ |
+| 16 | $10^{-8}$ | $0.03901426$ | $1.43\times10^{-5}$ | $1.71\times10^{-28}$ | $3.17\times10^{-5}$ | $4.45\times10^{-4}$ |
+| 32 | $10^{-8}$ | $0.01719365$ | $1.41\times10^{-5}$ | $4.02\times10^{-29}$ | $2.53\times10^{-5}$ | $7.41\times10^{-4}$ |
+| 64 | $10^{-9}$ | $0.39654713$ | $8.89\times10^{-6}$ | $4.56\times10^{-33}$ | $9.78\times10^{-6}$ | $1.49\times10^{-4}$ |
+
+The table shows raw preservation residuals. On the meshes in the table, the common affine row spaces agree with ranks $5,9,11$ at stages 2, 6 and 8 and a maximum span defect of $3.86\times10^{-30}$. At 64 panels the charge-rate classification and the required boost rate agree at the $10^{-8}$ and $10^{-9}$ multiplier cutoffs in both gauges. The increase from 32 to 64 panels leaves the boost rate unresolved under radial refinement. The surviving later rows leave terminal closure and finite-time propagation of the packet open.
+
+The original lapse space also permits the three charge sums to remain fixed. With the seam-active velocity accounted for in both lapse spaces, the original 8-panel link has a stage-2 raw momentum residual of $9.87\times10^{-29}$ in both gauges at the same initial charge vector. Its required boost rate has magnitude $0.03175728$ on each face. The conserved combinations and removal of the stage-2 obstruction survive the comparison of lapse spaces. The boost rates themselves depend on the lapse discretization.
+
+```bash
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 8 16 32 --orders 20 --digits 35 --compact-lapse --compare-boundary \
+  --compare-master --fixed-charge --charge-transport --output CHARGE_TRANSPORT.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 8 32 --orders 20 --digits 35 --compact-lapse --compare-boundary \
+  --compare-master --fixed-charge --charge-transport --compare-fixed-baseline --output CHARGE_COMPARISON.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py ARCHIVE \
+  --cells 5 --panels 64 --orders 20 --digits 42 --compact-lapse --compare-boundary \
+  --compare-master --fixed-charge --charge-transport --multiplier-cutoff 1e-9 --output CHARGE_REFINEMENT.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
