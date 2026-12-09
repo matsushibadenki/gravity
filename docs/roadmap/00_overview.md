@@ -84,7 +84,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Refine the radial panels at fixed multiplier cutoff and vary the cutoff on fixed matrices. The boost rate changes sign under radial refinement in both gauges. Trace the stage-5 and stage-6 residuals with fixed charge sums to the bulk kinetic and spatial terms. [Boost-rate convergence and term trace](02c_adm_constraint_closure.md#boost-charge-rates-and-adm-terms-with-conserved-charge-sums)
 
-🟠 [Next] Localize the multiplier sensitivity in the stage-1 rows and compare the geometric seam flux in an independently compatible trial space. Use the same initial charge vector for the later-stage master evolution comparison. [Boost-rate convergence and term trace](02c_adm_constraint_closure.md#boost-charge-rates-and-adm-terms-with-conserved-charge-sums)
+🟢 [Done] Identify the weakest retained stage-1 multiplier direction and trace its response through the face-charge and energy matching equations. Compare regular and shifted knot spaces at the same initial charge vector. The projected master derivatives recover the late preservation contractions on each discrete spline. [Multiplier spectrum and master derivatives](02c_adm_constraint_closure.md#multiplier-directions-carrying-the-boost-response)
+
+🟠 [Next] Refine the boundary energy and surface moment tests together and check whether the forcing of the weak direction scales with its singular value. Compare the later ADM parents with the smooth master packet in the resulting charge sector. [Multiplier spectrum and master derivatives](02c_adm_constraint_closure.md#multiplier-directions-carrying-the-boost-response)
 
 ## Established results
 

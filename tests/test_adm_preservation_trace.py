@@ -1,3 +1,4 @@
+from fractions import Fraction
 from types import SimpleNamespace
 
 import mpmath as mp
@@ -9,11 +10,13 @@ from einstein_compact_link_precision import (
     common_charge_comparison,
     common_conserved_levels,
     common_tangent_trace,
+    compact_panel_edges,
     compare_master_rates,
     extend_lapse_span,
     fit_null_seam,
     lapse_tensor,
     master_momentum_probes,
+    multiplier_modes,
     product,
     row_span,
     seam_charge_map,
@@ -46,6 +49,30 @@ def test_preservation_trace_resolves_multipliers_and_inherited_rows():
         assert mp.almosteq(mp.mpf(trace['ancestors'][1]['signed']),4/root,rel_eps=mp.mpf('1e-15'))
         for key in ('flow_defect','reconstruction_defect','alignment_defect','ancestor_defect'):
             assert mp.mpf(trace[key]) < mp.mpf('1e-42')
+
+
+def test_multiplier_modes_resolve_the_weak_observable_direction():
+    with mp.workdps(45):
+        mapping = mp.diag([7,mp.mpf('1e-7'),mp.mpf('1e-12')])
+        cutoff = mp.mpf('1e-9')
+        values,left,right = multiplier_modes(mapping,cutoff)
+        assert len(values) == 2
+        assert mp.norm(product(mapping,right)-product(left,mp.diag(values))) < mp.mpf('1e-41')
+        assert mp.norm(product(right.T,right)-mp.eye(2)) < mp.mpf('1e-41')
+        drive = mp.matrix([1,mp.mpf('3e-7'),7])
+        spectral = product(product(right,mp.diag([1/s for s in values])),product(left.T,drive))
+        direct,_ = fit_null_seam(mapping,drive,cutoff)
+        assert mp.norm(spectral-direct) < mp.mpf('1e-41')
+        assert mp.almosteq(spectral[1],3)
+
+
+def test_shifted_compact_mesh_keeps_both_support_endpoints():
+    regular = compact_panel_edges(4,Fraction(0))
+    shifted = compact_panel_edges(4,Fraction(1,2))
+    anchored = compact_panel_edges(4,Fraction(1,2),[Fraction(1,2)])
+    assert len(regular) == len(shifted) == 5
+    assert regular & shifted == {Fraction(1,4),Fraction(3,4)}
+    assert regular & anchored == {Fraction(1,4),Fraction(1,2),Fraction(3,4)}
 
 
 def test_tangent_comparison_removes_inherited_components_and_a_common_row_scale():
@@ -198,3 +225,10 @@ def test_trace_uses_the_affine_state_of_the_charge_sector():
         assert mp.mpf(trace['terms']['bulk']['signed']) == 2
         assert mp.mpf(trace['terms']['seam']['signed']) == 3
         assert mp.mpf(trace['signed_reconstruction_defect']) == 0
+        comparison = compare_master_rates(native['parent'],native['raw'],rows,rows,
+                                          mp.matrix([4,9,1]),{'spline':mp.matrix([-6,0,0])},
+                                          bulk+seam,eye[:,1:2],offsets=mp.matrix([3,8]))
+        assert mp.mpf(comparison['raw']) == 5
+        assert mp.mpf(comparison['inherited_subtraction']) == -2
+        assert mp.mpf(comparison['spline']['continuum']) == 6
+        assert mp.mpf(comparison['spline']['reconstruction']) == 0

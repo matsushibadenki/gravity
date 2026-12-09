@@ -491,6 +491,8 @@ class Link:
     active_velocity: object = None
     master_field: object = None
     charge_levels: object = None
+    primary_groups: tuple = ()
+    dressed_primary: object = None
 
 
 def extend_lapse_span(baseline, compact, cutoff):
@@ -654,8 +656,10 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
     relative = frames[:3,:]-frames[3:,:]
     null_momenta = mp.zeros(kernel.cols,n)
     null_momenta[:,p_slots] = kernel.T
-    constraints = stack(*boundary,shift_rows,null_momenta,fluxes[0]-fluxes[1],
-                        energies[0]-energies[1],relative[1:,:],sigma_p)
+    raw_groups = (('face_charges',stack(*boundary)), ('shift',shift_rows), ('kinetic_null',null_momenta),
+                  ('flux_matching',fluxes[0]-fluxes[1]), ('energy_matching',energies[0]-energies[1]),
+                  ('relative_frame',relative[1:,:]), ('shift_momentum',sigma_p))
+    constraints = stack(*(block for _,block in raw_groups))
     null_primary_response = None
     if attach_seam:
         null_primary_response = mp.zeros(constraints.rows,null_velocity.cols)
@@ -719,7 +723,8 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
                 if attach_seam else None,
                 constraints if attach_seam else None,null_primary_response,
                 stack(allowed_kernel,mp.zeros(n-count,allowed_kernel.cols)) if attach_seam else None,
-                master_field=master_field)
+                master_field=master_field,
+                primary_groups=tuple((name,block.rows) for name,block in raw_groups))
 
 
 def preservation_parent(rows, resolved, remainder, new, state):
@@ -787,12 +792,17 @@ def trace_preservation_row(rows, histories, resolved, remainder, new, derivative
                         **{key:product(row,pull) for key,row in pieces.items()})
 
 
-def compare_master_rates(parent, raw, rows, initial, state, rates, drift, flow):
+def compare_master_rates(parent, raw, rows, initial, state, rates, drift, flow, offsets=None):
     """Contract independent derivatives before imposing the inherited equations."""
     derivative = product(drift,state)
-    inherited = product(drift,product(rows.T,product(rows,state)))
+    inherited_error = product(rows,state)
+    affine = 0
+    if offsets is not None:
+        inherited_error -= offsets
+        affine = product(parent,product(drift,product(rows.T,offsets)))[0]
+    inherited = product(drift,product(rows.T,inherited_error))
     stringify = lambda x: mp.nstr(x,16)
-    raw_signed = product(raw,state)[0]
+    raw_signed = product(raw,state)[0]+affine
     correction = -product(parent,inherited)[0]
     data = dict(raw=stringify(raw_signed), inherited_subtraction=stringify(correction))
     for name, reference in rates.items():
@@ -890,7 +900,8 @@ def fixed_charge_link(link, baseline, cutoff):
     if link.master_field is not None:
         audit['active_master_velocity_norm'] = mp.nstr(mp.norm(product(link.master_field,active_velocity)),16)
     return replace(link,primary=primary,multiplier_flow=flow,hamiltonian_drift=drift,drift_parts=parts,
-                   fixed_phase=phase,active_velocity=active_velocity,seam_observables=seam),audit
+                   fixed_phase=phase,active_velocity=active_velocity,seam_observables=seam,
+                   dressed_primary=remaining),audit
 
 
 def affine_offsets(equations, rows, values):
@@ -920,6 +931,59 @@ def charge_rate_obstruction(free_rates, rates, cutoff):
     """Part of the required charge rate which residual multipliers cannot cancel."""
     image = row_span(free_rates.T,cutoff)[0]
     return rates-product(image.T,product(image,rates))
+
+
+def multiplier_modes(mapping, cutoff):
+    """Diagonalize the retained tangency map in working precision."""
+    image = row_span(mapping.T,cutoff)[0]
+    if not image.rows:
+        return [],mp.zeros(mapping.rows,0),mp.zeros(mapping.cols,0)
+    reduced = product(image,mapping)
+    values, rotation = mp.eigsy(product(reduced,reduced.T))
+    sigma = [mp.sqrt(value) for value in values]
+    left = product(image.T,rotation)
+    right = product(mapping.T,left)
+    for j,value in enumerate(sigma):
+        right[:,j] /= value
+    return sigma,left,right
+
+
+def boost_multiplier_spectrum(link, rows, initial_rows, drift, flow, push, phase, cutoff):
+    """Trace each resolved contribution to the oriented boost-rate difference."""
+    mapping = product(rows,flow)
+    sigma,left,right = multiplier_modes(mapping,cutoff)
+    native = product(push,product(flow,right))
+    seam = product(link.seam_observables,native)
+    charges = native[link.charge_start:link.charge_start+6,:]
+    boost = (charges[5:6,:]-charges[2:3,:])/2
+    drive = -product(left.T,product(rows,product(drift,phase[:,1])))
+    primary = product(link.dressed_primary,native)
+    group_end = initial_rows.rows
+    modes = []
+    stringify = lambda x: mp.nstr(x,16)
+    for j,value in enumerate(sigma):
+        sign = 1 if boost[0,j] >= 0 else -1
+        amplitude = sign*drive[j]/value
+        sensitivity = abs(boost[0,j])/value
+        groups = {}
+        start = 0
+        for name,size in link.primary_groups:
+            groups[name] = mp.norm(primary[start:start+size,j])
+            start += size
+        modes.append(dict(sigma=stringify(value),boost_overlap=stringify(abs(boost[0,j])),
+                          drive=stringify(sign*drive[j]),sensitivity=stringify(sensitivity),
+                          contribution=stringify(sensitivity*sign*drive[j]),
+                          initial_weight=stringify(mp.norm(left[:group_end,j])),
+                          stage_1_weight=stringify(mp.norm(left[group_end:,j])),
+                          initial_tangency=stringify(value*mp.norm(left[:group_end,j])),
+                          stage_1_tangency=stringify(value*mp.norm(left[group_end:,j])),
+                          primary_norms={name:stringify(norm) for name,norm in groups.items()},
+                          seam_per_unit=[stringify(sign*x) for x in seam[:,j]],
+                          seam_contribution=[stringify(amplitude*x*sign) for x in seam[:,j]]))
+    return dict(modes=modes,orthogonality=stringify(mp.norm(product(right.T,right)-mp.eye(len(sigma)))),
+                spectral_defect=stringify(mp.norm(product(mapping,right)-product(left,mp.diag(sigma)))),
+                drive_norm=stringify(mp.norm(drive)),
+                multiplier_rate=stringify(mp.fsum(boost[0,j]*drive[j]/v for j,v in enumerate(sigma))))
 
 
 def charge_transport_audit(link, rows, next_rows, drift, flow, push, phase, cutoff):
@@ -1050,7 +1114,7 @@ def common_charge_comparison(link, histories, affine_histories, cutoff):
 
 
 def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diagnose_weak=False,
-                 affine_history=None, max_stage=8, charge_probe=None):
+                 affine_history=None, max_stage=8, charge_probe=None, trace_boost=False):
     push,pull,rows,phase,slots,charge_completion = prepare_phase(link,name,primary_cutoff)
     fixed = link.fixed_phase is not None
     if fixed:
@@ -1135,10 +1199,11 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
                     trace, traces[stage] = trace_preservation_row(
                         rows,histories,resolved,remainder,new,derivative,state,
                         flow,link.drift_parts,push,pull,offsets[:,component:component+1] if fixed else None)
-                if references and not fixed and new.rows == 1:
+                if references and new.rows == 1:
                     _,parent,raw,_ = preservation_parent(rows,resolved,remainder,new,state)
                     rates = {name:target[:,rate_component:rate_component+1] for name,target in references.items()}
-                    comparison = compare_master_rates(parent,raw,rows,histories[0],state,rates,drift,flow)
+                    comparison = compare_master_rates(parent,raw,rows,histories[0],state,rates,drift,flow,
+                                                      offsets[:,component:component+1] if fixed else None)
             rows = stack(rows,new)
             derivative = stack(derivative,apply_drift(new))
             mapping = stack(mapping,apply_flow(new))
@@ -1162,11 +1227,14 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
         if charge_probe is not None and stage == 2:
             audit,image,charges = charge_transport_audit(link,previous_rows,rows,drift,flow,push,phase,
                                                          multiplier_cutoff)
+            if trace_boost:
+                audit['spectrum'] = boost_multiplier_spectrum(
+                    link,previous_rows,histories[0],drift,flow,push,phase,multiplier_cutoff)
             charge_probe.update(audit=audit,image=image,rows=previous_rows,charges=charges)
             print(f"{name} seam charge transport={audit}",flush=True)
         if link.drift_parts and stage in (5,6):
             entry['trace'] = trace
-        if references and not fixed and stage in (5,6):
+        if references and stage in (5,6):
             entry['master_comparison'] = comparison
         diagnostics.append(entry)
         print(f"{name} {json.dumps(entry)}",flush=True)
@@ -1218,6 +1286,15 @@ def common_conserved_levels(left, right, cutoff):
     return complement(row_span(stack(*moving),cutoff)[0]).T if moving else mp.eye(left.cols)
 
 
+def compact_panel_edges(panels, shift, anchors=()):
+    """Move interior packet knots while retaining both support endpoints."""
+    if not panels:
+        return set()
+    knots = {Fraction(1,4)+Fraction(j,2*panels) for j in range(1,panels)}
+    offset = shift/(2*panels)
+    return {Fraction(1,4),Fraction(3,4),*(r if r in anchors else r+offset for r in knots)}
+
+
 def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache):
     print(f"cells={len(edges)-1}, panels={panels}, order={order}, digits={digits}",flush=True)
     key = order, digits
@@ -1231,7 +1308,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                               mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary)
         shell_cache[key] = nodes, weights, tests, shift_count, shell
     nodes,weights,tests,shift_count,outer = shell_cache[key]
-    packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
+    anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
+    packet = compact_panel_edges(panels,getattr(args,'radial_knot_shift',Fraction(0)),anchors)
     packet_edges = sorted({*edges,*packet})
     inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
@@ -1265,7 +1343,10 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
             link,data['fixed_charge'] = fixed_charge_link(link,baseline,mp.mpf(args.primary_cutoff))
             print(f"fixed charge link={data['fixed_charge']}",flush=True)
         transport = getattr(args,'charge_transport',False)
-        if transport:
+        spectrum = getattr(args,'boost_spectrum',False)
+        if spectrum:
+            link = replace(link,charge_levels=common_charge_sums())
+        elif transport:
             link,data['charge_transport'] = transport_charge_levels(
                 link,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff))
             if getattr(args,'compare_fixed_baseline',False):
@@ -1287,7 +1368,8 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
             history, data[gauge], trace, link_audit = preservation(
                 link,gauge,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff),
                 diagnose_weak=args.compare_boundary and panels >= 64,affine_history=affine_history,
-                charge_probe=charge_probe)
+                charge_probe=charge_probe,max_stage=2 if spectrum and not args.trace_rows else 8,
+                trace_boost=spectrum)
             histories.append(history)
             traces.append(trace)
             affine_histories.append(affine_history)
@@ -1299,7 +1381,7 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                               for a,b in zip(*histories)]
         chart = 'local-coordinate' if args.fixed_charge else 'common-frame'
         print(f"{chart} gauge span defects={data['gauge_span']}",flush=True)
-        if args.fixed_charge:
+        if args.fixed_charge and (not spectrum or args.trace_rows):
             data['common_charge_comparison'] = common_charge_comparison(
                 link,histories,affine_histories,mp.mpf(args.primary_cutoff))
             print(f"common charge comparison={data['common_charge_comparison']}",flush=True)
@@ -1369,6 +1451,12 @@ def main():
                         help='Repeat the original lapse link at the same prescribed charge levels')
     parser.add_argument('--charge-transport',action='store_true',
                         help='Hold only invariant charge combinations and evolve the other seam charges')
+    parser.add_argument('--boost-spectrum',action='store_true',
+                        help='Resolve the stage-2 boost rate. Continue through stage 8 with --trace-rows.')
+    parser.add_argument('--radial-knot-shift',type=Fraction,default=Fraction(0),
+                        help='Move interior packet knots by this fraction of one panel.')
+    parser.add_argument('--keep-coincident-knots',action='store_true',
+                        help='Keep coincident reference and packet knots fixed during the shift.')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if (args.archive is None) == (args.momentum_hex is None):
@@ -1381,6 +1469,10 @@ def main():
         parser.error('--compare-fixed-baseline requires --fixed-charge')
     if args.charge_transport and not args.fixed_charge:
         parser.error('--charge-transport requires --fixed-charge')
+    if args.boost_spectrum and (not args.charge_transport or args.compare_fixed_baseline):
+        parser.error('--boost-spectrum requires --charge-transport and uses the enlarged lapse link')
+    if abs(args.radial_knot_shift) >= 1:
+        parser.error('--radial-knot-shift must be strictly between -1 and 1')
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
@@ -1416,6 +1508,8 @@ def main():
                     case['momentum_hex'] = [v.hex() for v in coefficients]
                     case['cutoffs'] = dict(cutoffs,multiplier=cutoff)
                     case['collar_half_width'] = str(HALF_WIDTH)
+                    case['radial_knot_shift'] = str(args.radial_knot_shift)
+                    case['keep_coincident_knots'] = args.keep_coincident_knots
                     data.append(case)
                     if args.output:
                         with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:

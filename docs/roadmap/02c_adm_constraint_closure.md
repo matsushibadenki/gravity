@@ -884,6 +884,51 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
   --output CHARGE_TRACE_CUTOFF.json
 ```
 
+### Multiplier directions carrying the boost response
+
+Use the same source-free ADM link, proper half-width $1/8$, initial momentum spline and initial face charges. Impose the three oriented charge sums, whose conservation follows from the boundary equations. Let $C_1$ contain the inherited constraints at the start of stage 2. Keep the primary and stage-1 row blocks orthonormal in the same order as the preservation chain. With $M=C_1F$ and $b=-C_1Dz$, resolve the retained singular triplets $(\sigma_i,u_i,v_i)$ in working precision. For $q=(Q_{B,\mathrm{out}}-Q_{B,\mathrm{in}})/2$, the mode contribution to the outgoing boost rate and the corresponding derivative of the seam observables are
+
+$$\dot q_i=\frac{qFv_i}{\sigma_i}\,(u_i^{\mathsf T}b),\qquad
+\dot{\mathcal S}_i=\frac{S Fv_i}{\sigma_i}\,(u_i^{\mathsf T}b),$$
+
+where $S$ is the dressed seam map and the multiplier directions are transported back to the native ADM chart before applying $S$. Choose each right-vector orientation so $qFv_i\geq0$. Report the sensitivity $|qFv_i|/\sigma_i$, the signed forcing $u_i^{\mathsf T}b$, and the primary and stage-1 weights of $u_i$. Evaluate the original ADM equation blocks on each native multiplier direction after solving the seam-active velocity. Norms of individual raw blocks retain their own equation units. A small singular value can amplify a small forcing even when the normalized multiplier itself acts weakly on those equations.
+
+For the independent radial trial space, translate the interior compact packet knots by half a panel and keep both packet endpoints fixed. Keep all reference knots, momentum splines, shift tests, outer-wall data and face-charge equations unchanged. Assemble the metric and compact lapse Hessians on the shifted chart and check the proper-shift Ward residual. Compare both the unit-multiplier seam vector and the packet-weighted seam rate at the same initial charge vector. Run the later preservation rows with the independent continuum master velocity and acceleration lifts. Subtract the inherited affine residual before contracting each ADM row, including the terms from the solved seam velocity.
+
+At 32 panels the least retained singular direction carries over $99.99\%$ of the boost sensitivity norm in both spaces. Its weight in the rows added at stage 1 is $0.99677$ on the regular knots and $0.99497$ on the shifted knots. The largest responses among the original equation blocks are face charges and energy matching. The shift, kinetic-null and momentum-flux matching responses are at working precision. The single multiplier direction has a small nonzero inherited-row residual. The summed solution obeys the differentiated boundary charge equations, and the oriented areas give the same total boost rate as the canonical charges.
+
+| Radial trial space | Least retained singular value | Signed forcing on its left direction | Inner boost rate from that direction | Total inner boost rate |
+| --- | ---: | ---: | ---: | ---: |
+| 32, regular | $1.17367\times10^{-5}$ | $+2.77340\times10^{-6}$ | $-0.01697321$ | $-0.01719365$ |
+| 32, half-panel shift | $5.10254\times10^{-6}$ | $-1.52170\times10^{-6}$ | $+0.02143787$ | $+0.02121957$ |
+| 32, half-panel shift with coincident knots fixed | $4.88436\times10^{-6}$ | $-1.47125\times10^{-6}$ | $+0.02165282$ | $+0.02143457$ |
+| 64, regular | $3.57443\times10^{-8}$ | $+1.97143\times10^{-7}$ | $-0.39632013$ | $-0.39654713$ |
+| 64, half-panel shift | $1.36235\times10^{-6}$ | $+1.17369\times10^{-6}$ | $-0.06189600$ | $-0.06212182$ |
+| 96, regular | $5.90759\times10^{-8}$ | $-2.61558\times10^{-7}$ | $+0.31817548$ | $+0.31794832$ |
+
+The direct area derivative per unit multiplier has magnitude about $0.0718$ on each trial space. At 64 panels its magnitude changes by about $0.017\%$ when the interior knots are shifted. The total boost rate changes by a factor of about $6.38$. Changing the knot locations changes the signed forcing and the inverse singular value while leaving the main geometric response of the unit multiplier close. Moving a reference-coincident packet knot raises the inner tensor enrichment from 104 to 107 at 32 panels. Holding the coincident knots fixed retains enrichment 104 and the same compact lapse rank as the regular trial space. The sign reversal persists in this dimension control.
+
+At 64 and 96 regular panels the oriented area derivative per unit multiplier is $0.07185745$ and $0.07186345$, respectively. The forcing reverses sign between those refinements. Across all rows in the table, the other ten resolved singular directions contribute an inner boost rate between $-2.272\times10^{-4}$ and $-2.182\times10^{-4}$. The rate variation therefore comes almost entirely from the one direction with the small singular value. Dropping it from the solve for a fixed $C_1$ would leave its measured tangency forcing unresolved.
+
+#### Continuum master derivatives on the later preservation rows
+
+At 32 panels, differentiate the fixed momentum spline and the displacement spline of each chart with the independent master equation. Use the same smooth displacement reference in both charts before projection. The average-frame stage-5 contractions are $2.53190\times10^{-5}$ and $1.61594\times10^{-5}$ on the regular and shifted knots, respectively. The stage-6 contractions are $7.40969\times10^{-4}$ and $2.92071\times10^{-4}$. In both gauges the projected continuum spline derivative recovers the ADM contraction within $4\times10^{-30}$ after the inherited affine contribution is included. The full stage-5 derivative differs by about $1.34\%$ from the projected spline reference after removing the primary multiplier image. Evolving the analytic smooth packet before projection gives different contractions and leaves the smooth-state limit open.
+
+To reproduce the multiplier comparisons, set `momentum` to the hexadecimal coefficients in the preceding section and use the same 42 working digits and Gauss order 20.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py \
+  --momentum-hex="$momentum" --cells 5 --panels 32 64 96 --orders 20 --digits 42 \
+  --compact-lapse --compare-boundary --fixed-charge --charge-transport --boost-spectrum \
+  --output BOOST_REGULAR.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py \
+  --momentum-hex="$momentum" --cells 5 --panels 32 64 --orders 20 --digits 42 \
+  --compact-lapse --compare-boundary --fixed-charge --charge-transport --boost-spectrum \
+  --radial-knot-shift 1/2 --output BOOST_SHIFTED.json
+```
+
+Repeat the shifted command at 32 panels with `--keep-coincident-knots` for the dimension control. To compare the later master rows, run each 32-panel case with `--compare-master --trace-rows`.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
