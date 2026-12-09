@@ -36,6 +36,8 @@ The oriented sums of the inner and outer time, tangential and boost charges can 
 
 The weakest retained multiplier direction carries almost all of the boost sensitivity. Its unit area response stays close across the regular and shifted radial trial spaces. At 32 panels the inner boost rate changes sign after shifting interior knots, including in the control with the same trial-space dimension. The projected master equation on each discrete spline reproduces the stage-5 and stage-6 ADM residuals in both gauges. The smooth-state limit remains open. [Multiplier spectrum and master derivatives](docs/roadmap/02c_adm_constraint_closure.md#multiplier-directions-carrying-the-boost-response)
 
+Refining the energy and area tests on the same two-sided collar mesh reduces the magnitude of the weak-mode forcing divided by its singular value for the fixed momentum. At four collar panels, lowering the multiplier cutoff retains the same weak direction in both gauges. With an analytic smooth packet and its matching lapse and shift in the trial space, the independent master acceleration reproduces the finite stage-6 residual. The prepared smooth momentum retains a stage-5 difference and a strong interior-grid dependence in the weak-mode forcing. [Joint collar and smooth-packet verification](docs/roadmap/02c_adm_constraint_closure.md#joint-collar-refinement-of-the-energy-and-area-tests)
+
 ## What we learned
 
 - Mutual-information distances, diffusion metrics, and dynamical propagation can disagree for the same vacuum. The nearest-neighbor Bell-pair grid has isotropic diffusion and an orientation-dependent entropy density.

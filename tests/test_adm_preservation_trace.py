@@ -6,10 +6,12 @@ import mpmath as mp
 from einstein_compact_link_precision import (
     affine_offsets,
     charge_rate_obstruction,
+    collar_metric_edges,
     common_charge_sums,
     common_charge_comparison,
     common_conserved_levels,
     common_tangent_trace,
+    compact_master_columns,
     compact_panel_edges,
     compare_master_rates,
     extend_lapse_span,
@@ -20,8 +22,10 @@ from einstein_compact_link_precision import (
     product,
     row_span,
     seam_charge_map,
+    smooth_compact_jets,
     trace_preservation_row,
 )
+from einstein_compact_master_momentum import compact_phase_profiles
 
 
 def test_preservation_trace_resolves_multipliers_and_inherited_rows():
@@ -73,6 +77,29 @@ def test_shifted_compact_mesh_keeps_both_support_endpoints():
     assert len(regular) == len(shifted) == 5
     assert regular & shifted == {Fraction(1,4),Fraction(3,4)}
     assert regular & anchored == {Fraction(1,4),Fraction(1,2),Fraction(3,4)}
+
+
+def test_collar_refinement_mirrors_knots_without_moving_the_boundary():
+    inner = [Fraction(0),Fraction(5,6),Fraction(1)]
+    outer = [2-r for r in reversed(inner)]
+    refined = collar_metric_edges(inner,4)
+    assert len(refined) == len(inner)+4
+    assert refined[-5:] == [Fraction(7,8)+Fraction(i,32) for i in range(5)]
+    assert collar_metric_edges(outer,4) == [2-r for r in reversed(refined)]
+    assert collar_metric_edges(inner,0) == inner
+
+
+def test_exact_smooth_columns_reproduce_the_independent_master_profiles():
+    with mp.workdps(45):
+        r = mp.mpf('0.61')
+        s = r*r
+        jets = smooth_compact_jets()
+        displacement,spatial,_,kinetic = compact_master_columns(s,*jets(s)[:7])
+        metric,momentum,_,acceleration = compact_phase_profiles()(r)
+        trace = momentum[0]+2*momentum[2]
+        velocity = [32*(momentum[0]-trace/2),32*momentum[1],32*(momentum[2]-trace/2),32*momentum[3]]
+        for column,target in ((displacement,metric),(spatial,acceleration),(kinetic,velocity)):
+            assert mp.norm(mp.matrix(column[:4,0].tolist())-mp.matrix(target)) < mp.mpf('1e-39')
 
 
 def test_tangent_comparison_removes_inherited_components_and_a_common_row_scale():

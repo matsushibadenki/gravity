@@ -80,6 +80,28 @@ def compact_master_reference(packet="smooth"):
     return evaluate
 
 
+def smooth_compact_jets(sample_floor=0):
+    """Analytic radial jets in s=r^2 for the smooth displacement and momentum."""
+    import mpmath as mp
+
+    displacement, velocity, _ = compact_master_fields()
+    jets = []
+    for value,count in ((displacement/R**3,5),(3*velocity/(8*R**3),3)):
+        for _ in range(count):
+            jets.append(value)
+            value = value.diff(R)/(2*R)
+    function = sp.lambdify(R,jets,'mpmath',cse=True)
+    lower,upper = map(mp.mpf,compact_support('smooth'))
+
+    def evaluate(s):
+        r = mp.sqrt(s)
+        values = function(r) if lower < r < upper else [mp.mpf(0)]*8
+        return tuple(np.asarray([value if abs(value) >= sample_floor else mp.mpf(0)],dtype=object)
+                     for value in values)
+
+    return evaluate
+
+
 def master_metric(field):
     trace = field.diff(R) + 3 * field / R
     return 6 * field / R - 2 * trace + R * trace.diff(R), 0, trace, 0

@@ -1,6 +1,7 @@
 """Reassemble the refined homogeneous ADM link in working precision."""
 
 import argparse
+from copy import copy
 import json
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
@@ -14,7 +15,9 @@ from mpmath.libmp import from_man_exp, round_nearest
 from scipy.linalg import cholesky, solve_triangular
 
 from einstein_compact_local_refinement import fixed_momenta
-from einstein_compact_master_momentum import compact_master_reference, compact_phase_profiles, compact_spline_amplitudes
+from einstein_compact_master_momentum import (
+    compact_master_reference, compact_phase_profiles, compact_spline_amplitudes, smooth_compact_jets,
+)
 from einstein_compact_time_link import lapse_tensor, quadrupole_master, shift_columns
 from einstein_multiplier_precision import canonical_rows, exact_matrix_product, smearing_lifts
 
@@ -250,15 +253,39 @@ class Face:
     compact_lapse: object = None
     master_probes: object = None
     master_field: object = None
+    boundary_tests: dict | None = None
+
+
+def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
+    h,_,c,_ = compact_spline_amplitudes(s,g,g1,g2)
+    zero = np.full_like(g,mp.mpf(0))
+    displacement = np.stack((h,zero,c,zero,h+2*c-6*s*g,zero))
+    force = mp.mpf(3)/8*(14*g1+4*s*g2)
+    first = mp.mpf(3)/8*(18*g2+4*s*g3)
+    second = mp.mpf(3)/8*(22*g3+4*s*g4)
+    spatial = np.vstack((compact_spline_amplitudes(s,force,first),
+                         s*(7*force+11*s*first+2*s*s*second)/6,s*(force+s*first)/6))
+    n1,n2,n3 = (4*g1+s*g2)/16,(5*g2+s*g3)/16,(6*g3+s*g4)/16
+    lapse = np.vstack((lapse_tensor(s,(3*g+s*g1)/16,n1,n2),
+                       2*s*(-13*n1-20*s*n2-4*s*s*n3),2*s*n1))
+    a,b,c,d = compact_spline_amplitudes(s,f,df)
+    trace = a+2*c
+    rc = -mp.mpf(16)/3*s*(f+s*df)
+    kinetic = np.stack((32*(a-trace/2),32*b,32*(c-trace/2),32*d,rc,-rc))
+    return displacement,spatial,lapse,kinetic
 
 
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
-                  compare_master=False, compact_lapse=False, compare_boundary=False):
+                  compare_master=False, compact_lapse=False, compare_boundary=False,
+                  boundary_panels=0, smooth_initial=False, exact_smooth_lift=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
-    metric_knots = spline_knots(edges, 4, 0)
+    metric_edges = collar_metric_edges(edges,boundary_panels)
+    metric_knots = spline_knots(metric_edges, 4, 0)
     base_count = 4*(len(metric_knots)-5)
     master_rates, master_error = None, None
+    sample_floor = mp.eps**2 if smooth_initial else 0
+    smooth_jets = smooth_compact_jets(sample_floor) if exact_smooth_lift and inner else None
     if inner:
         displacement_knots = spline_knots(packet_edges[:-1], 4, 3)
         momentum_knots = spline_knots(edges[:-1], 4, 1)
@@ -267,11 +294,16 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         if not edges[-2] < 1-HALF_WIDTH:
             raise ValueError('The compact lifts must end before the curvature collar')
 
-    def shift_jets(s):
+    def shift_jets(s,smooth=None):
         f, df = spline_jet(tangential_knots, s, 5, 1, drop=2)
         g, dg = spline_jet(radial_knots, s, 4, 1, drop=1)
         zf, zg = np.full_like(f, zero), np.full_like(g, zero)
-        return (np.r_[f, zg], np.r_[df, zg], np.r_[zf, g], np.r_[zf, dg])
+        jets = (np.r_[f,zg],np.r_[df,zg],np.r_[zf,g],np.r_[zf,dg])
+        if smooth is None:
+            return jets
+        f,df,ddf = smooth[5:]
+        extra = (s*f,f+s*df,-(3*f+s*df),-(4*df+s*ddf))
+        return tuple(np.r_[coarse,mp.mpf(8)/3*analytic] for coarse,analytic in zip(jets,extra))
 
     def raw(s, *, left=False):
         z, dz = spline_jet(metric_knots, s, 4, 1, left=left)
@@ -281,25 +313,22 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             (empty, z/2, empty, empty), (2*s*(z+s*dz), -s*dz, empty, empty), (empty, s*dz, empty, empty))])
         if not inner:
             return base
-        g, g1, g2, g3, g4 = spline_jet(displacement_knots, s, 4, 4, drop=4)
-        z = np.full_like(g, zero)
-        h, _, c, _ = compact_spline_amplitudes(s, g, g1, g2)
-        displacement = np.stack((h, z, c, z, h+2*c-6*s*g, z))
-        f = mp.mpf(3)/8*(14*g1+4*s*g2)
-        df, ddf = mp.mpf(3)/8*(18*g2+4*s*g3), mp.mpf(3)/8*(22*g3+4*s*g4)
-        spatial = np.vstack((compact_spline_amplitudes(s, f, df),
-                             s*(7*f+11*s*df+2*s*s*ddf)/6, s*(f+s*df)/6))
-        n1, n2, n3 = (4*g1+s*g2)/16, (5*g2+s*g3)/16, (6*g3+s*g4)/16
-        lapse = np.vstack((lapse_tensor(s, (3*g+s*g1)/16, n1, n2),
-                           2*s*(-13*n1-20*s*n2-4*s*s*n3), 2*s*n1))
-        f, df = spline_jet(momentum_knots, s, 4, 1, drop=2)
-        a, b, c, d = compact_spline_amplitudes(s, f, df)
-        trace = a+2*c
-        rc = -mp.mpf(16)/3*s*(f+s*df)
-        kinetic = np.stack((32*(a-trace/2), 32*b, 32*(c-trace/2), 32*d, rc, -rc))
-        return np.concatenate((base, displacement, spatial, lapse, shift_columns(s, *shift_jets(s)), kinetic), axis=1)
+        q = spline_jet(displacement_knots,s,4,4,drop=4)
+        p = spline_jet(momentum_knots,s,4,1,drop=2)
+        displacement,spatial,lapse,kinetic = compact_master_columns(s,*q,*p)
+        smooth = smooth_jets(s) if smooth_jets else None
+        extra = compact_master_columns(s,*smooth[:7]) if smooth is not None else ()
+        return np.concatenate((base,displacement,spatial,lapse,shift_columns(s,*shift_jets(s,smooth)),
+                               kinetic,*extra),axis=1)
 
-    cuts = sorted({*edges, *packet_edges, *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
+    cuts = sorted({*metric_edges,*packet_edges,
+                   *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
+    if inner and smooth_initial:
+        # The high analytic jets are localized near the zero-extension points.
+        lower,upper = Fraction(1,4),Fraction(3,4)
+        distances = [Fraction(1,2**power) for power in range(6,13)]
+        cuts = sorted({*cuts,*(Fraction(i,32) for i in range(8,25)),
+                       *(lower+d for d in distances),*(upper-d for d in distances)})
     quadrature = radial_rule(cuts, nodes, weights)
     radius = np.array([r for r, _ in quadrature], dtype=object)
     radial_weight = np.array([w for _, w in quadrature], dtype=object)
@@ -336,7 +365,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         lapse_samples.append(lapse_tensor(s, f, df, ddf))
         shift = shift_columns(s, u, du, v, dv)[:4]
         if inner:
-            shift = np.c_[shift, shift_columns(s, *shift_jets(s))[:4]]
+            smooth = smooth_jets(s) if smooth_jets else None
+            shift = np.c_[shift,shift_columns(s,*shift_jets(s,smooth))[:4]]
         shift_samples.append(shift)
     load = matrix((sample[:4]*weight[:,:,None]).reshape(-1,chart.cols).T)
     lapse = product(load, matrix(np.stack(lapse_samples,axis=1).reshape(4*len(radius),-1))).T
@@ -350,14 +380,16 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     hs,bs,cs,ds,rcs,_ = (product(matrix([list(v)]),chart) for v in raw(mp.mpf(1),left=inner))
     surface = cs+3*ds
     energy = (surface+3*bs-(hs-rcs)/2)/5
-    z, dz = spline_jet(metric_knots, mp.mpf(1), 4, 1, left=inner)
-    zeroes = np.full_like(z, zero)
-    trace_seam = mp.zeros(1,size)
-    slope = mp.zeros(1,size)
-    trace_seam[:, :base_count] = matrix([[x for v in z for x in (2*v,-v,zero,zero)]])
-    slope[:, :base_count] = matrix([np.stack((2*(z+dz),-dz,zeroes,zeroes),axis=1).ravel().tolist()])
-    trace_seam, slope = product(trace_seam,chart), product(slope,chart)
-    embedding = -mp.mpf('.1')*(1 if inner else -1)*(trace_seam+2*surface+slope+6*bs)
+    trace_seam = 2*cs
+    embedding = -mp.mpf('.1')*(1 if inner else -1)*(trace_seam+2*surface+rcs+6*bs)
+    boundary_tests = None
+    if boundary_panels:
+        seam_tests = stack(energy,trace_seam)
+        independent, gap, bound = row_span(seam_tests,chart_cutoff)
+        boundary_tests = dict(rank=independent.rows, energy_norm=mp.nstr(mp.norm(energy),16),
+                              area_trace_norm=mp.nstr(mp.norm(trace_seam),16),
+                              rank_bounds=[mp.nstr(gap,16),mp.nstr(bound,16)])
+        print(f"{'inner' if inner else 'outer'} collar energy/area tests={boundary_tests}",flush=True)
 
     displacement, momentum = mp.zeros(chart.cols,1), mp.zeros(chart.cols,1)
     compact_rows, master_probes = None, None
@@ -369,7 +401,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             g, = spline_jet(displacement_knots,r*r,4,0,drop=4)
             root = mp.sqrt(w)
             examples.append((root*r**3*g).tolist())
-            targets.append(root*reference(r)[0])
+            value = reference(r)[0]
+            targets.append(root*(value if abs(value) >= sample_floor else zero))
         scalar_basis = mp.matrix(examples)
         coefficient = product(inverse(product(scalar_basis.T,scalar_basis)),
                               product(scalar_basis.T,mp.matrix(targets)))
@@ -382,6 +415,9 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             hessian_start = base_count+2*count
             hessian = matrix(raw_sample[:4,:,hessian_start:hessian_start+count].reshape(-1,count))
             compact_rows = product(load,hessian).T
+            if smooth_jets:
+                smooth_hessian = matrix(raw_sample[:4,:,size-2:size-1].reshape(-1,1))
+                compact_rows = stack(compact_rows,product(load,smooth_hessian).T)
         if compare_boundary:
             master_probes = product(load,master_momentum_probes(radius)).T
         p_samples = []
@@ -390,14 +426,25 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             f,df = spline_jet(momentum_knots,s,4,1,drop=2)
             p_samples.append(compact_spline_amplitudes(s, mp.fdot(f,fixed_momentum), mp.fdot(df,fixed_momentum)))
         momentum = product(load,matrix(np.asarray(p_samples,dtype=object).T.ravel()))
+        initial_errors = None
+        if smooth_initial:
+            smooth_profile = compact_phase_profiles()
+            initial = np.asarray([trim_profiles(smooth_profile(r)[:2],sample_floor) for r in radius],dtype=object)
+            targets = matrix(initial.transpose(2,0,1).reshape(-1,2)*roots[:,None])
+            projected = product(inverse(normalized_gram),product(normalized.T,targets))
+            defect = product(normalized,projected)-targets
+            initial_errors = [mp.norm(defect[:,i])/mp.norm(targets[:,i]) for i in (0,1)]
+            displacement, momentum = projected[:,0:1], projected[:,1:2]
         if compare_master:
             master_rates, master_error = project_master_rates(
                 radius, roots, normalized, normalized_gram, displacement_knots, coefficient,
-                momentum_knots, fixed_momentum)
+                momentum_knots, fixed_momentum,sample_floor)
+            if initial_errors is not None:
+                master_error['smooth_initial'] = initial_errors
     field = (matrix(quadrupole_master(radius,sample)*np.array([mp.sqrt(w) for w in radial_weight])[:,None])
              if compare_boundary else None)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
-                master_rates,master_error,compact_rows,master_probes,field)
+                master_rates,master_error,compact_rows,master_probes,field,boundary_tests)
 
 
 def master_momentum_probes(radius):
@@ -418,8 +465,13 @@ def master_momentum_probes(radius):
     return matrix(np.asarray(samples,dtype=object).transpose(2,0,1).reshape(-1,8))
 
 
+def trim_profiles(profiles, sample_floor):
+    return [tuple(value if abs(value) >= sample_floor else mp.mpf(0) for value in profile)
+            for profile in profiles]
+
+
 def project_master_rates(radius, roots, normalized, gram, displacement_knots, displacement,
-                         momentum_knots, momentum):
+                         momentum_knots, momentum, sample_floor=0):
     """Evaluate continuum equations on both the fixed spline data and the smooth target."""
     analytic = compact_phase_profiles()
     samples = {'spline': [], 'spline_adm': [], 'smooth': []}
@@ -437,7 +489,7 @@ def project_master_rates(radius, roots, normalized, gram, displacement_knots, di
         lapse = lapse_tensor(s,(3*g+s*dg)/16,(4*dg+s*ddg)/16,(5*ddg+s*dddg)/16)
         samples['spline'].append((qdot,pdot))
         samples['spline_adm'].append((np.asarray(qdot)+shift,np.asarray(pdot)+lapse))
-        samples['smooth'].append(analytic(r)[2:])
+        samples['smooth'].append(trim_profiles(analytic(r)[2:],sample_floor))
     gram_inverse = inverse(gram)
     rates, errors = {}, {}
     for name, values in samples.items():
@@ -864,7 +916,7 @@ def fit_null_seam(response, target, cutoff):
     return coefficients,rows.rows
 
 
-def fixed_charge_link(link, baseline, cutoff):
+def fixed_charge_link(link, baseline, cutoff, initial_charges=None, project_initial=False):
     """Eliminate the seam equation for the active Legendre-null velocity."""
     response = link.null_primary_response
     solve, rank = fit_null_seam(response,-link.raw_primary,cutoff)
@@ -886,7 +938,18 @@ def fixed_charge_link(link, baseline, cutoff):
     old_phase = product(old_push,old_phase)
     phase = link.phase.copy()
     slots = slice(link.charge_start,link.charge_start+6)
-    phase[slots,:] = old_phase[old_slots,:]
+    target = old_phase[old_slots,:] if initial_charges is None else initial_charges
+    phase[slots,:] = target
+    initial_seed = phase.copy()
+    if project_initial:
+        # The two preservation gauges start from the same flat frame data.
+        constraints = stack(primary,link.frames,link.identity[slots,:])
+        values = stack(mp.zeros(primary.rows+link.frames.rows,phase.cols),target)
+        rows = row_span(constraints,cutoff)[0]
+        offsets, inconsistency = affine_offsets(constraints,rows,values)
+        if inconsistency > cutoff*mp.norm(target):
+            raise ArithmeticError('The prescribed initial charges are incompatible with the primary constraints')
+        phase -= product(rows.T,product(rows,phase)-offsets)
     velocity = product(solve,phase)
     seam = link.seam_observables+product(link.null_seam_response,solve)
     residual = product(link.raw_primary,phase)+product(response,velocity)
@@ -894,6 +957,10 @@ def fixed_charge_link(link, baseline, cutoff):
     audit = dict(seam_rank=rank, physical_primary_rank=primary.rows, free_multiplier_rank=flow.cols,
                  seam_error=[mp.nstr(mp.norm(defect[:,i]),16) for i in (0,1)],
                  raw_primary=[mp.nstr(mp.norm(residual[:,i]),16) for i in (0,1)],
+                 initial_charge_error=mp.nstr(mp.norm(phase[slots,:]-target),16),
+                 initial_frame_norm=mp.nstr(mp.norm(product(link.frames,phase)),16),
+                 initial_projection=[mp.nstr(mp.norm((phase-initial_seed)[:,i])/mp.norm(initial_seed[:,i]),16)
+                                     if mp.norm(initial_seed[:,i]) else '0.0' for i in (0,1)],
                  active_free_overlap=mp.nstr(mp.norm(product(active_velocity.T,flow)),16),
                  active_flow_defect=mp.nstr(mp.norm(product(active_velocity.T,drift)
                                                   -product(active,solve)),16))
@@ -972,6 +1039,7 @@ def boost_multiplier_spectrum(link, rows, initial_rows, drift, flow, push, phase
             start += size
         modes.append(dict(sigma=stringify(value),boost_overlap=stringify(abs(boost[0,j])),
                           drive=stringify(sign*drive[j]),sensitivity=stringify(sensitivity),
+                          drive_over_sigma=stringify(amplitude),
                           contribution=stringify(sensitivity*sign*drive[j]),
                           initial_weight=stringify(mp.norm(left[:group_end,j])),
                           stage_1_weight=stringify(mp.norm(left[group_end:,j])),
@@ -1199,8 +1267,12 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
                     trace, traces[stage] = trace_preservation_row(
                         rows,histories,resolved,remainder,new,derivative,state,
                         flow,link.drift_parts,push,pull,offsets[:,component:component+1] if fixed else None)
-                if references and new.rows == 1:
-                    _,parent,raw,_ = preservation_parent(rows,resolved,remainder,new,state)
+                if references and (trace is not None or new.rows == 1):
+                    if trace is not None:
+                        parent = product(traces[stage]['parent'],push)
+                        raw = product(traces[stage]['raw'],push)
+                    else:
+                        _,parent,raw,_ = preservation_parent(rows,resolved,remainder,new,state)
                     rates = {name:target[:,rate_component:rate_component+1] for name,target in references.items()}
                     comparison = compare_master_rates(parent,raw,rows,histories[0],state,rates,drift,flow,
                                                       offsets[:,component:component+1] if fixed else None)
@@ -1295,17 +1367,29 @@ def compact_panel_edges(panels, shift, anchors=()):
     return {Fraction(1,4),Fraction(3,4),*(r if r in anchors else r+offset for r in knots)}
 
 
+def collar_metric_edges(edges, panels):
+    """Refine both one-sided trace spaces over the same proper half-width."""
+    orientation = -1 if edges[0] == 0 else 1
+    collar = {1+orientation*HALF_WIDTH*j/panels for j in range(1,panels+1)}
+    return sorted({*edges,*collar})
+
+
 def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache):
-    print(f"cells={len(edges)-1}, panels={panels}, order={order}, digits={digits}",flush=True)
-    key = order, digits
+    boundary_panels = getattr(args,'boundary_panels',0)
+    exact_smooth_lift = getattr(args,'exact_smooth_lift',False)
+    print(f"cells={len(edges)-1}, panels={panels}, collar panels={boundary_panels}, "
+          f"order={order}, digits={digits}",flush=True)
+    key = order,digits,boundary_panels,exact_smooth_lift
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
         shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
                                            for degree,continuity,drop in ((5,1,2),(4,0,1)))
+        shift_count += exact_smooth_lift
         shell_edges = [2-r for r in reversed(edges)]
         shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
-                              mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary)
+                              mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary,
+                              boundary_panels=boundary_panels)
         shell_cache[key] = nodes, weights, tests, shift_count, shell
     nodes,weights,tests,shift_count,outer = shell_cache[key]
     anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
@@ -1313,7 +1397,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     packet_edges = sorted({*edges,*packet})
     inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
-                          args.compare_boundary)
+                          args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
+                          exact_smooth_lift)
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary:
@@ -1322,12 +1407,25 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     return inner,link,baseline
 
 
-def run_case(edges, coefficients, panels, order, digits, args, shell_cache, assembled=None):
+def reference_charge_data(edges, coefficients, order, digits, args):
+    reference = copy(args)
+    reference.boundary_panels = 0
+    reference.smooth_initial = reference.compact_lapse = reference.compare_master = reference.trace_rows = False
+    reference.exact_smooth_lift = False
+    reference.compare_boundary = False
+    _,link,_ = assemble_case(edges,coefficients,0,order,digits,reference,{})
+    _,_,_,phase,slots,_ = prepare_phase(link,'average',mp.mpf(args.primary_cutoff))
+    return phase[slots,:]
+
+
+def run_case(edges, coefficients, panels, order, digits, args, shell_cache, assembled=None, initial_charges=None):
     with mp.workdps(digits):
         if assembled is None:
             assembled = assemble_case(edges,coefficients,panels,order,digits,args,shell_cache)
         inner,link,baseline = assembled
         data,histories,traces,affine_histories = {},[],[],[]
+        if inner.boundary_tests is not None:
+            data['inner_boundary_tests'] = inner.boundary_tests
         print(f"multiplier cutoff={args.multiplier_cutoff}",flush=True)
         if link.lapse_audit is not None:
             data['lapse_extension'] = {
@@ -1340,7 +1438,8 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                 for gauge in ('average','inner')}
             print(f"paired boundary={data['paired_boundary']}",flush=True)
         if args.fixed_charge:
-            link,data['fixed_charge'] = fixed_charge_link(link,baseline,mp.mpf(args.primary_cutoff))
+            link,data['fixed_charge'] = fixed_charge_link(link,baseline,mp.mpf(args.primary_cutoff),
+                                                         initial_charges,getattr(args,'smooth_initial',False))
             print(f"fixed charge link={data['fixed_charge']}",flush=True)
         transport = getattr(args,'charge_transport',False)
         spectrum = getattr(args,'boost_spectrum',False)
@@ -1457,6 +1556,12 @@ def main():
                         help='Move interior packet knots by this fraction of one panel.')
     parser.add_argument('--keep-coincident-knots',action='store_true',
                         help='Keep coincident reference and packet knots fixed during the shift.')
+    parser.add_argument('--boundary-panels',type=int,nargs='+',
+                        help='Refine the metric trace spaces on both sides with this many collar panels.')
+    parser.add_argument('--smooth-initial',action='store_true',
+                        help='Project the analytic packet into the ADM chart at the original initial charges.')
+    parser.add_argument('--exact-smooth-lift',action='store_true',
+                        help='Include the analytic packet, lapse and proper shift in their trial spaces.')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if (args.archive is None) == (args.momentum_hex is None):
@@ -1473,6 +1578,15 @@ def main():
         parser.error('--boost-spectrum requires --charge-transport and uses the enlarged lapse link')
     if abs(args.radial_knot_shift) >= 1:
         parser.error('--radial-knot-shift must be strictly between -1 and 1')
+    boundary_options = args.boundary_panels or [0]
+    if min(boundary_options) < 0:
+        parser.error('--boundary-panels requires nonnegative counts')
+    if (any(boundary_options) or args.smooth_initial) and (not args.fixed_charge or args.compare_fixed_baseline):
+        parser.error('Collar refinement and smooth initial data use the original charges on the enlarged lapse link')
+    if args.smooth_initial and not args.compare_master:
+        parser.error('--smooth-initial requires --compare-master')
+    if args.exact_smooth_lift and not args.smooth_initial:
+        parser.error('--exact-smooth-lift requires --smooth-initial')
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
@@ -1496,26 +1610,45 @@ def main():
             parser.error(f'--momentum-hex requires {size} finite coefficients for this mesh')
     print('frozen binary64 physical momentum coefficients:',[v.hex() for v in coefficients],flush=True)
     data = []
-    shell_cache = {}
-    for panels in args.panels:
-        for order in args.orders:
-            for digits in args.digits:
-                with mp.workdps(digits):
-                    assembled = assemble_case(edges,coefficients,panels,order,digits,args,shell_cache)
-                for cutoff in multiplier_cutoffs:
-                    args.multiplier_cutoff = cutoff
-                    case = run_case(edges,coefficients,panels,order,digits,args,shell_cache,assembled)
-                    case['momentum_hex'] = [v.hex() for v in coefficients]
-                    case['cutoffs'] = dict(cutoffs,multiplier=cutoff)
-                    case['collar_half_width'] = str(HALF_WIDTH)
-                    case['radial_knot_shift'] = str(args.radial_knot_shift)
-                    case['keep_coincident_knots'] = args.keep_coincident_knots
-                    data.append(case)
-                    if args.output:
-                        with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:
-                            json.dump(data,report,indent=2)
-                            report.write('\n')
-                        Path(report.name).replace(args.output)
+    shell_cache, reference_charges = {}, {}
+    for boundary in boundary_options:
+        args.boundary_panels = boundary
+        for panels in args.panels:
+            for order in args.orders:
+                for digits in args.digits:
+                    cases = (boundary,panels,order,digits)
+                    run_cutoff_cases(edges,coefficients,cases,args,multiplier_cutoffs,cutoffs,
+                                     shell_cache,reference_charges,data)
+
+
+def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, cutoffs,
+                     shell_cache, reference_charges, data):
+    boundary,panels,order,digits = case_sizes
+    initial_charges = None
+    with mp.workdps(digits):
+        if boundary or args.smooth_initial:
+            key = order,digits
+            if key not in reference_charges:
+                reference_charges[key] = reference_charge_data(edges,coefficients,order,digits,args)
+            initial_charges = reference_charges[key]
+        assembled = assemble_case(edges,coefficients,panels,order,digits,args,shell_cache)
+    for cutoff in multiplier_cutoffs:
+        args.multiplier_cutoff = cutoff
+        case = run_case(edges,coefficients,panels,order,digits,args,shell_cache,assembled,initial_charges)
+        case['momentum_hex'] = [v.hex() for v in coefficients]
+        case['cutoffs'] = dict(cutoffs,multiplier=cutoff)
+        case['collar_half_width'] = str(HALF_WIDTH)
+        case['radial_knot_shift'] = str(args.radial_knot_shift)
+        case['keep_coincident_knots'] = args.keep_coincident_knots
+        case['boundary_panels'] = boundary
+        case['smooth_initial'] = args.smooth_initial
+        case['exact_smooth_lift'] = args.exact_smooth_lift
+        data.append(case)
+        if args.output:
+            with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:
+                json.dump(data,report,indent=2)
+                report.write('\n')
+            Path(report.name).replace(args.output)
 
 
 if __name__ == '__main__':

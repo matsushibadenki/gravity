@@ -86,7 +86,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Identify the weakest retained stage-1 multiplier direction and trace its response through the face-charge and energy matching equations. Compare regular and shifted knot spaces at the same initial charge vector. The projected master derivatives recover the late preservation contractions on each discrete spline. [Multiplier spectrum and master derivatives](02c_adm_constraint_closure.md#multiplier-directions-carrying-the-boost-response)
 
-🟠 [Next] Refine the boundary energy and surface moment tests together and check whether the forcing of the weak direction scales with its singular value. Compare the later ADM parents with the smooth master packet in the resulting charge sector. [Multiplier spectrum and master derivatives](02c_adm_constraint_closure.md#multiplier-directions-carrying-the-boost-response)
+🟢 [Done] Refine the boundary energy and area tests on the same mesh. Resolve the weak direction at the lower cutoff on the finest collar. Include the analytic compact packet and its lapse and shift tests and measure the affine corrections in both gauge sections. [Joint collar and smooth-packet verification](02c_adm_constraint_closure.md#joint-collar-refinement-of-the-energy-and-area-tests)
+
+🟠 [Next] Track the same weak mode on a finer collar and isolate the time derivative of the smooth momentum correction that preserves the original initial charges. Compare its stage-5 contribution and the stage-6 master projection as the interior and collar meshes are varied independently. [Joint collar and smooth-packet verification](02c_adm_constraint_closure.md#joint-collar-refinement-of-the-energy-and-area-tests)
 
 ## Established results
 
