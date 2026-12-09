@@ -82,7 +82,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Identify the opposite boost rates required by the original initial momentum packet. Fix the three oriented charge sums and evolve the face differences through the seam equations. The stage-2 momentum obstruction drops to numerical precision in both gauges on the 8-, 16- and 32-panel refinements. [ADM boundary charge evolution](02c_adm_constraint_closure.md#which-adm-boundary-charges-can-remain-fixed)
 
-🟠 [Next] Resolve the remaining stage-5 and stage-6 residuals with the common charge sums held fixed. Determine whether the boost rate stabilizes when the radial refinement and the multiplier cutoff are varied independently. [ADM boundary charge evolution](02c_adm_constraint_closure.md#which-adm-boundary-charges-can-remain-fixed)
+🟢 [Done] Refine the radial panels at fixed multiplier cutoff and vary the cutoff on fixed matrices. The boost rate changes sign under radial refinement in both gauges. Trace the stage-5 and stage-6 residuals with fixed charge sums to the bulk kinetic and spatial terms. [Boost-rate convergence and term trace](02c_adm_constraint_closure.md#boost-charge-rates-and-adm-terms-with-conserved-charge-sums)
+
+🟠 [Next] Localize the multiplier sensitivity in the stage-1 rows and compare the geometric seam flux in an independently compatible trial space. Use the same initial charge vector for the later-stage master evolution comparison. [Boost-rate convergence and term trace](02c_adm_constraint_closure.md#boost-charge-rates-and-adm-terms-with-conserved-charge-sums)
 
 ## Established results
 

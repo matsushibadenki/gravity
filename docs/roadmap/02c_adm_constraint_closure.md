@@ -831,6 +831,59 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
   --compare-master --fixed-charge --charge-transport --multiplier-cutoff 1e-9 --output CHARGE_REFINEMENT.json
 ```
 
+### Boost charge rates and ADM terms with conserved charge sums
+
+Use the source-free linear ADM link with proper half-width $1/8$, the five-cell reference, and the same frozen momentum spline and initial face charges. Refine the radial panels of the compact packet at fixed reference mesh. At each selected panel count, change the multiplier singular-value cutoff with the same assembled matrices. Keep the Gauss order, working precision, chart cutoff, primary cutoff and row cutoff fixed in the main comparison. Check the two gauges in the common canonical coordinates. Record the individual oriented charge rates, the initial six charge values and the undetermined boost rate from the remaining multiplier directions.
+
+Let $C$ be the orthonormal inherited rows and $b$ their affine right side at the selected packet. The state projected to the inherited affine surface is $z_b=z-C^{\mathsf T}(Cz-b)$. Let $Y$ span the multiplier image of $CF$ in row-index space. The raw residual is
+
+$$r=(1-Y^{\mathsf T}Y)CDz_b.$$
+
+Project $r$ onto the left image of the retained new rows and use its unit direction $u$ to compare terms without rescaling by a preservation singular value. Each contraction is $u^{\mathsf T}(1-Y^{\mathsf T}Y)CD_jz_b$. For the linear ADM drift, reuse the bulk and boundary split into spatial, kinetic and shift terms. Include the correction from solving for the seam-active Legendre-null velocity as its own term. Verify both the homogeneous covector reconstruction and the signed affine sum. Use the common tangent to the two inherited systems to compare covectors across gauges. The raw norms are evaluated in the original gauge metrics.
+
+Measure the conditioning of the stage-2 boost rate independently of the stage-5 and stage-6 traces. For $q=(Q_{B,\mathrm{out}}-Q_{B,\mathrm{in}})/2$ viewed as a canonical row, the resolved multiplier contribution is $-qF(CF)^+CDz$. Record $\|qF(CF)^+\|$ and the leftover response $qF\ker(CF)$. A stable classification of the charge sums can coexist with a mesh-sensitive rate when the multiplier solve amplifies small changes in the stage-1 tangency equations.
+
+The initial displacement column has zero face charges. In the initial momentum column the tangential charges are $+0.0005396976345501952$ and $-0.0005396976345501952$, with the time and boost charges zero to working precision. The reported boost rate comes from the resolved multiplier term. At cutoff $10^{-9}$, the measured dual norm grows from $6.1200\times10^3$ at 32 panels to $2.0104\times10^6$ at 64 panels. The free multiplier response in this observable is below $7\times10^{-26}$ on these two grids.
+
+#### Radial and multiplier comparisons
+
+The table uses cutoff $10^{-8}$, Gauss order 20 and 42 working digits. It gives the signed inner-face boost rate and the gauge-local norms of the unnormalized stage residuals. The outer-face boost rate is opposite. Both gauges give the displayed boost rate.
+
+| Compact radial panels | Inner boost rate | Stage 5, average | Stage 5, inner | Stage 6, average | Stage 6, inner |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | $-0.04234075$ | $4.83066\times10^{-5}$ | $4.83066\times10^{-5}$ | $1.40289\times10^{-4}$ | $1.40291\times10^{-4}$ |
+| 16 | $-0.03901426$ | $3.16889\times10^{-5}$ | $3.16889\times10^{-5}$ | $4.45497\times10^{-4}$ | $4.45499\times10^{-4}$ |
+| 32 | $-0.01719365$ | $2.53190\times10^{-5}$ | $2.53190\times10^{-5}$ | $7.40969\times10^{-4}$ | $7.40976\times10^{-4}$ |
+| 64 | $-0.39654713$ | $9.78154\times10^{-6}$ | $9.78154\times10^{-6}$ | $1.488459\times10^{-4}$ | $1.488463\times10^{-4}$ |
+| 96 | $+0.31794832$ | $9.56492\times10^{-6}$ | $9.56492\times10^{-6}$ | $8.85951\times10^{-7}$ | $8.85951\times10^{-7}$ |
+| 128 | $+0.13462117$ | $1.29095\times10^{-5}$ | $1.29095\times10^{-5}$ | $2.50029\times10^{-6}$ | $2.50030\times10^{-6}$ |
+
+On each of the 32- and 64-panel matrices, cutoffs $10^{-8}$, $10^{-9}$ and $10^{-10}$ give the same boost rates and the displayed stage-5 and stage-6 residuals in both gauges. The stage-2 probe at 80 panels has rate $-0.38423113$ and dual norm $1.7730\times10^6$ at both cutoffs $10^{-8}$ and $10^{-10}$. At fixed multiplier cutoff the rate changes sign between 80 and 96 panels and changes again in magnitude at 128 panels. These comparisons leave the radial limit unresolved.
+
+#### ADM term attribution
+
+The resolved stage-5 momentum contraction comes from the bulk kinetic term. The corresponding stage-6 displacement contraction comes from the bulk spatial term. The explicit boundary and shift terms and the seam null velocity enter the reconstructed action and the constraints that determine the parent. Their direct contractions on these packets are small. At 64 panels the magnitude of the seam correction in the stage-5 contraction is $1.04\times10^{-37}$ and that of the boundary spatial contribution at stage 6 is $6.92\times10^{-36}$. Restricting both gauges to their common inherited tangent gives unit-covector differences of $8.83\times10^{-39}$ and $3.02\times10^{-39}$ for stages 5 and 6, respectively, at that resolution.
+
+Both raw residuals decrease from 32 through 96 panels. Both increase from 96 to 128 panels. The increase factors are about $1.35$ at stage 5 and $2.82$ at stage 6 in each gauge. The stage-6 residual is also larger at 32 than at 8 panels. The data establish the ADM term attribution on these grids and leave convergence to zero unresolved.
+
+The commands in this section can use the same phase archive as the preceding comparison. If the archive is unavailable, use the recorded binary64 coefficients with `--momentum-hex`. The runs used the optional `python-flint` backend for exact dyadic matrix products.
+
+```sh
+momentum=-0x1.8891137ec292cp-3,0x1.94d9a26f80f21p-4,0x1.89f4640260b9ep-5,\
+-0x1.5d83e9c92b756p-5,-0x1.77782d3393d6fp-3,-0x1.d4dac7f9a0137p-4,\
+-0x1.1699b3b9f66d4p-5,0x1.a714ec2043f45p-5,0x1.1c85da46a97d9p-3,\
+0x1.7a0d61792a79bp-3,0x1.bd076053ed91cp-11,-0x1.12c585b31d096p-6
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py \
+  --momentum-hex="$momentum" --cells 5 --panels 8 16 32 64 96 128 --orders 20 --digits 42 \
+  --compact-lapse --compare-boundary --compare-master --fixed-charge --charge-transport \
+  --trace-rows --output CHARGE_TRACE_RADIAL.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py \
+  --momentum-hex="$momentum" --cells 5 --panels 32 64 80 --orders 20 --digits 42 \
+  --compact-lapse --compare-boundary --compare-master --fixed-charge --charge-transport \
+  --trace-rows --multiplier-cutoff 1e-8 --multiplier-cutoff 1e-9 --multiplier-cutoff 1e-10 \
+  --output CHARGE_TRACE_CUTOFF.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

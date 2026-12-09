@@ -735,19 +735,33 @@ def preservation_parent(rows, resolved, remainder, new, state):
 
 
 def trace_preservation_row(rows, histories, resolved, remainder, new, derivative,
-                           state, flow, drift_parts, push, pull):
-    """Trace a rank-one added constraint before rescaling its singular value."""
-    parent_coeff,parent,raw,new = preservation_parent(rows,resolved,remainder,new,state)
-    raw_signed = product(raw,state)[0]
+                           state, flow, drift_parts, push, pull, offsets=None):
+    """Trace the packet along the retained unnormalized preservation residual."""
+    inherited_error = product(rows,state)
+    raw_residual = product(remainder,state)
+    if offsets is not None:
+        inherited_error -= offsets
+        affine_rate = product(derivative,product(rows.T,offsets))
+        raw_residual += affine_rate-product(resolved.T,product(resolved,affine_rate))
+    projected_state = state-product(rows.T,inherited_error)
+    rate = product(derivative,projected_state)
+    left = product(remainder,new.T)
+    left = product(left,whitener(product(left.T,left)))
+    retained_residual = product(left.T,raw_residual)
+    retained_norm = mp.norm(retained_residual)
+    direction = product(left,retained_residual/retained_norm) if retained_norm else left[:,0]
+    parent_coeff = direction.T-product(product(direction.T,resolved.T),resolved)
+    parent = product(parent_coeff,rows)
+    raw = product(direction.T,remainder)
+    raw_signed = product(parent_coeff,rate)[0]
     raw_row_norm = mp.norm(raw)
-    projected_state = state-product(rows.T,product(rows,state))
     parent_native = product(parent,pull)
-    pieces = {}
+    pieces, signed = {}, {}
     for name, drift in drift_parts:
         contribution = product(product(parent_native,drift),push)
+        signed[name] = product(contribution,projected_state)[0]
         pieces[name] = contribution-product(product(contribution,rows.T),rows)
     reconstructed = sum(pieces.values(),mp.zeros(1,rows.cols))
-    rate = product(derivative,projected_state)
     start = 0
     ancestors = {}
     for level, history in enumerate(histories):
@@ -755,14 +769,16 @@ def trace_preservation_row(rows, histories, resolved, remainder, new, derivative
         ancestors[level] = (mp.norm(parent_coeff[:,start:stop]),
                             product(parent_coeff[:,start:stop],rate[start:stop,:])[0])
         start = stop
-    report = dict(raw_norm=mp.norm(product(remainder,state)), raw_signed=raw_signed,
+    report = dict(raw_norm=mp.norm(raw_residual), raw_signed=raw_signed,
+                  discarded_residual=mp.norm(raw_residual-product(left,retained_residual)),
                   row_norm=raw_row_norm, flow_defect=mp.norm(product(parent,flow)),
                   reconstruction_defect=mp.norm(reconstructed-raw),
-                  alignment_defect=mp.norm(raw/raw_row_norm-new),
+                  signed_reconstruction_defect=abs(mp.fsum(signed.values())-raw_signed),
+                  alignment_defect=mp.norm(raw-product(product(raw,new.T),new))/raw_row_norm,
                   ancestor_defect=abs(sum(value for _,value in ancestors.values())-raw_signed))
     stringify = lambda x: mp.nstr(x,16)
     result = {key:stringify(value) for key,value in report.items()}
-    result['terms'] = {key:dict(signed=stringify(product(row,state)[0]),
+    result['terms'] = {key:dict(signed=stringify(signed[key]),
                                 norm=stringify(mp.norm(row))) for key,row in pieces.items()}
     result['ancestors'] = {key:dict(weight=stringify(weight),signed=stringify(value))
                            for key,(weight,value) in ancestors.items()}
@@ -852,7 +868,9 @@ def fixed_charge_link(link, baseline, cutoff):
     generators = canonical_rows(primary.T,nq,link.identity.rows//2-nq)
     free = generators-product(active_velocity,product(active_velocity.T,generators))
     flow = row_span(free.T,cutoff)[0].T
-    drift = link.hamiltonian_drift+product(link.null_velocity,solve)
+    seam_drift = product(link.null_velocity,solve)
+    drift = link.hamiltonian_drift+seam_drift
+    parts = (*link.drift_parts, ('seam_null_velocity', seam_drift)) if link.drift_parts else ()
 
     old_push,_,_,old_phase,old_slots,_ = prepare_phase(baseline,'average',cutoff)
     old_phase = product(old_push,old_phase)
@@ -871,7 +889,7 @@ def fixed_charge_link(link, baseline, cutoff):
                                                   -product(active,solve)),16))
     if link.master_field is not None:
         audit['active_master_velocity_norm'] = mp.nstr(mp.norm(product(link.master_field,active_velocity)),16)
-    return replace(link,primary=primary,multiplier_flow=flow,hamiltonian_drift=drift,
+    return replace(link,primary=primary,multiplier_flow=flow,hamiltonian_drift=drift,drift_parts=parts,
                    fixed_phase=phase,active_velocity=active_velocity,seam_observables=seam),audit
 
 
@@ -924,6 +942,11 @@ def charge_transport_audit(link, rows, next_rows, drift, flow, push, phase, cuto
     ward_residual = charges-product(ward,seam)
     ward_drift = product(ward_residual,derivative)
     ward_drift -= product(product(ward_drift,next_rows.T),next_rows)
+    boost = (charges[5:6,:]-charges[2:3,:])/2
+    boost_flow = product(boost,flow)
+    boost_dual,_ = fit_null_seam(mapping.T,boost_flow.T,cutoff)
+    boost_seed = product(boost,product(drift,phase[:,1]))[0]
+    boost_multiplier = -product(boost_dual.T,product(rows,product(drift,phase[:,1])))[0]
     groups = {'time':(0,3),'tangential':(1,4),'boost':(2,5)}
     stringify = lambda x: mp.nstr(x,16)
     audit = dict(
@@ -932,6 +955,9 @@ def charge_transport_audit(link, rows, next_rows, drift, flow, push, phase, cuto
         unresolved_rate_rank=row_span(charge_free.T,cutoff)[0].rows,
         packet_tangency=stringify(mp.norm(product(rows,native_rates[:,1]))),
         ward_defect=stringify(mp.norm(ward_drift)+mp.norm(product(ward_residual,free))),
+        boost_rate_balance=dict(drift=stringify(boost_seed),multiplier=stringify(boost_multiplier),
+                                sensitivity=stringify(mp.norm(boost_dual)),
+                                free_response=stringify(mp.norm(product(boost,free)))),
         charge_rate=[stringify(particular[i,1]) for i in range(6)],
         seam_rate=[stringify(x) for x in product(seam,native_rates[:,1])],
         obstruction=[stringify(obstruction[i,1]) for i in range(6)],
@@ -1062,6 +1088,7 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
                           charge=[stringify(mp.norm(native[slots,i])) for i in (0,1)])
         if fixed:
             link_audit['initial_affine_inconsistency'] = stringify(initial_inconsistency)
+            link_audit['initial_charge_levels'] = [[stringify(v) for v in row] for row in native[slots,:].tolist()]
         if references:
             rates = product(drift,phase)
             residue = mp.matrix([[dp,dq] for dq,dp in rates.tolist()])-references['spline']
@@ -1101,14 +1128,14 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
         if new.rows:
             new -= product(product(new,rows.T),rows)
             new = product(whitener(product(new,new.T)).T,new)
-            if not fixed and (link.drift_parts or references) and stage in (5,6) and new.rows == 1:
+            if stage in (5,6):
                 component, rate_component = (1,0) if stage == 5 else (0,1)
                 state = phase[:,component:component+1]
                 if link.drift_parts:
                     trace, traces[stage] = trace_preservation_row(
                         rows,histories,resolved,remainder,new,derivative,state,
-                        flow,link.drift_parts,push,pull)
-                if references:
+                        flow,link.drift_parts,push,pull,offsets[:,component:component+1] if fixed else None)
+                if references and not fixed and new.rows == 1:
                     _,parent,raw,_ = preservation_parent(rows,resolved,remainder,new,state)
                     rates = {name:target[:,rate_component:rate_component+1] for name,target in references.items()}
                     comparison = compare_master_rates(parent,raw,rows,histories[0],state,rates,drift,flow)
@@ -1191,35 +1218,45 @@ def common_conserved_levels(left, right, cutoff):
     return complement(row_span(stack(*moving),cutoff)[0]).T if moving else mp.eye(left.cols)
 
 
-def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
+def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache):
+    print(f"cells={len(edges)-1}, panels={panels}, order={order}, digits={digits}",flush=True)
+    key = order, digits
+    if key not in shell_cache:
+        nodes,weights = mp.gauss_quadrature(order,'legendre')
+        tests = smearing_lifts(3,rational_mesh=True)
+        shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
+                                           for degree,continuity,drop in ((5,1,2),(4,0,1)))
+        shell_edges = [2-r for r in reversed(edges)]
+        shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
+                              mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary)
+        shell_cache[key] = nodes, weights, tests, shift_count, shell
+    nodes,weights,tests,shift_count,outer = shell_cache[key]
+    packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
+    packet_edges = sorted({*edges,*packet})
+    inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
+                          mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
+                          args.compare_boundary)
+    link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
+    baseline = None
+    if args.compare_boundary:
+        baseline = assemble_link((replace(inner,compact_lapse=None,master_rates=None),outer),
+                                 mp.mpf(args.primary_cutoff),attach_seam=True)
+    return inner,link,baseline
+
+
+def run_case(edges, coefficients, panels, order, digits, args, shell_cache, assembled=None):
     with mp.workdps(digits):
-        print(f"cells={len(edges)-1}, panels={panels}, order={order}, digits={digits}",flush=True)
-        key = order, digits
-        if key not in shell_cache:
-            nodes,weights = mp.gauss_quadrature(order,'legendre')
-            tests = smearing_lifts(3,rational_mesh=True)
-            shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
-                                               for degree,continuity,drop in ((5,1,2),(4,0,1)))
-            shell_edges = [2-r for r in reversed(edges)]
-            shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
-                                  mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary)
-            shell_cache[key] = nodes, weights, tests, shift_count, shell
-        nodes,weights,tests,shift_count,outer = shell_cache[key]
-        packet = {Fraction(1,4)+Fraction(j,2*panels) for j in range(panels+1)} if panels else set()
-        packet_edges = sorted({*edges,*packet})
-        inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
-                              mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
-                              args.compare_boundary)
-        link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
+        if assembled is None:
+            assembled = assemble_case(edges,coefficients,panels,order,digits,args,shell_cache)
+        inner,link,baseline = assembled
         data,histories,traces,affine_histories = {},[],[],[]
+        print(f"multiplier cutoff={args.multiplier_cutoff}",flush=True)
         if link.lapse_audit is not None:
             data['lapse_extension'] = {
                 key:([mp.nstr(item,16) for item in value] if isinstance(value,list) else mp.nstr(value,16))
                 for key,value in link.lapse_audit.items()}
             print(f"lapse extension={data['lapse_extension']}",flush=True)
         if args.compare_boundary:
-            baseline = assemble_link((replace(inner,compact_lapse=None,master_rates=None),outer),
-                                     mp.mpf(args.primary_cutoff),attach_seam=True)
             data['paired_boundary'] = {
                 gauge:compare_boundary_states(baseline,link,gauge,mp.mpf(args.primary_cutoff))
                 for gauge in ('average','inner')}
@@ -1306,14 +1343,17 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('archive',type=Path)
+    parser.add_argument('archive',type=Path,nargs='?')
+    parser.add_argument('--momentum-hex',
+                        help='Replay comma-separated binary64 momentum coefficients from a previous report.')
     parser.add_argument('--cells',type=int,required=True,choices=(4,5))
     parser.add_argument('--panels',type=int,nargs='+',default=[8,16,32])
     parser.add_argument('--orders',type=int,nargs='+',default=[20,28])
     parser.add_argument('--digits',type=int,nargs='+',default=[35,50])
     parser.add_argument('--chart-cutoff',default='1e-10')
     parser.add_argument('--primary-cutoff',default='1e-10')
-    parser.add_argument('--multiplier-cutoff',default='1e-8')
+    parser.add_argument('--multiplier-cutoff',action='append',
+                        help='Multiplier threshold, default 1e-8. Repeat to reuse one assembly.')
     parser.add_argument('--row-cutoff',default='1e-6')
     parser.add_argument('--trace-rows',action='store_true',
                         help='Trace the stage-5 momentum and stage-6 displacement preservation rows')
@@ -1331,10 +1371,12 @@ def main():
                         help='Hold only invariant charge combinations and evolve the other seam charges')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
+    if (args.archive is None) == (args.momentum_hex is None):
+        parser.error('Supply either the phase archive or --momentum-hex')
     if args.compare_boundary and not args.compact_lapse:
         parser.error('--compare-boundary requires --compact-lapse')
-    if args.fixed_charge and (not args.compare_boundary or args.trace_rows):
-        parser.error('--fixed-charge requires --compare-boundary and uses its own drift audit')
+    if args.fixed_charge and not args.compare_boundary:
+        parser.error('--fixed-charge requires --compare-boundary')
     if args.compare_fixed_baseline and not args.fixed_charge:
         parser.error('--compare-fixed-baseline requires --fixed-charge')
     if args.charge_transport and not args.fixed_charge:
@@ -1342,29 +1384,44 @@ def main():
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
-    if not all(mp.isfinite(mp.mpf(value)) and mp.mpf(value) > 0 for value in cutoffs.values()):
+    multiplier_cutoffs = cutoffs.pop('multiplier') or ['1e-8']
+    if not all(mp.isfinite(mp.mpf(value)) and mp.mpf(value) > 0
+               for value in (*cutoffs.values(),*multiplier_cutoffs)):
         parser.error('Rank cutoffs must be finite and positive')
     edges = sorted({Fraction(0),Fraction(1,3),Fraction(2,3),Fraction(5,6),Fraction(1),
                     *([Fraction(1,2)] if args.cells == 5 else [])})
-    with np.load(args.archive,allow_pickle=False) as archive:
-        _, profile, _ = next(fixed_momenta(archive,list(map(float,edges))))
-    coefficients = list(map(float,profile.c[:-2]))
+    if args.archive is not None:
+        with np.load(args.archive,allow_pickle=False) as archive:
+            _, profile, _ = next(fixed_momenta(archive,list(map(float,edges))))
+        coefficients = list(map(float,profile.c[:-2]))
+    else:
+        try:
+            coefficients = list(map(float.fromhex,args.momentum_hex.split(',')))
+        except (ValueError,OverflowError):
+            parser.error('--momentum-hex requires finite hexadecimal coefficients')
+        size = len(spline_knots(edges[:-1],4,1))-7
+        if len(coefficients) != size or not all(np.isfinite(coefficients)):
+            parser.error(f'--momentum-hex requires {size} finite coefficients for this mesh')
     print('frozen binary64 physical momentum coefficients:',[v.hex() for v in coefficients],flush=True)
     data = []
     shell_cache = {}
     for panels in args.panels:
         for order in args.orders:
             for digits in args.digits:
-                case = run_case(edges,coefficients,panels,order,digits,args,shell_cache)
-                case['momentum_hex'] = [v.hex() for v in coefficients]
-                case['cutoffs'] = cutoffs
-                case['collar_half_width'] = str(HALF_WIDTH)
-                data.append(case)
-                if args.output:
-                    with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:
-                        json.dump(data,report,indent=2)
-                        report.write('\n')
-                    Path(report.name).replace(args.output)
+                with mp.workdps(digits):
+                    assembled = assemble_case(edges,coefficients,panels,order,digits,args,shell_cache)
+                for cutoff in multiplier_cutoffs:
+                    args.multiplier_cutoff = cutoff
+                    case = run_case(edges,coefficients,panels,order,digits,args,shell_cache,assembled)
+                    case['momentum_hex'] = [v.hex() for v in coefficients]
+                    case['cutoffs'] = dict(cutoffs,multiplier=cutoff)
+                    case['collar_half_width'] = str(HALF_WIDTH)
+                    data.append(case)
+                    if args.output:
+                        with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:
+                            json.dump(data,report,indent=2)
+                            report.write('\n')
+                        Path(report.name).replace(args.output)
 
 
 if __name__ == '__main__':

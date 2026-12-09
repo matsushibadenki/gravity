@@ -178,3 +178,23 @@ def test_conserved_charge_selection_intersects_the_two_lapse_spaces():
         levels = common_conserved_levels(eye[:2,:],eye[1:,:],mp.mpf('1e-12'))
         assert levels.rows == 1
         assert mp.norm(product(levels.T,levels)-product(eye[1:2,:].T,eye[1:2,:])) < mp.mpf('1e-42')
+
+
+def test_trace_uses_the_affine_state_of_the_charge_sector():
+    with mp.workdps(45):
+        eye = mp.eye(3)
+        rows = eye[:2,:]
+        bulk = mp.matrix([[-2,0,4],[0,0,0],[0,0,0]])
+        seam = mp.matrix([[0,0,-3],[0,0,0],[0,0,0]])
+        derivative = product(rows,bulk+seam)
+        remainder = mp.matrix([[0,0,1],[0,0,0]])
+        trace, native = trace_preservation_row(
+            rows,[rows],eye[1:2,:2],remainder,eye[2:,:],derivative,
+            mp.matrix([4,9,1]),eye[:,1:2],(('bulk',bulk),('seam',seam)),eye,eye,
+            offsets=mp.matrix([3,8]))
+
+        assert native['raw'] == -eye[2:,:]
+        assert mp.mpf(trace['raw_norm']) == mp.mpf(trace['raw_signed']) == 5
+        assert mp.mpf(trace['terms']['bulk']['signed']) == 2
+        assert mp.mpf(trace['terms']['seam']['signed']) == 3
+        assert mp.mpf(trace['signed_reconstruction_defect']) == 0
