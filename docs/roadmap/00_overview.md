@@ -90,7 +90,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Split the weak-mode forcing and the stage-5 preservation residual into contributions from the bare master packet, the imposed charges, and the primary projection. Track the same weak direction at eight collar panels and compare the independent stage-6 master acceleration with the finite ADM residual. [Initial charge preparation](02c_adm_constraint_closure.md#initial-charge-preparation-in-the-preservation-chain)
 
-🟠 [Next] Identify the ADM equations behind the stage-3 contribution to the stage-5 residual. Test an independent smooth preparation at the same charges with the master derivatives and weak multiplier forcing held out from the fit. [Initial charge preparation](02c_adm_constraint_closure.md#initial-charge-preparation-in-the-preservation-chain)
+🟢 [Done] Trace the stage-3 contribution to the original ADM equations and compare a separate analytic packet at the original initial charges. Resolve the stage-5 and stage-6 residuals and boost response on two interior grids and three collar resolutions in both gauges. [Stage-3 origin and independent packet](02c_adm_constraint_closure.md#origin-of-the-stage-3-condition-and-an-independent-smooth-packet)
+
+🟠 [Next] Repeat the two packet preparations in one shared trial space. Refine interior and collar grids independently and check the stage-6 residual and weak-mode contribution separately from the total boost rate. [Crossed refinements](02c_adm_constraint_closure.md#independent-interior-and-collar-refinements)
 
 ## Established results
 

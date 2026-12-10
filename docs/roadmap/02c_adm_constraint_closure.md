@@ -1045,6 +1045,56 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py
 
 Omit the four smooth-packet and tracing flags for the archived momentum. The JSON includes `master_comparison.preparation` on the stage-5 and stage-6 rows. Within it, `inherited_by_stage` resolves the orthogonal inherited-row blocks in preservation order, starting with the primary block. The signed forcing components are reported in `drive_parts` for each singular direction.
 
+### Origin of the stage-3 condition and an independent smooth packet
+
+Keep the proper collar half-width $1/8$, the original six initial face charges, flat frames, and the three conserved oriented charge sums. The two smooth packets use the same support and operator normalization. Write $x=4r-2$ and $f=r^3\exp[1-1/(1-x^2)]$ on $1/4<r<3/4$, extended by zero. The original pair is $(\Psi,\dot\Psi)=(f,xf)$. The independent pair is $((1-x^2/2)f,(1-x^2)f)$. The two velocities are linearly independent since the original velocity vanishes at $r=1/2$ and the independent one does not. The metric and canonical momentum lifts, the analytic lapse and shift directions, and the master derivatives are all evaluated from the selected pair. Prepare each packet by inserting the same initial face-charge vector followed by the affine primary projection. The stage-3, stage-5 and stage-6 residuals and the boost forcing are held out of the preparation.
+
+Let $C_{j-1}$ be the orthonormal rows inherited before stage $j$, with affine data $b_{j-1}$. Let $Q_j$ project onto the unresolved left directions of $C_{j-1}F$, with $F$ the multiplier flow. The raw ADM preservation block is
+
+$$
+Z_j=Q_j C_{j-1}D(I-C_{j-1}^{\mathsf T}C_{j-1}).
+$$
+
+Denote its new orthonormal rows by $E_j$ and put $W_j=(Z_j E_j^{\mathsf T})^+ Q_j$. The original affine preservation equation yields
+
+$$
+E_j z-e_j=W_j C_{j-1}D P_{j-1}(z),\qquad
+P_{j-1}(z)=z-C_{j-1}^{\mathsf T}(C_{j-1}z-b_{j-1}),
+$$
+
+up to the measured defect from discarding numerical directions. The stage-3 term in the stage-5 subtraction is $-L_5 D E_3^{\mathsf T}(E_3z-e_3)$. Compute the norm of the difference from this expression and split the right side over each ADM drift term. The split uses the lapse projection of the original bulk and boundary Hessians, the shift cross terms, and the restored velocity in the kernel of the Legendre map. To resolve the lineage in the equations, substitute the corresponding homogeneous identities for $E_1$ and $E_2$, then express $C_0$ in the original charge, shift, kinetic-null, seam, frame and conserved-sum equations. The primary basis is reconstructed with the left inverse of the map from orthonormal to original rows. Individual group weights depend on this representation when the original equations are redundant. The total contribution is checked against the stage-5 trace in both gauges.
+
+In the lapse tangent, let $K$ be the restricted ADM kinetic matrix, $M$ the metric–shift cross matrix and $S_0$ the bare shift-square coefficient in the Legendre transform. The shift equation before seam completion is
+
+$$
+-M^{\mathsf T}K^+p+\big(M^{\mathsf T}K^+M-S_0\big)N_{\rm shift}=0.
+$$
+
+Its seam completion adds the shift response of the allowed kinetic-null velocity. The `shift` rows in the ancestry trace denote this equation. The `bulk_shift` column instead denotes the shift-dependent term of the ADM Hamiltonian in the final derivative. This distinction allows bulk kinetic evolution of an inherited shift equation to be measured separately from explicit shift-dependent evolution.
+
+#### ADM origin on the control grid
+
+At 32 interior and two collar panels, the original packet's bare stage-3 contribution to stage 5 is $-9.0909230\times10^{-5}$. The final derivative producing it is the bulk kinetic term. In the original primary equations its largest contraction is the shift equation, $-1.0838745\times10^{-4}$. The face-charge equations contribute $+1.5113704\times10^{-5}$, the kinetic-null equations $+3.3969622\times10^{-6}$, the seam energy equation $-1.0127680\times10^{-6}$, and the seam flux equations $-1.9682407\times10^{-8}$. For the independent packet on the same grid, the bare stage-3 contribution is $+7.1671353\times10^{-10}$. Its shift, face-charge, kinetic-null and seam energy terms are individually larger than the sum. The packet changes the size of this contraction and uses the same ADM kinetic mechanism. The raw stage-5 residual decreases from $1.70680\times10^{-6}$ to $5.72542\times10^{-8}$ across these two packet-adapted spaces. The normalized stage-5 residual rises from $2.96885\times10^{-10}$ to $5.21087\times10^{-10}$. The cross-packet comparison is sensitive to row normalization.
+
+#### Independent interior and collar refinements
+
+| Interior panels | Collar panels | Raw stage 5 | Normalized stage 5 | Raw stage 6 | Normalized stage 6 | Weak forcing $\beta/\sigma$ |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 2 | $1.25018\times10^{-6}$ | $1.98302\times10^{-8}$ | $2.13322\times10^{-6}$ | $2.95134\times10^{-8}$ | $-0.538187$ |
+| 16 | 4 | $2.72129\times10^{-8}$ | $8.64261\times10^{-10}$ | $6.23420\times10^{-9}$ | $4.51039\times10^{-11}$ | $-0.0746215$ |
+| 16 | 8 | $5.13396\times10^{-12}$ | $1.55413\times10^{-13}$ | $1.64782\times10^{-13}$ | $5.05375\times10^{-16}$ | $-0.00303222$ |
+| 32 | 2 | $5.72542\times10^{-8}$ | $5.21087\times10^{-10}$ | $6.27842\times10^{-6}$ | $1.00658\times10^{-7}$ | $-0.00671684$ |
+| 32 | 4 | $1.24612\times10^{-9}$ | $3.94859\times10^{-11}$ | $2.27626\times10^{-8}$ | $1.64688\times10^{-10}$ | $-0.00610524$ |
+| 32 | 8 | $2.25304\times10^{-13}$ | $6.82028\times10^{-15}$ | $6.23555\times10^{-13}$ | $1.91240\times10^{-15}$ | $-0.00295852$ |
+
+The raw columns use the average-frame normalization. Collar refinement decreases the raw and normalized residuals at stages 5 and 6 on both interior grids. Doubling the interior panels at a fixed collar reduces stage 5 and increases the normalized stage-6 residual by factors from 3.41 to 3.78. In both gauges the independent master acceleration reproduces the raw stage-6 contraction in that gauge. At 16 interior and eight collar panels, increasing the Gauss order from 20 to 24 changes the reported stage-5 and stage-6 residuals and boost observables by less than $7\times10^{-16}$ in relative value in both frames. The chains add one row at stage 8. Closure and a common continuum limit remain open.
+
+The initial momentum-sector tangential charges have opposite orientations and magnitude $5.396976345501952\times10^{-4}$. The time and boost charges vanish at the initial data. The primary projection preserves those six levels. The later test permits opposite signed face rates at fixed sums. At eight collar panels the weak singular value is about $5.42863\times10^{-10}$ and the oriented area response per unit multiplier is about $0.0718613$. The weak-mode contribution to the inner boost rate is $2.17899\times10^{-4}$ at 16 interior panels and $2.12603\times10^{-4}$ at 32. The total rates are $5.53567\times10^{-6}$ and $2.39996\times10^{-7}$. This fine-grid suppression of the total measures cancellation between the retained directions. The weak direction remains resolved and its limiting response remains open.
+
+#### Reproduction
+
+Use the same momentum archive, five cells, Gauss order 20 and 42 working digits. Reproduce the independent packet by adding `--smooth-profile even` to the smooth command above. Use `--panels 16 32 --boundary-panels 2 4 8 --multiplier-cutoff 1e-11` for the crossed refinements. The packet and its exact lift are held fixed across each independent refinement. The original-packet control uses its own adapted analytic lift. Read the original-equation trace under `master_comparison.stage3_origin` on the stage-5 row. Its three columns track the analytic packet, inserted charges and primary projection separately. The primary row blocks and the ADM action terms are checked independently against the reconstructed contribution. Compare the oriented raw preservation residual with the residual on the normalized new row. For the weak multiplier report its signed forcing divided by its singular value and compare the total inner boost-charge rate separately.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

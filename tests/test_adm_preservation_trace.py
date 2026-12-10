@@ -19,14 +19,16 @@ from einstein_compact_link_precision import (
     lapse_tensor,
     master_momentum_probes,
     multiplier_modes,
+    preservation_origin_lift,
     product,
     row_span,
     seam_charge_map,
     smooth_compact_jets,
     trace_initial_preparation,
     trace_preservation_row,
+    trace_stage3_origin,
 )
-from einstein_compact_master_momentum import compact_phase_profiles
+from einstein_compact_master_momentum import compact_master_reference, compact_phase_profiles
 
 
 def test_preparation_trace_separates_initial_charge_from_projection():
@@ -47,6 +49,43 @@ def test_preparation_trace_separates_initial_charge_from_projection():
         assert mp.mpf(trace['projection_after_inherited']) == 7
         assert list(map(mp.mpf,trace['inherited_by_stage'][0].values())) == [6,0,-8]
         assert mp.mpf(trace['reconstruction']) == 0
+
+
+def test_stage3_origin_recovers_affine_adm_terms_and_primary_equations():
+    with mp.workdps(45):
+        eye = mp.eye(4)
+        bulk = mp.matrix([[0,1,0,0],[0,0,1,0],[0,0,0,1],[0,0,0,0]])
+        corner = mp.zeros(4)
+        corner[2,0] = 4
+        levels = []
+        for stage in (1,2,3):
+            rows, new = eye[:stage,:],eye[stage:stage+1,:]
+            offsets = mp.zeros(stage,3)
+            offsets[0,0] = 2
+            remainder = mp.zeros(stage,4)
+            remainder[stage-1,:] = new
+            lift = preservation_origin_lift(remainder,new,mp.zeros(0,stage))
+            levels.append((rows,offsets,new,lift))
+        trace = trace_stage3_origin(
+            eye[2:3,:],bulk+corner,levels[-1],levels[:2],
+            eye[:,3:4]*mp.matrix([[1,2,3]]),mp.matrix([[1,0,0,0],[2,0,0,0]]),
+            (('charge',1),('shift',1)),(('bulk',bulk),('corner',corner)))
+        assert list(map(mp.mpf,trace['contribution'].values())) == [-9,-2,-3]
+        assert list(map(mp.mpf,trace['terms']['bulk'].values())) == [-1,-2,-3]
+        assert list(map(mp.mpf,trace['terms']['corner'].values())) == [-8,0,0]
+        assert mp.almosteq(mp.mpf(trace['equations']['corner']['shift']['bare']),mp.mpf('-6.4'))
+        assert mp.mpf(trace['reconstruction']) < mp.mpf('1e-42')
+        assert mp.mpf(trace['equation_reconstruction']) < mp.mpf('1e-42')
+
+
+def test_even_compact_packet_has_an_independent_master_velocity():
+    with mp.workdps(40):
+        original, even = compact_master_reference(),compact_master_reference('even')
+        r = mp.mpf('0.5')
+        assert original(r)[1] == 0
+        assert even(r)[1] == r**3
+        assert even(mp.mpf('0.25')) == even(mp.mpf('0.75')) == (0,0,0)
+        assert even(r)[2] == mp.diff(lambda s: even(s)[0],r,2)-6*even(r)[0]/r**2
 
 
 def test_preservation_trace_resolves_multipliers_and_inherited_rows():

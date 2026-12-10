@@ -277,7 +277,7 @@ def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
 
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
                   compare_master=False, compact_lapse=False, compare_boundary=False,
-                  boundary_panels=0, smooth_initial=False, exact_smooth_lift=False):
+                  boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth'):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
@@ -285,7 +285,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     base_count = 4*(len(metric_knots)-5)
     master_rates, master_error = None, None
     sample_floor = mp.eps**2 if smooth_initial else 0
-    smooth_jets = smooth_compact_jets(sample_floor) if exact_smooth_lift and inner else None
+    smooth_jets = smooth_compact_jets(sample_floor,smooth_profile) if exact_smooth_lift and inner else None
     if inner:
         displacement_knots = spline_knots(packet_edges[:-1], 4, 3)
         momentum_knots = spline_knots(edges[:-1], 4, 1)
@@ -394,7 +394,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     displacement, momentum = mp.zeros(chart.cols,1), mp.zeros(chart.cols,1)
     compact_rows, master_probes = None, None
     if inner:
-        reference = compact_master_reference()
+        reference = compact_master_reference(smooth_profile)
         smooth_rule = radial_rule([*cuts, *(Fraction(i,32) for i in range(8,25))], nodes, weights)
         examples, targets = [], []
         for r,w in smooth_rule:
@@ -428,8 +428,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         momentum = product(load,matrix(np.asarray(p_samples,dtype=object).T.ravel()))
         initial_errors = None
         if smooth_initial:
-            smooth_profile = compact_phase_profiles()
-            initial = np.asarray([trim_profiles(smooth_profile(r)[:2],sample_floor) for r in radius],dtype=object)
+            analytic = compact_phase_profiles(smooth_profile)
+            initial = np.asarray([trim_profiles(analytic(r)[:2],sample_floor) for r in radius],dtype=object)
             targets = matrix(initial.transpose(2,0,1).reshape(-1,2)*roots[:,None])
             projected = product(inverse(normalized_gram),product(normalized.T,targets))
             defect = product(normalized,projected)-targets
@@ -438,7 +438,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         if compare_master:
             master_rates, master_error = project_master_rates(
                 radius, roots, normalized, normalized_gram, displacement_knots, coefficient,
-                momentum_knots, fixed_momentum,sample_floor)
+                momentum_knots,fixed_momentum,sample_floor,smooth_profile)
             if initial_errors is not None:
                 master_error['smooth_initial'] = initial_errors
     field = (matrix(quadrupole_master(radius,sample)*np.array([mp.sqrt(w) for w in radial_weight])[:,None])
@@ -471,9 +471,9 @@ def trim_profiles(profiles, sample_floor):
 
 
 def project_master_rates(radius, roots, normalized, gram, displacement_knots, displacement,
-                         momentum_knots, momentum, sample_floor=0):
+                         momentum_knots, momentum, sample_floor=0, smooth_profile='smooth'):
     """Evaluate continuum equations on both the fixed spline data and the smooth target."""
-    analytic = compact_phase_profiles()
+    analytic = compact_phase_profiles(smooth_profile)
     samples = {'spline': [], 'spline_adm': [], 'smooth': []}
     for r in radius:
         s = r*r
@@ -1024,6 +1024,62 @@ def affine_offsets(equations, rows, values):
     return offsets,mp.norm(product(transform,offsets)-values)
 
 
+def preservation_origin_lift(remainder, new, resolved):
+    """Recover the parent equation of each orthonormal new row."""
+    transform = product(remainder,new.T)
+    lift = product(inverse(product(transform.T,transform)),transform.T)
+    return lift-product(product(lift,resolved.T),resolved)
+
+
+def trace_stage3_origin(parent, drift, stage3, history, state_parts, equations, groups, drift_parts):
+    """Trace the stage-3 subtraction through the first three ADM derivatives."""
+    rows, offsets, new, lift = stage3
+    primary = history[0][0]
+    transform = product(equations,primary.T)
+    primary_lift = product(inverse(product(transform.T,transform)),transform.T)
+
+    def primary_blocks(state, stages):
+        values = product(equations,state)
+        blocks = []
+        start = 0
+        for _, size in groups:
+            end = start+size
+            blocks.append(product(primary_lift[:,start:end],values[start:end,:]))
+            start = end
+        if not stages:
+            return blocks
+        previous, _, _, parents = stages[-1]
+        tangent = state-product(previous.T,product(previous,state))
+        inherited = primary_blocks(product(drift,tangent),stages[:-1])
+        earlier = blocks if len(stages) == 1 else primary_blocks(state,stages[:-1])
+        return [stack(top,product(parents,tail)) for top,tail in zip(earlier,inherited)]
+
+    weight = -product(product(parent,drift),new.T)
+    projected = state_parts-product(rows.T,product(rows,state_parts)-offsets)
+    before = product(weight,product(new,state_parts))
+    # The normalized stage-3 affine right side is the lift of its raw right side.
+    before += product(weight,product(lift,product(rows,product(drift,product(rows.T,offsets)))))
+    ancestor = product(weight,lift)
+    by_action, by_equation = {}, {}
+    for name, term in drift_parts:
+        rate = product(term,projected)
+        by_action[name] = product(ancestor,product(rows,rate))
+        by_equation[name] = {group:product(ancestor,part)
+                             for (group,_),part in zip(groups,primary_blocks(rate,history))}
+    rebuilt = sum(by_action.values(),mp.zeros(1,state_parts.cols))
+    error = max(mp.norm(sum(values.values(),mp.zeros(1,state_parts.cols))-by_action[name])
+                for name,values in by_equation.items())
+
+    def output(row):
+        return dict(zip(('bare','charge','projection'),(mp.nstr(x,16) for x in row)))
+
+    return dict(contribution=output(before), terms={key:output(value) for key,value in by_action.items()},
+                equations={key:{group:output(value) for group,value in terms.items()}
+                           for key,terms in by_equation.items()},
+                reconstruction=mp.nstr(mp.norm(rebuilt-before),16), equation_reconstruction=mp.nstr(error,16),
+                primary_span_defect=mp.nstr(mp.norm(product(primary_lift,equations)-primary),16))
+
+
 def seam_charge_map():
     """Map oriented energies, fluxes and corner areas to the six ADM charges."""
     ward = mp.zeros(6,8)
@@ -1265,6 +1321,12 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
     if affine_history is not None:
         affine_history.append(offsets)
     diagnostics, traces = [], {}
+    origin_history = []
+    trace_origin = link.initial_seed is not None and bool(link.drift_parts)
+    if trace_origin:
+        frame = (link.frames[:3,:]+link.frames[3:,:])/2 if name == 'average' else link.frames[:3,:]
+        primary_equations = stack(product(stack(link.dressed_primary,frame),push),charge_rows)
+        primary_groups = (*link.primary_groups,('frame_gauge',frame.rows),('charge_sums',charge_rows.rows))
     stringify = lambda x: mp.nstr(x,16)
     link_audit = None
     if link.lapse_audit is not None or fixed:
@@ -1316,6 +1378,8 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
         if new.rows:
             new -= product(product(new,rows.T),rows)
             new = product(whitener(product(new,new.T)).T,new)
+            if trace_origin and stage <= 3:
+                origin_history.append((rows,offsets,new,preservation_origin_lift(remainder,new,resolved)))
             if stage in (5,6):
                 component, rate_component = (1,0) if stage == 5 else (0,1)
                 state = phase[:,component:component+1]
@@ -1338,6 +1402,16 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
                         comparison['preparation'] = trace_initial_preparation(
                             parent,raw,rows,offsets[:,component:component+1],
                             drift,state,seed,bare,rates['smooth'],tuple(history.rows for history in histories))
+                        if stage == 5 and len(origin_history) == 3:
+                            parts = stack(bare.T,(seed-bare).T,(state-seed).T).T
+                            first, second, third = origin_history
+                            inherited_rows, inherited_offsets, third_rows, lift = third
+                            origin_offsets = mp.zeros(inherited_offsets.rows,3)
+                            origin_offsets[:,0] = inherited_offsets[:,component]
+                            comparison['stage3_origin'] = trace_stage3_origin(
+                                parent,drift,(inherited_rows,origin_offsets,third_rows,lift),
+                                (first,second),parts,primary_equations,primary_groups,
+                                tuple((term,product(pull,product(value,push))) for term,value in link.drift_parts))
             rows = stack(rows,new)
             derivative = stack(derivative,apply_drift(new))
             mapping = stack(mapping,apply_flow(new))
@@ -1460,7 +1534,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
-                          exact_smooth_lift)
+                          exact_smooth_lift,getattr(args,'smooth_profile','smooth'))
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary:
@@ -1474,6 +1548,7 @@ def reference_charge_data(edges, coefficients, order, digits, args):
     reference.boundary_panels = 0
     reference.smooth_initial = reference.compact_lapse = reference.compare_master = reference.trace_rows = False
     reference.exact_smooth_lift = False
+    reference.smooth_profile = 'smooth'
     reference.compare_boundary = False
     _,link,_ = assemble_case(edges,coefficients,0,order,digits,reference,{})
     _,_,_,phase,slots,_ = prepare_phase(link,'average',mp.mpf(args.primary_cutoff))
@@ -1624,6 +1699,8 @@ def main():
                         help='Project the analytic packet into the ADM chart at the original initial charges.')
     parser.add_argument('--exact-smooth-lift',action='store_true',
                         help='Include the analytic packet, lapse and proper shift in their trial spaces.')
+    parser.add_argument('--smooth-profile',choices=('smooth','even'),default='smooth',
+                        help='Select an analytic compact packet with odd or even velocity relative to the bump.')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if (args.archive is None) == (args.momentum_hex is None):
@@ -1649,6 +1726,8 @@ def main():
         parser.error('--smooth-initial requires --compare-master')
     if args.exact_smooth_lift and not args.smooth_initial:
         parser.error('--exact-smooth-lift requires --smooth-initial')
+    if args.smooth_profile != 'smooth' and not args.smooth_initial:
+        parser.error('--smooth-profile requires --smooth-initial')
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
@@ -1705,6 +1784,7 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
         case['boundary_panels'] = boundary
         case['smooth_initial'] = args.smooth_initial
         case['exact_smooth_lift'] = args.exact_smooth_lift
+        case['smooth_profile'] = args.smooth_profile
         data.append(case)
         if args.output:
             with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:

@@ -62,8 +62,12 @@ def compact_master_fields(packet="smooth"):
         displacement, velocity = R**3 * cut**4, R**3 * cut**3
     else:
         x = 4*R-2
-        displacement = R**3*sp.exp(1-1/(1-x*x))
-        velocity = x*displacement
+        bump = R**3*sp.exp(1-1/(1-x*x))
+        if packet == 'even':
+            displacement = (1-x*x/2)*bump
+            velocity = (1-x*x)*bump
+        else:
+            displacement, velocity = bump, x*bump
     acceleration = displacement.diff(R, 2)-6*displacement/R**2
     return displacement, velocity, acceleration
 
@@ -80,11 +84,11 @@ def compact_master_reference(packet="smooth"):
     return evaluate
 
 
-def smooth_compact_jets(sample_floor=0):
+def smooth_compact_jets(sample_floor=0, packet='smooth'):
     """Analytic radial jets in s=r^2 for the smooth displacement and momentum."""
     import mpmath as mp
 
-    displacement, velocity, _ = compact_master_fields()
+    displacement, velocity, _ = compact_master_fields(packet)
     jets = []
     for value,count in ((displacement/R**3,5),(3*velocity/(8*R**3),3)):
         for _ in range(count):
