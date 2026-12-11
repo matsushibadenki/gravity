@@ -2,6 +2,7 @@ from fractions import Fraction
 from types import SimpleNamespace
 
 import mpmath as mp
+import numpy as np
 
 from einstein_compact_link_precision import (
     affine_offsets,
@@ -153,13 +154,16 @@ def test_exact_smooth_columns_reproduce_the_independent_master_profiles():
     with mp.workdps(45):
         r = mp.mpf('0.61')
         s = r*r
-        jets = smooth_compact_jets()
-        displacement,spatial,_,kinetic = compact_master_columns(s,*jets(s)[:7])
-        metric,momentum,_,acceleration = compact_phase_profiles()(r)
-        trace = momentum[0]+2*momentum[2]
-        velocity = [32*(momentum[0]-trace/2),32*momentum[1],32*(momentum[2]-trace/2),32*momentum[3]]
-        for column,target in ((displacement,metric),(spatial,acceleration),(kinetic,velocity)):
-            assert mp.norm(mp.matrix(column[:4,0].tolist())-mp.matrix(target)) < mp.mpf('1e-39')
+        profiles = ('smooth','even')
+        jets = tuple(np.concatenate(group) for group in zip(*(smooth_compact_jets(packet=name)(s) for name in profiles)))
+        displacement,spatial,lapse,kinetic = compact_master_columns(s,*jets[:7])
+        assert all(columns.shape == (6,2) for columns in (displacement,spatial,lapse,kinetic))
+        for index,name in enumerate(profiles):
+            metric,momentum,_,acceleration = compact_phase_profiles(name)(r)
+            trace = momentum[0]+2*momentum[2]
+            velocity = [32*(momentum[0]-trace/2),32*momentum[1],32*(momentum[2]-trace/2),32*momentum[3]]
+            for column,target in ((displacement,metric),(spatial,acceleration),(kinetic,velocity)):
+                assert mp.norm(mp.matrix(column[:4,index].tolist())-mp.matrix(target)) < mp.mpf('1e-39')
 
 
 def test_tangent_comparison_removes_inherited_components_and_a_common_row_scale():

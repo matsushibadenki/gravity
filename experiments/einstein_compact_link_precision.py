@@ -254,6 +254,7 @@ class Face:
     master_probes: object = None
     master_field: object = None
     boundary_tests: dict | None = None
+    alternate_packet: tuple | None = None
 
 
 def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
@@ -277,7 +278,8 @@ def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
 
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
                   compare_master=False, compact_lapse=False, compare_boundary=False,
-                  boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth'):
+                  boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
+                  shared_smooth_lifts=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
@@ -285,7 +287,12 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     base_count = 4*(len(metric_knots)-5)
     master_rates, master_error = None, None
     sample_floor = mp.eps**2 if smooth_initial else 0
-    smooth_jets = smooth_compact_jets(sample_floor,smooth_profile) if exact_smooth_lift and inner else None
+    profiles = ('smooth','even') if shared_smooth_lifts else (smooth_profile,)
+    smooth_jets = tuple(smooth_compact_jets(sample_floor,name) for name in profiles) if exact_smooth_lift and inner else ()
+
+    def analytic_jets(s):
+        return tuple(np.concatenate(group) for group in zip(*(evaluate(s) for evaluate in smooth_jets)))
+
     if inner:
         displacement_knots = spline_knots(packet_edges[:-1], 4, 3)
         momentum_knots = spline_knots(edges[:-1], 4, 1)
@@ -316,7 +323,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         q = spline_jet(displacement_knots,s,4,4,drop=4)
         p = spline_jet(momentum_knots,s,4,1,drop=2)
         displacement,spatial,lapse,kinetic = compact_master_columns(s,*q,*p)
-        smooth = smooth_jets(s) if smooth_jets else None
+        smooth = analytic_jets(s) if smooth_jets else None
         extra = compact_master_columns(s,*smooth[:7]) if smooth is not None else ()
         return np.concatenate((base,displacement,spatial,lapse,shift_columns(s,*shift_jets(s,smooth)),
                                kinetic,*extra),axis=1)
@@ -365,7 +372,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         lapse_samples.append(lapse_tensor(s, f, df, ddf))
         shift = shift_columns(s, u, du, v, dv)[:4]
         if inner:
-            smooth = smooth_jets(s) if smooth_jets else None
+            smooth = analytic_jets(s) if smooth_jets else None
             shift = np.c_[shift,shift_columns(s,*shift_jets(s,smooth))[:4]]
         shift_samples.append(shift)
     load = matrix((sample[:4]*weight[:,:,None]).reshape(-1,chart.cols).T)
@@ -392,20 +399,25 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         print(f"{'inner' if inner else 'outer'} collar energy/area tests={boundary_tests}",flush=True)
 
     displacement, momentum = mp.zeros(chart.cols,1), mp.zeros(chart.cols,1)
-    compact_rows, master_probes = None, None
+    compact_rows, master_probes, alternate_packet = None, None, None
     if inner:
-        reference = compact_master_reference(smooth_profile)
         smooth_rule = radial_rule([*cuts, *(Fraction(i,32) for i in range(8,25))], nodes, weights)
-        examples, targets = [], []
+        examples = []
         for r,w in smooth_rule:
             g, = spline_jet(displacement_knots,r*r,4,0,drop=4)
-            root = mp.sqrt(w)
-            examples.append((root*r**3*g).tolist())
-            value = reference(r)[0]
-            targets.append(root*(value if abs(value) >= sample_floor else zero))
+            examples.append((mp.sqrt(w)*r**3*g).tolist())
         scalar_basis = mp.matrix(examples)
-        coefficient = product(inverse(product(scalar_basis.T,scalar_basis)),
-                              product(scalar_basis.T,mp.matrix(targets)))
+        scalar_inverse = inverse(product(scalar_basis.T,scalar_basis))
+
+        def fit_spline(profile):
+            reference = compact_master_reference(profile)
+            targets = []
+            for r,w in smooth_rule:
+                value = reference(r)[0]
+                targets.append(mp.sqrt(w)*(value if abs(value) >= sample_floor else zero))
+            return product(scalar_inverse,product(scalar_basis.T,mp.matrix(targets)))
+
+        coefficient = fit_spline(smooth_profile)
         q_columns = matrix(raw_sample[:4,:,base_count:base_count+len(coefficient)].reshape(-1,len(coefficient)))
         displacement = product(load,product(q_columns,coefficient))
         if compact_lapse:
@@ -416,7 +428,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             hessian = matrix(raw_sample[:4,:,hessian_start:hessian_start+count].reshape(-1,count))
             compact_rows = product(load,hessian).T
             if smooth_jets:
-                smooth_hessian = matrix(raw_sample[:4,:,size-2:size-1].reshape(-1,1))
+                analytic_count = len(smooth_jets)
+                smooth_hessian = matrix(raw_sample[:4,:,size-2*analytic_count:size-analytic_count].reshape(-1,analytic_count))
                 compact_rows = stack(compact_rows,product(load,smooth_hessian).T)
         if compare_boundary:
             master_probes = product(load,master_momentum_probes(radius)).T
@@ -426,25 +439,37 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             f,df = spline_jet(momentum_knots,s,4,1,drop=2)
             p_samples.append(compact_spline_amplitudes(s, mp.fdot(f,fixed_momentum), mp.fdot(df,fixed_momentum)))
         momentum = product(load,matrix(np.asarray(p_samples,dtype=object).T.ravel()))
-        initial_errors = None
-        if smooth_initial:
-            analytic = compact_phase_profiles(smooth_profile)
+        def project_initial(profile):
+            analytic = compact_phase_profiles(profile)
             initial = np.asarray([trim_profiles(analytic(r)[:2],sample_floor) for r in radius],dtype=object)
             targets = matrix(initial.transpose(2,0,1).reshape(-1,2)*roots[:,None])
-            projected = product(inverse(normalized_gram),product(normalized.T,targets))
+            projected = product(gram_inverse,product(normalized.T,targets))
             defect = product(normalized,projected)-targets
-            initial_errors = [mp.norm(defect[:,i])/mp.norm(targets[:,i]) for i in (0,1)]
-            displacement, momentum = projected[:,0:1], projected[:,1:2]
+            errors = [mp.norm(defect[:,i])/mp.norm(targets[:,i]) for i in (0,1)]
+            return projected[:,0:1],projected[:,1:2],errors
+
+        initial_errors = None
+        if smooth_initial:
+            gram_inverse = inverse(normalized_gram)
+            displacement,momentum,initial_errors = project_initial(smooth_profile)
         if compare_master:
             master_rates, master_error = project_master_rates(
                 radius, roots, normalized, normalized_gram, displacement_knots, coefficient,
                 momentum_knots,fixed_momentum,sample_floor,smooth_profile)
             if initial_errors is not None:
                 master_error['smooth_initial'] = initial_errors
+        if shared_smooth_lifts:
+            alternate_q,alternate_p,alternate_initial_errors = project_initial('even')
+            alternate_rates, alternate_errors = project_master_rates(
+                radius,roots,normalized,normalized_gram,displacement_knots,fit_spline('even'),
+                momentum_knots,fixed_momentum,sample_floor,'even')
+            alternate_errors['smooth_initial'] = alternate_initial_errors
+            alternate_packet = alternate_q,alternate_p,alternate_rates,alternate_errors
     field = (matrix(quadrupole_master(radius,sample)*np.array([mp.sqrt(w) for w in radial_weight])[:,None])
              if compare_boundary else None)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
-                master_rates,master_error,compact_rows,master_probes,field,boundary_tests)
+                master_rates,master_error,compact_rows,master_probes,field,boundary_tests,
+                alternate_packet)
 
 
 def master_momentum_probes(radius):
@@ -546,6 +571,7 @@ class Link:
     primary_groups: tuple = ()
     dressed_primary: object = None
     initial_seed: object = None
+    alternate_packet: tuple | None = None
 
 
 def extend_lapse_span(baseline, compact, cutoff):
@@ -728,56 +754,66 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
     translation[:,0:1] -= move
     translation[:,2:3] += move
     shear = product(translation,relative)/2
-    phase = mp.zeros(n,2)
-    body_phase = stack(*displacement)
-    body_momentum = stack(*momentum)
-    phase[:count,0:1] = product(tangent.T,body_phase)
-    phase[p_slots,1:2] = product(tangent.T,body_momentum)
-    if lapse_audit is not None:
-        for label, target, reduced in (('displacement',body_phase,phase[:count,0:1]),
-                                       ('momentum',body_momentum,phase[p_slots,1:2])):
-            loss = target-product(tangent,reduced)
-            lapse_audit[label+'_loss'] = mp.norm(loss)/mp.norm(target)
-        lapse_audit['pairing_before'] = product(body_phase.T,body_momentum)[0]
-        lapse_audit['pairing_after'] = product(phase[:count,0:1].T,phase[p_slots,1:2])[0]
-        if faces[0].master_probes is not None:
-            probes = faces[0].master_probes
-            inner_projection = product(tangent[:probes.cols,:],phase[p_slots,1:2])
-            probe_base = product(probes,faces[0].momentum)
-            probe_revised = product(probes,inner_projection)
-            lapse_audit['master_momentum_probe_error'] = mp.norm(probe_revised-probe_base)/mp.norm(probe_base)
-            lapse_audit['master_momentum_probe_shift'] = mp.norm(probe_revised-probe_base)
+    def project_packet(inner_q, inner_p, master_rates):
+        phase = mp.zeros(n,2)
+        body_phase = stack(inner_q,mp.zeros(1,1),displacement[1])
+        body_momentum = stack(inner_p,mp.zeros(1,1),momentum[1])
+        phase[:count,0:1] = product(tangent.T,body_phase)
+        phase[p_slots,1:2] = product(tangent.T,body_momentum)
+        audit = None if lapse_audit is None else lapse_audit.copy()
+        if audit is not None:
+            for label, target, reduced in (('displacement',body_phase,phase[:count,0:1]),
+                                           ('momentum',body_momentum,phase[p_slots,1:2])):
+                loss = target-product(tangent,reduced)
+                audit[label+'_loss'] = mp.norm(loss)/mp.norm(target)
+            audit['pairing_before'] = product(body_phase.T,body_momentum)[0]
+            audit['pairing_after'] = product(phase[:count,0:1].T,phase[p_slots,1:2])[0]
+            if faces[0].master_probes is not None:
+                probes = faces[0].master_probes
+                inner_projection = product(tangent[:probes.cols,:],phase[p_slots,1:2])
+                probe_base = product(probes,inner_p)
+                probe_revised = product(probes,inner_projection)
+                audit['master_momentum_probe_error'] = mp.norm(probe_revised-probe_base)/mp.norm(probe_base)
+                audit['master_momentum_probe_shift'] = mp.norm(probe_revised-probe_base)
+        rates = None
+        if master_rates:
+            rates = {}
+            for name, derivatives in master_rates.items():
+                body = product(tangent[:faces[0].mass.rows,:].T,derivatives)
+                target = mp.zeros(n,2)
+                target[:count,0:1], target[p_slots,1:2] = body[:,0:1],body[:,1:2]
+                rates[name] = target
+            if audit is not None:
+                reference_lapse = master_rates['spline_adm'][:,1]-master_rates['spline'][:,1]
+                reduced_lapse = rates['spline_adm'][p_slots,1]-rates['spline'][p_slots,1]
+                audit['reference_lapse_leak_after'] = mp.norm(reduced_lapse)/mp.norm(reference_lapse)
+        return phase,rates,audit
+
+    inner = faces[0]
+    phase,rates,packet_audit = project_packet(inner.displacement,inner.momentum,inner.master_rates)
+    alternate = None
+    if inner.alternate_packet is not None:
+        alternate_q,alternate_p,alternate_rates,_ = inner.alternate_packet
+        alternate = project_packet(alternate_q,alternate_p,alternate_rates if inner.master_rates else None)
     drift = canonical_rows(hessian,nq,shift_count)
     parts = (action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
                            kin_inverse,mixed,shift_seed,n,nq,shift_count,p_slots,shift_slots)
              if trace_rows else ())
-    rates = None
-    if faces[0].master_rates:
-        rates = {}
-        for name, derivatives in faces[0].master_rates.items():
-            body = product(tangent[:faces[0].mass.rows,:].T,derivatives)
-            target = mp.zeros(n,2)
-            target[:count,0:1], target[p_slots,1:2] = body[:,0:1],body[:,1:2]
-            rates[name] = target
-        if lapse_audit is not None:
-            reference_lapse = (faces[0].master_rates['spline_adm'][:,1]
-                               -faces[0].master_rates['spline'][:,1])
-            reduced_lapse = rates['spline_adm'][p_slots,1]-rates['spline'][p_slots,1]
-            lapse_audit['reference_lapse_leak_after'] = mp.norm(reduced_lapse)/mp.norm(reference_lapse)
     master_field = None
     if attach_seam and all(face.master_field is not None for face in faces):
         fields = [stack(face.master_field.T,mp.zeros(1,face.master_field.rows)).T for face in faces]
         master_field = mp.zeros(sum(m.rows for m in fields),n)
         master_field[:,:count] = product(diagonal(*fields),tangent)
     return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
-                primary,frames,nq+count,phase,shear,parts,rates,lapse_audit,
+                primary,frames,nq+count,phase,shear,parts,rates,packet_audit,
                 stack(*energies,*fluxes,*areas) if lapse_audit is not None or attach_seam else None,
                 stack(mp.zeros(2,null_velocity.cols),*null_fluxes,mp.zeros(2,null_velocity.cols))
                 if attach_seam else None,
                 constraints if attach_seam else None,null_primary_response,
                 stack(allowed_kernel,mp.zeros(n-count,allowed_kernel.cols)) if attach_seam else None,
                 master_field=master_field,
-                primary_groups=tuple((name,block.rows) for name,block in raw_groups))
+                primary_groups=tuple((name,block.rows) for name,block in raw_groups),
+                alternate_packet=alternate)
 
 
 def preservation_parent(rows, resolved, remainder, new, state):
@@ -1513,15 +1549,17 @@ def collar_metric_edges(edges, panels):
 def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache):
     boundary_panels = getattr(args,'boundary_panels',0)
     exact_smooth_lift = getattr(args,'exact_smooth_lift',False)
+    shared_smooth_lifts = getattr(args,'shared_smooth_lifts',False)
+    analytic_shift_count = 2 if shared_smooth_lifts else int(exact_smooth_lift)
     print(f"cells={len(edges)-1}, panels={panels}, collar panels={boundary_panels}, "
           f"order={order}, digits={digits}",flush=True)
-    key = order,digits,boundary_panels,exact_smooth_lift
+    key = order,digits,boundary_panels,analytic_shift_count
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
         shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
                                            for degree,continuity,drop in ((5,1,2),(4,0,1)))
-        shift_count += exact_smooth_lift
+        shift_count += analytic_shift_count
         shell_edges = [2-r for r in reversed(edges)]
         shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
                               mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary,
@@ -1534,7 +1572,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
-                          exact_smooth_lift,getattr(args,'smooth_profile','smooth'))
+                          exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts)
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary:
@@ -1549,6 +1587,7 @@ def reference_charge_data(edges, coefficients, order, digits, args):
     reference.smooth_initial = reference.compact_lapse = reference.compare_master = reference.trace_rows = False
     reference.exact_smooth_lift = False
     reference.smooth_profile = 'smooth'
+    reference.shared_smooth_lifts = False
     reference.compare_boundary = False
     _,link,_ = assemble_case(edges,coefficients,0,order,digits,reference,{})
     _,_,_,phase,slots,_ = prepare_phase(link,'average',mp.mpf(args.primary_cutoff))
@@ -1701,6 +1740,8 @@ def main():
                         help='Include the analytic packet, lapse and proper shift in their trial spaces.')
     parser.add_argument('--smooth-profile',choices=('smooth','even'),default='smooth',
                         help='Select an analytic compact packet with odd or even velocity relative to the bump.')
+    parser.add_argument('--shared-smooth-lifts',action='store_true',
+                        help='Assemble both analytic lifts and evaluate both packets on one ADM link.')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if (args.archive is None) == (args.momentum_hex is None):
@@ -1728,6 +1769,8 @@ def main():
         parser.error('--exact-smooth-lift requires --smooth-initial')
     if args.smooth_profile != 'smooth' and not args.smooth_initial:
         parser.error('--smooth-profile requires --smooth-initial')
+    if args.shared_smooth_lifts and (not args.exact_smooth_lift or args.smooth_profile != 'smooth'):
+        parser.error('--shared-smooth-lifts requires --exact-smooth-lift and evaluates both profiles')
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
@@ -1773,24 +1816,36 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
                 reference_charges[key] = reference_charge_data(edges,coefficients,order,digits,args)
             initial_charges = reference_charges[key]
         assembled = assemble_case(edges,coefficients,panels,order,digits,args,shell_cache)
+    packets = {args.smooth_profile: assembled}
+    if args.shared_smooth_lifts:
+        inner,link,baseline = assembled
+        q,p,rates,errors = inner.alternate_packet
+        phase,master,audit = link.alternate_packet
+        packets['even'] = (replace(inner,displacement=q,momentum=p,master_rates=rates,master_projection_error=errors),
+                           replace(link,phase=phase,master_rates=master,lapse_audit=audit),
+                           replace(baseline,phase=baseline.alternate_packet[0]))
     for cutoff in multiplier_cutoffs:
         args.multiplier_cutoff = cutoff
-        case = run_case(edges,coefficients,panels,order,digits,args,shell_cache,assembled,initial_charges)
-        case['momentum_hex'] = [v.hex() for v in coefficients]
-        case['cutoffs'] = dict(cutoffs,multiplier=cutoff)
-        case['collar_half_width'] = str(HALF_WIDTH)
-        case['radial_knot_shift'] = str(args.radial_knot_shift)
-        case['keep_coincident_knots'] = args.keep_coincident_knots
-        case['boundary_panels'] = boundary
-        case['smooth_initial'] = args.smooth_initial
-        case['exact_smooth_lift'] = args.exact_smooth_lift
-        case['smooth_profile'] = args.smooth_profile
-        data.append(case)
-        if args.output:
-            with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:
-                json.dump(data,report,indent=2)
-                report.write('\n')
-            Path(report.name).replace(args.output)
+        for profile,packet in packets.items():
+            if args.shared_smooth_lifts:
+                print(f'shared ADM packet={profile}',flush=True)
+            case = run_case(edges,coefficients,panels,order,digits,args,shell_cache,packet,initial_charges)
+            case['momentum_hex'] = [v.hex() for v in coefficients]
+            case['cutoffs'] = dict(cutoffs,multiplier=cutoff)
+            case['collar_half_width'] = str(HALF_WIDTH)
+            case['radial_knot_shift'] = str(args.radial_knot_shift)
+            case['keep_coincident_knots'] = args.keep_coincident_knots
+            case['boundary_panels'] = boundary
+            case['smooth_initial'] = args.smooth_initial
+            case['exact_smooth_lift'] = args.exact_smooth_lift
+            case['smooth_profile'] = profile
+            case['shared_smooth_lifts'] = args.shared_smooth_lifts
+            data.append(case)
+            if args.output:
+                with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:
+                    json.dump(data,report,indent=2)
+                    report.write('\n')
+                Path(report.name).replace(args.output)
 
 
 if __name__ == '__main__':

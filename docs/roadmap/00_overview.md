@@ -92,7 +92,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Trace the stage-3 contribution to the original ADM equations and compare a separate analytic packet at the original initial charges. Resolve the stage-5 and stage-6 residuals and boost response on two interior grids and three collar resolutions in both gauges. [Stage-3 origin and independent packet](02c_adm_constraint_closure.md#origin-of-the-stage-3-condition-and-an-independent-smooth-packet)
 
-🟠 [Next] Repeat the two packet preparations in one shared trial space. Refine interior and collar grids independently and check the stage-6 residual and weak-mode contribution separately from the total boost rate. [Crossed refinements](02c_adm_constraint_closure.md#independent-interior-and-collar-refinements)
+🟢 [Done] Compare the two packets on a shared ADM link through stage 8 in both frames. Collar refinement suppresses both residuals, and the interior sequence remains nonmonotone. On the finest collar the original charges dominate the weak forcing while the total boost rate is much smaller. [Shared-space grid comparisons](02c_adm_constraint_closure.md#shared-space-grid-comparisons)
+
+🟠 [Next] Include the analytic canonical momenta directly in the shared tensor chart. Recheck the physical momentum projections and canonical pairing at fixed initial charges, then repeat the radial refinements with the weak multiplier resolved. [Shared ADM space](02c_adm_constraint_closure.md#two-smooth-packets-on-one-adm-trial-space)
 
 ## Established results
 

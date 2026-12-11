@@ -1095,6 +1095,58 @@ The initial momentum-sector tangential charges have opposite orientations and ma
 
 Use the same momentum archive, five cells, Gauss order 20 and 42 working digits. Reproduce the independent packet by adding `--smooth-profile even` to the smooth command above. Use `--panels 16 32 --boundary-panels 2 4 8 --multiplier-cutoff 1e-11` for the crossed refinements. The packet and its exact lift are held fixed across each independent refinement. The original-packet control uses its own adapted analytic lift. Read the original-equation trace under `master_comparison.stage3_origin` on the stage-5 row. Its three columns track the analytic packet, inserted charges and primary projection separately. The primary row blocks and the ADM action terms are checked independently against the reconstructed contribution. Compare the oriented raw preservation residual with the residual on the normalized new row. For the weak multiplier report its signed forcing divided by its singular value and compare the total inner boost-charge rate separately.
 
+### Two smooth packets on one ADM trial space
+
+Keep the preceding two analytic profiles and their compact support. Add the displacement, spatial force, lapse Hessian, kinetic velocity and proper shift columns for both profiles before normalizing the tensor chart. Project the compact spline lapses together with both analytic lapses against the original lapse equations. Retain both analytic shifts alongside the original shift tests. Assemble a single ADM drift and multiplier flow per grid. Evaluate the two packets by substituting their independently projected canonical data and master derivatives into that same link. The paired baseline calculation uses the same unenriched lapse prescription for both packets. Set the proper collar half-width to \(1/8\). Fix the initial time and boost charges to zero and the oriented tangential charges to \(\pm 5.396976345501952\times10^{-4}\), as computed from the original reference link.
+
+For each frame let \(C_1\) contain the rows from the first preservation stage and let \(D,F\) denote the shared ADM drift and multiplier flow. A singular direction \(u\) of \(C_1 F\) has the same singular value \(\sigma\) and the same oriented boost overlap for both packets. Its forcing on packet \(z\) is \(\beta(z)=-u^{\mathsf T}C_1Dz\). The preparation uses the same initial affine primary constraints in both cases. At fixed grid, a change in \(\beta/\sigma\) therefore measures a change in prepared state data. The total boost rate also includes the other resolved multiplier contributions and the free drift. Compare it separately from the weak-direction contribution.
+
+Use the original five-cell momentum archive with `--shared-smooth-lifts --smooth-initial --exact-smooth-lift`. Keep Gauss order 20, 42 working digits, a common multiplier cutoff \(10^{-12}\), and a common row cutoff \(10^{-6}\). Compare \((16,8),(32,8),(48,8)\) in the interior sequence and \((32,4),(32,8),(32,16)\) in the collar sequence, with each pair listing interior and collar panels. The interior spacings decrease without requiring every knot to be nested. The \((48,16)\) grid checks the joint refinement. Repeat \((16,8)\) at Gauss order 24 to control quadrature. Report the raw and normalized stage-5 momentum and stage-6 displacement residuals, the oriented \(\beta/\sigma\) and the total boost rate for both packets. Compare the average- and inner-frame row operators on their common inherited tangent. Measure the initial canonical momentum projection error independently of the displacement and master-derivative projections.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_compact_link_precision.py \
+  --momentum-hex="$momentum" --cells 5 --panels 32 --boundary-panels 16 \
+  --orders 20 --digits 42 --compact-lapse --compare-boundary --fixed-charge \
+  --charge-transport --boost-spectrum --smooth-initial --exact-smooth-lift \
+  --shared-smooth-lifts --compare-master --trace-rows --multiplier-cutoff 1e-12 \
+  --output SHARED_ADM_32_16.json
+```
+
+At \((32,4)\) the shared weak singular value is \(6.16791\times10^{-9}\). The two packets give \(\beta/\sigma=-0.00420126\) and \(-0.00380343\), respectively. At those panel counts the preceding packet-adapted links gave \(+0.0318509\) and \(-0.00610524\). The sign reversal for the original packet and the smaller cross-packet difference in the shared link quantify sensitivity to the trial space. The analytic profiles and target charges are common to both discretizations.
+
+At \((32,8)\) the difference between the two packets' \(\beta/\sigma\) values is \(3.45\times10^{-7}\), from \(3.98\times10^{-4}\) at \((32,4)\). The row and multiplier ranks, rank gap reports, and oriented weak-mode overlap agree across packets in each gauge. The contraction of the prepared state sets the different forcings on the shared weak direction.
+
+At \((32,16)\) the individual contributions to \(\beta/\sigma\) explain the agreement on the finest collar. Inserting the common initial charges gives \(-0.002955180006417\) for both packets. The subsequent primary projection contributes \(-1.29\times10^{-13}\) and \(-9.63\times10^{-14}\), respectively. The bare-packet terms are \(1.70\times10^{-17}\) and \(4.86\times10^{-21}\). Thus the two reported ratios differ by \(3.27\times10^{-14}\). The near equality arises from the response to the common charge vector, with corrections from each packet's preparation. The smallest retained singular value at stage 2 is about \(4.79\times10^{-11}\), above the common cutoff. The weak contribution to the inner boost rate remains about \(2.12\times10^{-4}\). The other retained multiplier directions nearly cancel this contribution, and the initial free-drift contribution to the boost rate vanishes.
+
+The trial-space projection of the original packet's canonical momentum has relative errors of \(7.12\%\), \(1.36\%\), and \(0.546\%\) along the eight-panel collar sequence as the interior count increases from 16 to 32 to 48. The independent packet gives \(1.43\%\), \(0.383\%\), and \(0.230\%\). The direct master derivative lifts and the initial metric have substantially smaller projection errors. The finite-grid preservation residuals describe the prepared states in the shared trial space, with the remaining error in the evaluation of the initial continuum momentum measured separately.
+
+#### Shared-space grid comparisons
+
+The table uses the average-frame raw normalization. The `smooth` row is the original packet and `even` is the independent packet. The boost rate is the inner face rate with the unresolved free multiplier directions quotiented out.
+
+| Interior panels | Collar panels | Packet | Raw stage 5 | Normalized stage 5 | Raw stage 6 | Normalized stage 6 | Weak forcing $\beta/\sigma$ | Total boost rate |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 8 | even | $5.59738\times10^{-12}$ | $1.69441\times10^{-13}$ | $5.53351\times10^{-12}$ | $1.69709\times10^{-14}$ | $-0.003039088$ | $6.02960\times10^{-6}$ |
+| 16 | 8 | smooth | $7.72528\times10^{-12}$ | $2.33856\times10^{-13}$ | $9.72802\times10^{-12}$ | $2.98352\times10^{-14}$ | $-0.002839220$ | $-8.33335\times10^{-6}$ |
+| 32 | 4 | even | $3.34360\times10^{-10}$ | $9.83982\times10^{-12}$ | $1.59269\times10^{-7}$ | $1.15369\times10^{-9}$ | $-0.003803435$ | $6.09586\times10^{-5}$ |
+| 32 | 4 | smooth | $4.55764\times10^{-10}$ | $1.34126\times10^{-11}$ | $2.53726\times10^{-7}$ | $1.83790\times10^{-9}$ | $-0.004201256$ | $8.95473\times10^{-5}$ |
+| 32 | 8 | even | $6.38608\times10^{-14}$ | $1.93316\times10^{-15}$ | $4.38360\times10^{-12}$ | $1.34442\times10^{-14}$ | $-0.002956128$ | $6.79320\times10^{-8}$ |
+| 32 | 8 | smooth | $8.46704\times10^{-14}$ | $2.56310\times10^{-15}$ | $6.98305\times10^{-12}$ | $2.14166\times10^{-14}$ | $-0.002956474$ | $9.27426\times10^{-8}$ |
+| 32 | 16 | even | $1.13841\times10^{-21}$ | $3.16513\times10^{-23}$ | $1.15767\times10^{-20}$ | $1.48993\times10^{-23}$ | $-0.002955180$ | $6.91736\times10^{-15}$ |
+| 32 | 16 | smooth | $1.50336\times10^{-21}$ | $4.17979\times10^{-23}$ | $1.84413\times10^{-20}$ | $2.37340\times10^{-23}$ | $-0.002955180$ | $9.26506\times10^{-15}$ |
+| 48 | 8 | even | $5.44658\times10^{-13}$ | $1.64876\times10^{-14}$ | $1.09288\times10^{-11}$ | $3.35179\times10^{-14}$ | $-0.002947000$ | $-5.88017\times10^{-7}$ |
+| 48 | 8 | smooth | $9.64363\times10^{-14}$ | $2.91927\times10^{-15}$ | $1.85058\times10^{-11}$ | $5.67562\times10^{-14}$ | $-0.002953906$ | $-9.17710\times10^{-8}$ |
+| 48 | 16 | even | $9.68626\times10^{-21}$ | $2.69307\times10^{-22}$ | $2.89153\times10^{-20}$ | $3.72141\times10^{-23}$ | $-0.002955180$ | $-5.92816\times10^{-14}$ |
+| 48 | 16 | smooth | $1.43953\times10^{-21}$ | $4.00231\times10^{-23}$ | $4.89625\times10^{-20}$ | $6.30151\times10^{-23}$ | $-0.002955180$ | $-8.49651\times10^{-15}$ |
+
+Across both gauges and all grids, the initial-charge preparation error is at most \(2.44\times10^{-35}\). The largest norm of the difference between the normalized stage-5 or stage-6 rows, transported onto the common inherited tangent, is \(3.59\times10^{-34}\). For each grid the two packets have the same row and multiplier ranks through stage 8 in each gauge.
+
+At fixed eight-panel collar resolution, both normalized residuals decrease from 16 to 32 interior panels and increase from 32 to 48. For the original packet the last increase is a factor of 1.14 at stage 5 and 2.65 at stage 6. For the independent packet these factors are 8.53 and 2.49. The initial momentum projection errors decrease across the same refinements. The weak forcing is much more stable across those interior grids than the total boost rate. The total changes sign between 32 and 48 panels for both packets.
+
+At 32 interior panels, collar refinement decreases both residuals from four through 16 panels. The joint \((48,16)\) checks put both normalized residuals below \(3\times10^{-22}\). Increasing the interior resolution at fixed 16-panel collar still increases the stage-6 residual for both packets and the stage-5 residual for the independent packet. The weak forcing ratio is close to \(-0.00295518\) on both finest-collar grids. The total inner boost rate there has magnitude below \(6\times10^{-14}\) and changes sign under interior refinement. The small net rate and the resolved weak contribution therefore have different sensitivities at these resolutions. The chains still add one row at stage 8. Closure and the continuum limits remain open.
+
+At 16 interior and eight collar panels, Gauss orders 20 and 24 agree within relative $2\times10^{-16}$ in the reported raw and normalized residuals, weak singular value, weak forcing ratio, and total boost rate for both packets and frames. This check keeps the spatial grid and packet definitions fixed.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
