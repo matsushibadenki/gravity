@@ -1,6 +1,6 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 10 December 2026
+Updated 11 December 2026
 
 ## Current research decision
 
@@ -71,10 +71,12 @@ Updated 10 December 2026
 - 🟠 [Next] Tighten the direct map-difference estimate at increasing cutoff and test combined quadrature stability on the finer lattices. Bound the added-mode tail uniformly before assigning a common full-algebra coefficient or continuum sign. Check the source half-step and midpoint transport as separate controls. [Full nominal cutoff](docs/roadmap/07_relational_position.md#full-nominal-cutoff-with-combined-quadrature)
 - 🟠 [Next] Add finite tests of correlation-derived distance and causal propagation. [Correlation geometry and causal dynamics](docs/roadmap/07_relational_position.md#correlation-geometry-and-causal-dynamics)
 - 🔴 [Later] Test layer-derived dimension and spinor Lorentzian kinematics against independent geometry and gravity controls. [Graph dimension](docs/roadmap/07_relational_position.md#correlation-geometry-and-causal-dynamics) · [Spinor kinematics](docs/roadmap/07_relational_position.md#spinor-kinematics-and-a-gravitational-test)
+- 🔴 [Later] Test whether dynamics of abstract oriented faces selects three spatial dimensions. Calibrate the same face degrees of freedom on two- and three-dimensional graphs, distinguish incidence conventions from physical symmetry operations, and require independent causal and entropy measurements before using the model for gravity. [Oriented-face dimension and symmetry controls](docs/roadmap/07_relational_position.md#oriented-faces-and-spatial-dimension)
 - 🔴 [Later] Use a Jacobi theta transformation for the regulated collar reference sum and test a dilogarithm control for the separated-slab Rényi-2 response. [Collar reference sum](docs/roadmap/06_review_priorities.md#jacobi-theta-evaluation-of-the-collar-reference) · [Slab dilogarithm control](docs/roadmap/04b_clock_replica_and_slabs.md#follow-up-for-the-disjoint-slab-calculation)
 - 🔴 [Later] Use a Schwarzschild benchmark to test whether a microscopic candidate reproduces the Bekenstein-Hawking entropy with the Newton constant inferred independently from its static response. [Black-hole entropy benchmark](docs/roadmap/05_joint_response.md#bekenstein-hawking-entropy)
 - 🔴 [Later] Test any curvature-dependent clock coupling against a Schwarzschild control that separates the relabeling of time from changes in invariant curvature and infall. [Black-hole clock and curvature control](docs/roadmap/05_joint_response.md#black-hole-clock-and-curvature-control)
 - 🔴 [Later] Derive clock-memory rates and relative-phase observables from quantum dynamics. Test Fibonacci scale hierarchies against other growth rules and check any regular-core candidate against invariant curvature, horizon stability and its asymptotic Einstein regime. [Quantum clock memory and relative phases](docs/roadmap/05_joint_response.md#quantum-clock-memory-and-relative-phases) · [Discrete scale invariance and a regular-core benchmark](docs/roadmap/05_joint_response.md#discrete-scale-invariance-and-a-regular-core-benchmark)
+- 🔴 [Later] Test nested-log spin precession against a calibrated reference clock. Compare the Ramsey phase and visibility under a common time relabeling, a prescribed spin drive, and an autonomous memory interaction. [Spin precession and relative clock rates](docs/roadmap/05_joint_response.md#spin-precession-and-relative-clock-rates)
 
 ## Research index
 

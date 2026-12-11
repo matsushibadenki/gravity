@@ -77,6 +77,16 @@ For $0<\Delta\tau\leq t_0$, the new label $T=t_0\log[1+\log(t_0/\Delta\tau)]$ gi
 
 🔴 [Later] Use changes of Fourier coordinates as diagnostics for the independently defined clock records. Calibrate the original proper-time Fourier spectrum and the Mellin spectrum on a known log-periodic signal. For the nested-logarithm coordinate $u=\log\log(t/t_0)$ on $t>t_0$, compare the spectrum with the Jacobian $du=dt/[t\log(t/t_0)]$. If the recorded signal uses the $L^2(dt)$ norm, transform its amplitude with the corresponding square-root Jacobian. Check norm or inverse-transform recovery and run the same warp on null controls. Compare spectra across readout windows so that reparameterizing one trace supplies the baseline for any claimed physical phase effect.
 
+#### Spin precession and relative clock rates
+
+🔴 [Later] Measure a Ramsey spin phase against an independently calibrated clock. For constant splitting $H_0=\hbar\omega_0\sigma_z/2$, the reference phase is $\omega_0 t$. A common time relabeling $\tau(t)=\tau_0\log[1+\log(1+t/t_0)]$ with positive $t_0$ and $\tau_0$ produces the same phase-versus-reference-phase curve when applied to both probe and clock. A prescribed spin-only drive $H(t)=\dot\tau(t)H_0$ gives $\phi(t)=\omega_0\tau(t)$ against the laboratory clock, with rate
+
+$$
+\dot\phi(t)=\frac{\omega_0\tau_0}{(t+t_0)[1+\log(1+t/t_0)]}.
+$$
+
+Use both as calibration controls for the autonomous memory model above. Compute the phase and visibility from the same probe–memory generator and readout, with the reference clock outside the proposed coupling. Compare a memoryless interaction and a prescribed drive at matched initial phase rate. Require a stable phase-versus-reference-phase signal on held-out time windows as memory depth and readout resolution vary independently. Account for dephasing separately using the visibility. An imposed drive establishes the target trajectory. Deriving it from the autonomous dynamics remains the physical test.
+
 ### Discrete scale invariance and a regular-core benchmark
 
 🔴 [Later] Test whether a local quantum hierarchy with the recursion $N_{n+1}=N_n+N_{n-1}$ generates discrete scale invariance in an independently measured correlation or static response. With a phase shift $\Delta\theta$ per level, $r_n=r_0\lambda^n$ and $\theta_n=n\Delta\theta$ give a logarithmic spiral in the scale and phase variables. The Fibonacci counting model gives $\lambda=\varphi=(1+\sqrt5)/2$ if each level's physical length is proportional to its count. Derive or test that length assignment. Compare with a periodic hierarchy, a different growth ratio, and a shuffled placement at matched density. Require a log-period and phase stable under refinement, and test rotational symmetry and the independent low-energy gravity checks before associating the phase-space pattern with a spatial geometry. [Sornette, discrete scale invariance](https://arxiv.org/abs/cond-mat/9707012)
