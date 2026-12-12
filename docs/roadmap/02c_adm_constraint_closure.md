@@ -1147,6 +1147,56 @@ At 32 interior panels, collar refinement decreases both residuals from four thro
 
 At 16 interior and eight collar panels, Gauss orders 20 and 24 agree within relative $2\times10^{-16}$ in the reported raw and normalized residuals, weak singular value, weak forcing ratio, and total boost rate for both packets and frames. This check keeps the spatial grid and packet definitions fixed.
 
+### Analytic canonical momenta in the shared tensor chart
+
+Use the same two packets, half-width \(1/8\), and reference charge vector. The metric-velocity lift is already in the shared space. Add the lowered canonical momentum as another tensor column for each profile before constructing the common tensor Gram matrix. For \(s=r^2\) let \(r^3 f(s)=3\dot\Psi(r)/8\) and denote derivatives with respect to \(s\) by primes. The momentum amplitudes and the radial derivatives required by the tensor action are
+
+\[
+(a,b,c,d)=\left(\frac{sf}{6},-\frac{sf}{12},\frac{s(2s f'+7f)}{12},\frac{sf}{12}\right),\qquad
+(r\partial_r c,r\partial_r d)=\left(\frac{s(7f+11s f'+2s^2 f'')}{6},\frac{s(f+s f')}{6}\right).
+\]
+
+The two strong momentum equations, \(\partial_r a+(2a-2c-6b)/r=0\) and \(\partial_r b+(3b+c-2d)/r=0\), hold identically for this form. The master coupling is \(r^3f\). Both columns have compact support in the inner ball and vanish throughout the collar. This lift changes the shared variational chart and can change the physical Hamiltonian matrices that it induces. Keep the preceding metric columns, lapse and shift prescriptions, rank cutoffs and initial charge reference. Compare with the original shared-space control at matching grid parameters.
+
+Compute eight weak master-momentum moments and the continuum bulk pairing by quadrature on the analytic fields. The pairing uses the ADM radial weight \((4/5)r^2\) and angular weights \((1,12,2,12)\). Compare these references with the tensor projection, the lapse-restricted phase space, and the charge-constrained primary data in each frame transported to native coordinates. For the displacement and momentum initial-data columns \(z_1,z_2\), the bulk pairing is \(q_1^{\mathsf T}p_2-p_1^{\mathsf T}q_2\). Normalize its absolute error by the product of the continuum field and momentum norms. Normalize the moment error by the norm of the continuum moment vector. Check the affine primary residual and initial charges independently of these errors.
+
+For an independent normalization check, integrate \((3/10)\Psi\dot\Psi\) directly in the master description. Use \((3/10)r^{3+2k}(1-r^2)^3\dot\Psi\) for the eight probe moments with \(k=0,\ldots,7\). The two continuum pairings are approximately \(4.855959530781529\times10^{-4}\) and \(1.314398145361280\times10^{-3}\) for `smooth` and `even` respectively.
+
+Add `--analytic-momentum-lifts` to the shared-space reproduction command. In the JSON, `analytic_momentum` compares the tensor and lapse stages with the analytic reference. The two `*_phase_audit` objects report the corresponding test on the primary data. Follow the stage-5 momentum and stage-6 displacement residuals and the weak and total boost rates with the same rank thresholds as above.
+
+For the original packet with eight collar panels, adding the analytic momenta reduces the relative tensor momentum error from \(7.12\%\) and \(1.36\%\) at 16 and 32 interior panels to about \(2\times10^{-43}\) on both grids. The physical moment and pairing tests remain small after imposing the lapse and primary equations. The normalized stage-5 residual decreases from \(4.22\times10^{-18}\) to \(9.00\times10^{-19}\) along this interior refinement, while stage 6 increases from \(1.10\times10^{-15}\) to \(2.67\times10^{-15}\). Both gauges reproduce these values. At \((16,8)\) the independent master rates recover the raw residuals to absolute differences of about \(4\times10^{-31}\) and \(6\times10^{-27}\) at stages 5 and 6. The remaining residuals occur with the analytic initial momentum represented and are consistent with the action of the finite-grid preservation rows on the master derivatives.
+
+For the independent packet, increasing the interior resolution from 16 to 32 at fixed eight-panel collar lowers the normalized stage-5 residual from \(3.84\times10^{-37}\) to \(2.33\times10^{-38}\). The stage-6 residual grows from \(2.30\times10^{-16}\) to \(1.63\times10^{-15}\) in both gauges.
+
+At fixed 16-panel collar resolution, the original packet's weak boost forcing ratio is \(-0.002955180006417\) to the displayed digits on both interior grids. The projected total inner boost rate changes from \(-3.65\times10^{-19}\) at 32 interior panels to \(+9.48\times10^{-20}\) at 48 in both gauges. In the original shared chart these totals were \(+9.27\times10^{-15}\) and \(-8.50\times10^{-15}\). The new totals have smaller magnitude and retain the sign sensitivity to interior resolution.
+
+#### Momentum-enriched grid comparisons
+
+Use Gauss order 20, 42 working digits, multiplier cutoff \(10^{-12}\), and row cutoff \(10^{-6}\). The raw columns use the average-frame row normalization. The total boost column projects out the charge-rate image of the unresolved multipliers at the stated cutoff.
+
+| Interior panels | Collar panels | Packet | Raw stage 5 | Normalized stage 5 | Raw stage 6 | Normalized stage 6 | Projected total boost rate |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 16 | 8 | even | $1.26890\times10^{-35}$ | $3.84115\times10^{-37}$ | $7.48671\times10^{-14}$ | $2.29613\times10^{-16}$ | $1.44834\times10^{-26}$ |
+| 16 | 8 | smooth | $1.39276\times10^{-16}$ | $4.21608\times10^{-18}$ | $3.58121\times10^{-13}$ | $1.09834\times10^{-15}$ | $-6.84651\times10^{-11}$ |
+| 32 | 8 | even | $7.70232\times10^{-37}$ | $2.33161\times10^{-38}$ | $5.31813\times10^{-13}$ | $1.63104\times10^{-15}$ | $6.52207\times10^{-27}$ |
+| 32 | 8 | smooth | $2.97439\times10^{-17}$ | $9.00393\times10^{-19}$ | $8.70035\times10^{-13}$ | $2.66834\times10^{-15}$ | $-1.46184\times10^{-11}$ |
+| 32 | 16 | even | $8.27628\times10^{-35}$ | $2.30105\times10^{-36}$ | $1.40774\times10^{-21}$ | $1.81178\times10^{-24}$ | $8.16518\times10^{-26}$ |
+| 32 | 16 | smooth | $1.31119\times10^{-25}$ | $3.64551\times10^{-27}$ | $2.30330\times10^{-21}$ | $2.96437\times10^{-24}$ | $-3.64738\times10^{-19}$ |
+| 48 | 16 | even | $2.69430\times10^{-38}$ | $7.49094\times10^{-40}$ | $3.15932\times10^{-21}$ | $4.06607\times10^{-24}$ | $8.80313\times10^{-27}$ |
+| 48 | 16 | smooth | $3.40831\times10^{-26}$ | $9.47612\times10^{-28}$ | $6.84898\times10^{-21}$ | $8.81469\times10^{-24}$ | $9.48090\times10^{-20}$ |
+
+Across all four grids the relative tensor momentum projection error stays below \(2.18\times10^{-43}\). After primary preparation the normalized pairing and relative probe errors stay below \(4.74\times10^{-29}\) and \(4.60\times10^{-29}\), respectively. The fixed initial-charge error is below \(2.48\times10^{-35}\). The normalized row differences between gauges on the common inherited tangent are below \(9.30\times10^{-35}\) at stages 5 and 6. The ranks and multiplier gaps match between packets and the two gauges reproduce the refinement trends.
+
+At 32 interior panels, increasing the collar resolution from eight to 16 decreases the normalized stage-6 residual by about nine orders of magnitude for each packet. The smaller stage-5 residual of the original packet follows this collar suppression. The independent packet's stage-5 residual rises from \(2.33\times10^{-38}\) to \(2.30\times10^{-36}\). Increasing the interior resolution from 32 to 48 at fixed 16-panel collar decreases stage 5 in both packets and increases stage 6 by factors of 2.97 and 2.24 for the original and independent packets respectively. The large suppression under collar refinement and the subsequent growth under interior refinement leave a common continuum limit open.
+
+The weak multiplier contributes about \(+2.12\times10^{-4}\) to the inner boost rate on the finest collar for both packets. The independent packet's projected total there has magnitude at most \(8.2\times10^{-26}\) on the tested interiors. Its small magnitude is within the scale of the unresolved unit-multiplier response. The two preservation chains still add one row at stage 8 on each grid. Terminal closure remains open.
+
+#### Working-precision control
+
+Repeat the `even` packet at \((16,8)\) with 52 decimal digits, Gauss order 20, and the same rank cutoffs. Use the same shared tensor chart and propagate both gauges through stage 6. The normalized stage-5 residual changes from \(3.84115\times10^{-37}\) to \(3.84256\times10^{-37}\). The stage-6 residual stays at \(2.29613\times10^{-16}\) to the displayed digits. The 52-digit stage-5 raw residual has a contribution of \(-7.43\times10^{-35}\) from the bare packet and \(+8.70\times10^{-35}\) from the common charges after the inherited-row subtraction. This cancellation is visible at both precisions. The shift Ward defects also stay near \(7.84\times10^{-29}\) for the lapse and \(4.06\times10^{-25}\) for the spatial form across the precision change. An independent quadrature refinement at fixed grid is needed to interpret the remaining response at these scales.
+
+The projected total boost rate changes from \(1.45\times10^{-26}\) to \(1.78\times10^{-26}\) in the precision control. The norm of the boost response to unit motion in the unresolved multiplier space is about \(7.3\times10^{-24}\). A physical statement about a boost drift at the scale of the projected total requires control of those multiplier directions in addition to the retained weak mode.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

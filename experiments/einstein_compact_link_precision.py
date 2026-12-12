@@ -236,6 +236,14 @@ def tensor_chart(samples, gram, original_count, cutoff):
 
 
 @dataclass
+class AnalyticMomentumReference:
+    pairing: object
+    pairing_scale: object
+    moments: object
+    chart_errors: dict
+
+
+@dataclass
 class Face:
     mass: object
     lapse: object
@@ -255,6 +263,7 @@ class Face:
     master_field: object = None
     boundary_tests: dict | None = None
     alternate_packet: tuple | None = None
+    momentum_reference: AnalyticMomentumReference | None = None
 
 
 def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
@@ -276,10 +285,16 @@ def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
     return displacement,spatial,lapse,kinetic
 
 
+def compact_canonical_momentum_columns(s,f,df,ddf):
+    """Append r∂r of the angular trace and shear to the ADM momenta."""
+    a,b,c,d = compact_spline_amplitudes(s,f,df)
+    return np.stack((a,b,c,d,s*(7*f+11*s*df+2*s*s*ddf)/6,s*(f+s*df)/6))
+
+
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
                   compare_master=False, compact_lapse=False, compare_boundary=False,
                   boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
-                  shared_smooth_lifts=False):
+                  shared_smooth_lifts=False, analytic_momentum_lifts=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
@@ -325,8 +340,9 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         displacement,spatial,lapse,kinetic = compact_master_columns(s,*q,*p)
         smooth = analytic_jets(s) if smooth_jets else None
         extra = compact_master_columns(s,*smooth[:7]) if smooth is not None else ()
+        momenta = (compact_canonical_momentum_columns(s,*smooth[5:]),) if analytic_momentum_lifts else ()
         return np.concatenate((base,displacement,spatial,lapse,shift_columns(s,*shift_jets(s,smooth)),
-                               kinetic,*extra),axis=1)
+                               kinetic,*momenta,*extra),axis=1)
 
     cuts = sorted({*metric_edges,*packet_edges,
                    *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
@@ -400,6 +416,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
 
     displacement, momentum = mp.zeros(chart.cols,1), mp.zeros(chart.cols,1)
     compact_rows, master_probes, alternate_packet = None, None, None
+    momentum_reference = None
     if inner:
         smooth_rule = radial_rule([*cuts, *(Fraction(i,32) for i in range(8,25))], nodes, weights)
         examples = []
@@ -432,7 +449,10 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                 smooth_hessian = matrix(raw_sample[:4,:,size-2*analytic_count:size-analytic_count].reshape(-1,analytic_count))
                 compact_rows = stack(compact_rows,product(load,smooth_hessian).T)
         if compare_boundary:
-            master_probes = product(load,master_momentum_probes(radius)).T
+            probe_samples = master_momentum_probes(radius)
+            master_probes = product(load,probe_samples).T
+        if analytic_momentum_lifts:
+            weighted_probes = matrix(np.asarray(probe_samples.tolist(),dtype=object)*roots[:,None])
         p_samples = []
         for r in radius:
             s = r*r
@@ -446,12 +466,20 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             projected = product(gram_inverse,product(normalized.T,targets))
             defect = product(normalized,projected)-targets
             errors = [mp.norm(defect[:,i])/mp.norm(targets[:,i]) for i in (0,1)]
-            return projected[:,0:1],projected[:,1:2],errors
+            q,p = projected[:,0:1],projected[:,1:2]
+            reference = None
+            if analytic_momentum_lifts:
+                pairing = product(targets[:,0:1].T,targets[:,1:2])[0]
+                scale = mp.norm(targets[:,0])*mp.norm(targets[:,1])
+                moments = product(weighted_probes.T,targets[:,1:2])
+                reference = AnalyticMomentumReference(pairing,scale,moments,initial_momentum_errors(
+                    product(q.T,product(normalized_gram,p))[0],product(master_probes,p),pairing,scale,moments))
+            return q,p,errors,reference
 
         initial_errors = None
         if smooth_initial:
             gram_inverse = inverse(normalized_gram)
-            displacement,momentum,initial_errors = project_initial(smooth_profile)
+            displacement,momentum,initial_errors,momentum_reference = project_initial(smooth_profile)
         if compare_master:
             master_rates, master_error = project_master_rates(
                 radius, roots, normalized, normalized_gram, displacement_knots, coefficient,
@@ -459,17 +487,23 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             if initial_errors is not None:
                 master_error['smooth_initial'] = initial_errors
         if shared_smooth_lifts:
-            alternate_q,alternate_p,alternate_initial_errors = project_initial('even')
+            alternate_q,alternate_p,alternate_initial_errors,alternate_reference = project_initial('even')
             alternate_rates, alternate_errors = project_master_rates(
                 radius,roots,normalized,normalized_gram,displacement_knots,fit_spline('even'),
                 momentum_knots,fixed_momentum,sample_floor,'even')
             alternate_errors['smooth_initial'] = alternate_initial_errors
-            alternate_packet = alternate_q,alternate_p,alternate_rates,alternate_errors
+            alternate_packet = alternate_q,alternate_p,alternate_rates,alternate_errors,alternate_reference
     field = (matrix(quadrupole_master(radius,sample)*np.array([mp.sqrt(w) for w in radial_weight])[:,None])
              if compare_boundary else None)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
                 master_rates,master_error,compact_rows,master_probes,field,boundary_tests,
-                alternate_packet)
+                alternate_packet,momentum_reference)
+
+
+def initial_momentum_errors(pairing,moments,reference_pairing,scale,reference_moments):
+    return dict(pairing=mp.nstr(pairing,16),
+                pairing_error=mp.nstr(abs(pairing-reference_pairing)/scale,16),
+                moment_error=mp.nstr(mp.norm(moments-reference_moments)/mp.norm(reference_moments),16))
 
 
 def master_momentum_probes(radius):
@@ -572,6 +606,7 @@ class Link:
     dressed_primary: object = None
     initial_seed: object = None
     alternate_packet: tuple | None = None
+    master_momentum_rows: object = None
 
 
 def extend_lapse_span(baseline, compact, cutoff):
@@ -793,7 +828,7 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
     phase,rates,packet_audit = project_packet(inner.displacement,inner.momentum,inner.master_rates)
     alternate = None
     if inner.alternate_packet is not None:
-        alternate_q,alternate_p,alternate_rates,_ = inner.alternate_packet
+        alternate_q,alternate_p,alternate_rates,_,_ = inner.alternate_packet
         alternate = project_packet(alternate_q,alternate_p,alternate_rates if inner.master_rates else None)
     drift = canonical_rows(hessian,nq,shift_count)
     parts = (action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
@@ -804,6 +839,8 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
         fields = [stack(face.master_field.T,mp.zeros(1,face.master_field.rows)).T for face in faces]
         master_field = mp.zeros(sum(m.rows for m in fields),n)
         master_field[:,:count] = product(diagonal(*fields),tangent)
+    probes = inner.master_probes
+    momentum_rows = product(probes,tangent[:probes.cols,:]) if inner.momentum_reference is not None else None
     return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
                 primary,frames,nq+count,phase,shear,parts,rates,packet_audit,
                 stack(*energies,*fluxes,*areas) if lapse_audit is not None or attach_seam else None,
@@ -813,7 +850,18 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
                 stack(allowed_kernel,mp.zeros(n-count,allowed_kernel.cols)) if attach_seam else None,
                 master_field=master_field,
                 primary_groups=tuple((name,block.rows) for name,block in raw_groups),
-                alternate_packet=alternate)
+                alternate_packet=alternate,master_momentum_rows=momentum_rows)
+
+
+def audit_initial_momentum(link,phase,reference):
+    """Compare the chart's bulk pairing and weak momentum probes to the analytic packet."""
+    count = link.master_momentum_rows.cols
+    q = phase[:count,:]
+    p = phase[link.charge_start-count:link.charge_start,:]
+    mixed = product(q.T,p)
+    pairing = mixed[0,1]-mixed[1,0]
+    moments = product(link.master_momentum_rows,p[:,1:2])
+    return initial_momentum_errors(pairing,moments,reference.pairing,reference.pairing_scale,reference.moments)
 
 
 def preservation_parent(rows, resolved, remainder, new, state):
@@ -1330,7 +1378,8 @@ def common_charge_comparison(link, histories, affine_histories, cutoff):
 
 
 def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diagnose_weak=False,
-                 affine_history=None, max_stage=8, charge_probe=None, trace_boost=False):
+                 affine_history=None, max_stage=8, charge_probe=None, trace_boost=False,
+                 momentum_reference=None):
     push,pull,rows,phase,slots,charge_completion = prepare_phase(link,name,primary_cutoff)
     fixed = link.fixed_phase is not None
     if fixed:
@@ -1375,6 +1424,8 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
         if fixed:
             link_audit['initial_affine_inconsistency'] = stringify(initial_inconsistency)
             link_audit['initial_charge_levels'] = [[stringify(v) for v in row] for row in native[slots,:].tolist()]
+        if momentum_reference is not None:
+            link_audit['analytic_momentum'] = audit_initial_momentum(link,native,momentum_reference)
         if references:
             rates = product(drift,phase)
             residue = mp.matrix([[dp,dq] for dq,dp in rates.tolist()])-references['spline']
@@ -1550,6 +1601,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     boundary_panels = getattr(args,'boundary_panels',0)
     exact_smooth_lift = getattr(args,'exact_smooth_lift',False)
     shared_smooth_lifts = getattr(args,'shared_smooth_lifts',False)
+    analytic_momentum_lifts = getattr(args,'analytic_momentum_lifts',False)
     analytic_shift_count = 2 if shared_smooth_lifts else int(exact_smooth_lift)
     print(f"cells={len(edges)-1}, panels={panels}, collar panels={boundary_panels}, "
           f"order={order}, digits={digits}",flush=True)
@@ -1572,7 +1624,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     inner = assemble_face(edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
-                          exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts)
+                          exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts,
+                          analytic_momentum_lifts)
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary:
@@ -1588,6 +1641,7 @@ def reference_charge_data(edges, coefficients, order, digits, args):
     reference.exact_smooth_lift = False
     reference.smooth_profile = 'smooth'
     reference.shared_smooth_lifts = False
+    reference.analytic_momentum_lifts = False
     reference.compare_boundary = False
     _,link,_ = assemble_case(edges,coefficients,0,order,digits,reference,{})
     _,_,_,phase,slots,_ = prepare_phase(link,'average',mp.mpf(args.primary_cutoff))
@@ -1602,6 +1656,12 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
         data,histories,traces,affine_histories = {},[],[],[]
         if inner.boundary_tests is not None:
             data['inner_boundary_tests'] = inner.boundary_tests
+        reference = inner.momentum_reference
+        if reference is not None:
+            data['analytic_momentum'] = dict(continuum_pairing=mp.nstr(reference.pairing,16),
+                continuum_moments=[mp.nstr(x,16) for x in reference.moments],
+                chart=reference.chart_errors,lapse=audit_initial_momentum(link,link.phase,reference))
+            print(f"analytic momentum={data['analytic_momentum']}",flush=True)
         print(f"multiplier cutoff={args.multiplier_cutoff}",flush=True)
         if link.lapse_audit is not None:
             data['lapse_extension'] = {
@@ -1644,7 +1704,7 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                 link,gauge,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff),
                 diagnose_weak=args.compare_boundary and panels >= 64,affine_history=affine_history,
                 charge_probe=charge_probe,max_stage=2 if spectrum and not args.trace_rows else 8,
-                trace_boost=spectrum)
+                trace_boost=spectrum,momentum_reference=reference)
             histories.append(history)
             traces.append(trace)
             affine_histories.append(affine_history)
@@ -1742,6 +1802,8 @@ def main():
                         help='Select an analytic compact packet with odd or even velocity relative to the bump.')
     parser.add_argument('--shared-smooth-lifts',action='store_true',
                         help='Assemble both analytic lifts and evaluate both packets on one ADM link.')
+    parser.add_argument('--analytic-momentum-lifts',action='store_true',
+                        help='Include both canonical momenta as tensor columns before imposing the lapse.')
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()
     if (args.archive is None) == (args.momentum_hex is None):
@@ -1771,6 +1833,8 @@ def main():
         parser.error('--smooth-profile requires --smooth-initial')
     if args.shared_smooth_lifts and (not args.exact_smooth_lift or args.smooth_profile != 'smooth'):
         parser.error('--shared-smooth-lifts requires --exact-smooth-lift and evaluates both profiles')
+    if args.analytic_momentum_lifts and not args.shared_smooth_lifts:
+        parser.error('--analytic-momentum-lifts requires --shared-smooth-lifts')
     if min(args.panels) < 0 or min(args.orders) < 16 or min(args.digits) < 30:
         parser.error('Use nonnegative panel counts, Gauss order at least 16 and at least 30 digits')
     cutoffs = {name: getattr(args, name+'_cutoff') for name in ('chart','primary','multiplier','row')}
@@ -1819,9 +1883,10 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
     packets = {args.smooth_profile: assembled}
     if args.shared_smooth_lifts:
         inner,link,baseline = assembled
-        q,p,rates,errors = inner.alternate_packet
+        q,p,rates,errors,reference = inner.alternate_packet
         phase,master,audit = link.alternate_packet
-        packets['even'] = (replace(inner,displacement=q,momentum=p,master_rates=rates,master_projection_error=errors),
+        packets['even'] = (replace(inner,displacement=q,momentum=p,master_rates=rates,
+                                   master_projection_error=errors,momentum_reference=reference),
                            replace(link,phase=phase,master_rates=master,lapse_audit=audit),
                            replace(baseline,phase=baseline.alternate_packet[0]))
     for cutoff in multiplier_cutoffs:
@@ -1840,6 +1905,7 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
             case['exact_smooth_lift'] = args.exact_smooth_lift
             case['smooth_profile'] = profile
             case['shared_smooth_lifts'] = args.shared_smooth_lifts
+            case['analytic_momentum_lifts'] = args.analytic_momentum_lifts
             data.append(case)
             if args.output:
                 with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as report:

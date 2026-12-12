@@ -5,13 +5,16 @@ import mpmath as mp
 import numpy as np
 
 from einstein_compact_link_precision import (
+    AnalyticMomentumReference,
     affine_offsets,
+    audit_initial_momentum,
     charge_rate_obstruction,
     collar_metric_edges,
     common_charge_sums,
     common_charge_comparison,
     common_conserved_levels,
     common_tangent_trace,
+    compact_canonical_momentum_columns,
     compact_master_columns,
     compact_panel_edges,
     compare_master_rates,
@@ -157,13 +160,27 @@ def test_exact_smooth_columns_reproduce_the_independent_master_profiles():
         profiles = ('smooth','even')
         jets = tuple(np.concatenate(group) for group in zip(*(smooth_compact_jets(packet=name)(s) for name in profiles)))
         displacement,spatial,lapse,kinetic = compact_master_columns(s,*jets[:7])
-        assert all(columns.shape == (6,2) for columns in (displacement,spatial,lapse,kinetic))
+        canonical = compact_canonical_momentum_columns(s,*jets[5:])
+        assert all(columns.shape == (6,2) for columns in (displacement,spatial,lapse,kinetic,canonical))
         for index,name in enumerate(profiles):
-            metric,momentum,_,acceleration = compact_phase_profiles(name)(r)
+            profile = compact_phase_profiles(name)
+            metric,momentum,_,acceleration = profile(r)
             trace = momentum[0]+2*momentum[2]
             velocity = [32*(momentum[0]-trace/2),32*momentum[1],32*(momentum[2]-trace/2),32*momentum[3]]
             for column,target in ((displacement,metric),(spatial,acceleration),(kinetic,velocity)):
                 assert mp.norm(mp.matrix(column[:4,index].tolist())-mp.matrix(target)) < mp.mpf('1e-39')
+            derivatives = [r*mp.diff(lambda t: profile(t)[1][component],r) for component in (2,3)]
+            assert mp.norm(mp.matrix(canonical[:,index].tolist())-mp.matrix([*momentum,*derivatives])) < mp.mpf('1e-39')
+
+
+def test_initial_momentum_audit_uses_the_bulk_symplectic_pairing():
+    link = SimpleNamespace(master_momentum_rows=mp.matrix([[1,2]]),charge_start=10)
+    phase = mp.zeros(16,2)
+    phase[:2,:] = mp.matrix([[2,0],[0,1]])
+    phase[8:10,:] = mp.matrix([[0,5],[3,7]])
+    phase[10,:] = mp.matrix([[20,30]])
+    reference = AnalyticMomentumReference(7,8,mp.matrix([19]),{})
+    assert audit_initial_momentum(link,phase,reference) == dict(pairing='7.0',pairing_error='0.0',moment_error='0.0')
 
 
 def test_tangent_comparison_removes_inherited_components_and_a_common_row_scale():

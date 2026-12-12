@@ -94,7 +94,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Compare the two packets on a shared ADM link through stage 8 in both frames. Collar refinement suppresses both residuals, and the interior sequence remains nonmonotone. On the finest collar the original charges dominate the weak forcing while the total boost rate is much smaller. [Shared-space grid comparisons](02c_adm_constraint_closure.md#shared-space-grid-comparisons)
 
-🟠 [Next] Include the analytic canonical momenta directly in the shared tensor chart. Recheck the physical momentum projections and canonical pairing at fixed initial charges, then repeat the radial refinements with the weak multiplier resolved. [Shared ADM space](02c_adm_constraint_closure.md#two-smooth-packets-on-one-adm-trial-space)
+🟢 [Done] Include both analytic canonical momenta in the shared ADM chart and verify the weak master-momentum probes and canonical pairing. With the tensor momentum projection error reduced to working precision, the stage-6 residual still increases under interior refinement at fixed collar on the original packet. The weak boost contribution remains comparable to the preceding calculation while the projected total shrinks. [Analytic canonical momenta](02c_adm_constraint_closure.md#analytic-canonical-momenta-in-the-shared-tensor-chart)
+
+🟠 [Next] Vary quadrature at fixed grid and rank cutoffs. Constrain the contribution from the unresolved multiplier directions before interpreting the small total boost rate. Continue the closure check with those controls. [Working-precision control](02c_adm_constraint_closure.md#working-precision-control)
 
 ## Established results
 

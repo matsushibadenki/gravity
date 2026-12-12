@@ -1,10 +1,11 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 11 December 2026
+Updated 12 December 2026
 
 ## Current research decision
 
-- 🟠 [Next] Include the analytic canonical momenta directly in the common tensor chart and recheck the physical momentum observables and pairing at the original charges. Use that control to test the interior-grid dependence of stages 5 and 6 and the small total boost rate on the finest collar. [Shared ADM space](docs/roadmap/02c_adm_constraint_closure.md#two-smooth-packets-on-one-adm-trial-space)
+- 🟠 [Next] Refine quadrature independently on the momentum-enriched link. Keep the grids, initial charges and rank cutoffs fixed and recheck the stage-6 residual and the small `even` stage-5 residual. Derive the boost response of the unresolved multiplier directions from the same charge equations before interpreting the projected total. [Working-precision control](docs/roadmap/02c_adm_constraint_closure.md#working-precision-control)
+- 🟢 [Done] Include both analytic canonical momenta directly in the shared tensor chart. Verify the physical momentum moments and pairing at the original charges, then recheck stages 5 and 6 and the weak boost direction in both gauges. [Analytic canonical momenta](docs/roadmap/02c_adm_constraint_closure.md#analytic-canonical-momenta-in-the-shared-tensor-chart)
 - 🟢 [Done] Evaluate both smooth packets with the same ADM tensor, lapse and shift spaces at the original charges. Compare stages 5 and 6 and the weak boost direction in both gauges, refining the interior to 48 panels at fixed collar and the collar to 16 panels at fixed interior resolution. [Shared-space grid comparisons](docs/roadmap/02c_adm_constraint_closure.md#shared-space-grid-comparisons)
 - 🟢 [Done] Trace the stage-3 contribution to the original ADM action and equations. Compare an independent smooth packet at the original face charges in both gauges and on independent interior and collar refinements. Keep the later preservation residuals and boost forcing as diagnostics. [Stage-3 origin and independent packet](docs/roadmap/02c_adm_constraint_closure.md#origin-of-the-stage-3-condition-and-an-independent-smooth-packet)
 - 🟢 [Done] Separate the analytic master packet, initial charges, and primary projection in the multiprecision preservation trace. Measure their contributions before and after the inherited-row subtraction in both gauges, and extend the weak-mode comparison to eight collar panels. [Initial charge preparation](docs/roadmap/02c_adm_constraint_closure.md#initial-charge-preparation-in-the-preservation-chain)
