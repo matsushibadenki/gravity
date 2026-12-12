@@ -1,7 +1,9 @@
 """Check the fixed-volume entropy balance for spacetime-Ricci mixing."""
 
 from fractions import Fraction as F
-from math import cos, isclose, pi, sin
+from math import isclose, pi, sin
+
+from ball_windows import ball_minus_surface
 
 
 def main():
@@ -32,9 +34,7 @@ def main():
             radial += unit**2 * (1 - unit**2) * sin(angle) / angle
             angular += (unit**2 - 1 / 3) * (-2 * sin(angle / 2)**2)
         matter = 4 * pi**2 * float(density) * radius**4 * radial / count
-        area = 8 * pi * float(psi) * radius**2 * (
-            3 * (sin(x) - x * cos(x)) / x**3 - sin(x) / x
-        )
+        area = 8 * pi * float(psi) * radius**2 * ball_minus_surface(x)
         integral = 4 * pi * radius**2 * float(shell) * angular / count
         wald = -2 * pi * float(mixing) * integral
         independent_entropy = float(beta) * integral

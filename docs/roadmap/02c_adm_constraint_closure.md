@@ -1197,6 +1197,32 @@ Repeat the `even` packet at \((16,8)\) with 52 decimal digits, Gauss order 20, a
 
 The projected total boost rate changes from \(1.45\times10^{-26}\) to \(1.78\times10^{-26}\) in the precision control. The norm of the boost response to unit motion in the unresolved multiplier space is about \(7.3\times10^{-24}\). A physical statement about a boost drift at the scale of the projected total requires control of those multiplier directions in addition to the retained weak mode.
 
+#### Sensitivity of the projected boost rate
+
+🟢 [Done] Check the same signed difference on the charge and area rows. Let $F$ denote the multiplier flow, $C$ the inherited tangency rows and $N$ an orthonormal basis for the discarded right subspace of $CF$ at the declared cutoff. Write $Q$ for the charge rows and $A$ for the eight seam observables. With zero-based indices, $b=(Q_5-Q_2)/2$ and $a=(A_7-A_6)/2$. The seam equations require $b=a$ on allowed motions. The sign of $b$ is opposite to the inner rate when the oriented sum is fixed. For the particular velocity $v$ and unresolved coefficients $z$,
+
+$$
+b(v+FNz)=bv+(bFN)z,\qquad
+\min_{z:\,b(v+FNz)=0}\|z\|_2=\frac{|bv|}{\|bFN\|_2}.
+$$
+
+For nonzero gain, equality in Cauchy–Schwarz gives the minimum along $(bFN)^T$. A zero gain leaves a nonzero rate unchanged. If the projected rate already vanishes, the required norm is zero. This is a sensitivity diagnostic in the chosen multiplier coordinates. Additional equations may restrict $z$, and a discarded singular direction may still have nonzero tangency error.
+
+The archived order-20, 42-digit runs give the following minimum norms from the saved charge rates and unit responses. Both gauges agree to the precision shown.
+
+| Interior | Collar | smooth | even |
+|---:|---:|---:|---:|
+| 16 | 8 | $9.43\times10^{12}$ | $1.99\times10^{-3}$ |
+| 32 | 8 | $1.06\times10^{12}$ | $4.72\times10^{-4}$ |
+| 32 | 16 | $3.29\times10^{3}$ | $7.36\times10^{-4}$ |
+| 48 | 16 | $1.64\times10^{6}$ | $1.52\times10^{-1}$ |
+
+To reproduce the table from each frame's `*_transported_rates`, divide the absolute half-difference of `charge_rate[5]` and `charge_rate[2]` by `boost_rate_balance.free_response`. The corresponding half-difference of `seam_rate[7]` and `seam_rate[6]` agrees on the packet at the saved precision for `smooth` and to within $9\times10^{-37}$ for `even`. Values calculated from rounded output cannot resolve smaller defects. The small `even` thresholds motivate checking allowed multiplier amplitudes. No bound on those amplitudes follows from this table.
+
+🟢 [Done] Add `--charge-reference 20 52` to freeze the charge preparation at Gauss order 20 and 52 digits during an independent sweep. Without that option the original link regenerates the six targets at each run's quadrature and precision. All published order-20, 42-digit comparisons above used a common reference within that series. The optional control removes a potential confound when varying those inputs. The report records the reference order, digits and both target columns under `charge_reference`.
+
+🟠 [Next] In the shared analytic momentum command, use `--orders 20 24 28 --digits 52 --charge-reference 20 52` with each selected grid. Repeat a precision check with the same reference. During the fixed-grid quadrature comparison record the new `packet_ward_defect` and `free_ward_defect` in `boost_rate_balance`. These measure $|(b-a)v|$ and $\|(b-a)FN\|_2$ before output rounding. The earlier archives lack the latter directional information. Even equal gains can arise from opposite response rows. Test tangency on the remaining preservation equations before interpreting a change in the projected boost as physical.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

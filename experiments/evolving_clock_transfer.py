@@ -1,9 +1,10 @@
 """Evolve both Gaussian sectors on a common spatial regulator."""
 
-from math import pi, cos, sin
+from math import pi
 
 import numpy as np
 
+from ball_windows import ball_minus_one
 from reduced_clock_ball_seam import spectral_operators
 from reduced_clock_transfer import covariance, entropy, hessian, regional_spectrum, replica_action, symplectic_form
 
@@ -182,7 +183,7 @@ def run(size, time_steps=4, show=True):
     radius_derivatives = {}
     for radius in radii:
         argument = 0.8 * radius
-        volume_mean = 3 * (sin(argument) - argument * cos(argument)) / argument**3 - 1 - mean
+        volume_mean = ball_minus_one(argument) - mean
         derivative = -radius * volume_mean
         radius_derivatives[radius] = derivative
         cuts[radius] = {epsilon: np.where(distance < radius + epsilon * derivative)[0]

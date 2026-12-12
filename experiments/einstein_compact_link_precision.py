@@ -1250,6 +1250,33 @@ def boost_multiplier_spectrum(link, rows, initial_rows, drift, flow, push, pull,
                 multiplier_rate=stringify(mp.fsum(boost[0,j]*drive[j]/v for j,v in enumerate(sigma))))
 
 
+def boost_cancellation_norm(rate, gain):
+    """Minimum unresolved coefficient norm to cancel one projected rate."""
+    if not rate:
+        return mp.mpf(0)
+    return abs(rate)/gain if gain else mp.inf
+
+
+def boost_seam_audit(charge_rate, seam_rate, charge_free, seam_free):
+    """Check the boost difference on the packet and the entire unresolved span."""
+    def difference(values):
+        return (values[5:6,:]-values[2:3,:])/2
+
+    ward = seam_charge_map()
+    rate = difference(charge_rate)[0]
+    area_rate = difference(product(ward,seam_rate))[0]
+    response = difference(charge_free)
+    area_response = difference(product(ward,seam_free))
+    gain = mp.norm(response)
+    return {name:mp.nstr(value,16) for name,value in dict(
+        projected_difference=rate, area_difference=area_rate,
+        packet_ward_defect=abs(rate-area_rate),
+        free_response=gain, free_area_response=mp.norm(area_response),
+        free_ward_defect=mp.norm(response-area_response),
+        free_cancellation_norm=boost_cancellation_norm(rate,gain),
+    ).items()}
+
+
 def charge_transport_audit(link, rows, next_rows, drift, flow, push, phase, cutoff):
     """Resolve primary tangency and differentiate the oriented seam equations."""
     slots = slice(link.charge_start,link.charge_start+6)
@@ -1273,6 +1300,8 @@ def charge_transport_audit(link, rows, next_rows, drift, flow, push, phase, cuto
     boost = (charges[5:6,:]-charges[2:3,:])/2
     boost_flow = product(boost,flow)
     boost_dual,_ = fit_null_seam(mapping.T,boost_flow.T,cutoff)
+    seam_rate = product(seam,native_rates[:,1])
+    boost_check = boost_seam_audit(particular[:,1],seam_rate,charge_free,product(seam,free))
     boost_seed = product(boost,product(drift,phase[:,1]))[0]
     boost_multiplier = -product(boost_dual.T,product(rows,product(drift,phase[:,1])))[0]
     groups = {'time':(0,3),'tangential':(1,4),'boost':(2,5)}
@@ -1285,9 +1314,9 @@ def charge_transport_audit(link, rows, next_rows, drift, flow, push, phase, cuto
         ward_defect=stringify(mp.norm(ward_drift)+mp.norm(product(ward_residual,free))),
         boost_rate_balance=dict(drift=stringify(boost_seed),multiplier=stringify(boost_multiplier),
                                 sensitivity=stringify(mp.norm(boost_dual)),
-                                free_response=stringify(mp.norm(product(boost,free)))),
+                                **boost_check),
         charge_rate=[stringify(particular[i,1]) for i in range(6)],
-        seam_rate=[stringify(x) for x in product(seam,native_rates[:,1])],
+        seam_rate=[stringify(x) for x in seam_rate],
         obstruction=[stringify(obstruction[i,1]) for i in range(6)],
         frozen_group_residual={
             name:stringify(mp.norm(charge_rate_obstruction(
@@ -1767,6 +1796,8 @@ def main():
     parser.add_argument('--panels',type=int,nargs='+',default=[8,16,32])
     parser.add_argument('--orders',type=int,nargs='+',default=[20,28])
     parser.add_argument('--digits',type=int,nargs='+',default=[35,50])
+    parser.add_argument('--charge-reference', type=int, nargs=2, metavar=('ORDER','DIGITS'),
+                        help='Freeze the original six charge targets across order and precision sweeps')
     parser.add_argument('--chart-cutoff',default='1e-10')
     parser.add_argument('--primary-cutoff',default='1e-10')
     parser.add_argument('--multiplier-cutoff',action='append',
@@ -1821,6 +1852,11 @@ def main():
     if abs(args.radial_knot_shift) >= 1:
         parser.error('--radial-knot-shift must be strictly between -1 and 1')
     boundary_options = args.boundary_panels or [0]
+    if args.charge_reference:
+        if args.charge_reference[0] < 16 or args.charge_reference[1] < 30:
+            parser.error('--charge-reference requires order at least 16 and at least 30 digits')
+        if not args.smooth_initial and not all(boundary_options):
+            parser.error('--charge-reference requires --smooth-initial or positive collar counts')
     if min(boundary_options) < 0:
         parser.error('--boundary-panels requires nonnegative counts')
     if (any(boundary_options) or args.smooth_initial) and (not args.fixed_charge or args.compare_fixed_baseline):
@@ -1875,9 +1911,10 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
     initial_charges = None
     with mp.workdps(digits):
         if boundary or args.smooth_initial:
-            key = order,digits
+            key = tuple(args.charge_reference or (order,digits))
             if key not in reference_charges:
-                reference_charges[key] = reference_charge_data(edges,coefficients,order,digits,args)
+                with mp.workdps(key[1]):
+                    reference_charges[key] = reference_charge_data(edges,coefficients,*key,args)
             initial_charges = reference_charges[key]
         assembled = assemble_case(edges,coefficients,panels,order,digits,args,shell_cache)
     packets = {args.smooth_profile: assembled}
@@ -1895,6 +1932,9 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
             if args.shared_smooth_lifts:
                 print(f'shared ADM packet={profile}',flush=True)
             case = run_case(edges,coefficients,panels,order,digits,args,shell_cache,packet,initial_charges)
+            if initial_charges is not None:
+                case['charge_reference'] = dict(order=key[0],digits=key[1],
+                    levels=[[mp.nstr(x,key[1]) for x in row] for row in initial_charges.tolist()])
             case['momentum_hex'] = [v.hex() for v in coefficients]
             case['cutoffs'] = dict(cutoffs,multiplier=cutoff)
             case['collar_half_width'] = str(HALF_WIDTH)

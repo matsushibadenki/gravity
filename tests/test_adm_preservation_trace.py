@@ -8,6 +8,7 @@ from einstein_compact_link_precision import (
     AnalyticMomentumReference,
     affine_offsets,
     audit_initial_momentum,
+    boost_seam_audit,
     charge_rate_obstruction,
     collar_metric_edges,
     common_charge_sums,
@@ -307,6 +308,27 @@ def test_oriented_charge_rates_and_unavoidable_charge_change():
         assert mp.norm(defect-mp.matrix([0,0,3])) < mp.mpf('1e-42')
 
 
+def test_boost_audit_distinguishes_packet_and_free_ward_defects():
+    with mp.workdps(45):
+        area = mp.matrix([0,0,0,0,0,0,2,-2])
+        directions = mp.zeros(8,2)
+        directions[6,0],directions[6,1] = 3,4
+        directions[7,0],directions[7,1] = -3,-4
+        charges = product(seam_charge_map(),area)
+        free = product(seam_charge_map(),directions)
+        report = boost_seam_audit(charges,area,free,directions)
+        assert mp.mpf(report['projected_difference']) == -2
+        assert mp.mpf(report['free_response']) == 5
+        assert mp.mpf(report['free_cancellation_norm']) == mp.mpf('0.4')
+        assert mp.mpf(report['free_ward_defect']) == 0
+        # Equal gains can hide opposite charge and area responses.
+        flipped = boost_seam_audit(charges,area,free,-directions)
+        assert mp.mpf(flipped['free_ward_defect']) == 10
+        assert mp.mpf(flipped['packet_ward_defect']) == 0
+        empty = boost_seam_audit(charges,area,mp.zeros(6,0),mp.zeros(8,0))
+        assert mp.mpf(empty['free_cancellation_norm']) == mp.inf
+
+
 def test_conserved_charge_selection_intersects_the_two_lapse_spaces():
     with mp.workdps(45):
         eye = mp.eye(3)
@@ -340,3 +362,35 @@ def test_trace_uses_the_affine_state_of_the_charge_sector():
         assert mp.mpf(comparison['inherited_subtraction']) == -2
         assert mp.mpf(comparison['spline']['continuum']) == 6
         assert mp.mpf(comparison['spline']['reconstruction']) == 0
+
+
+def test_charge_reference_is_independent_of_link_quadrature(monkeypatch):
+    import einstein_compact_link_precision as link
+
+    calls = []
+    targets = []
+
+    def reference(edges, coefficients, order, digits, args):
+        calls.append((order, digits, mp.mp.dps))
+        return mp.matrix([[mp.sqrt(2), 0]])
+
+    def record(*args):
+        targets.append(args[-1])
+        return {}
+
+    monkeypatch.setattr(link, "reference_charge_data", reference)
+    monkeypatch.setattr(link, "assemble_case", lambda *args: ())
+    monkeypatch.setattr(link, "run_case", record)
+    args = SimpleNamespace(charge_reference=[20, 52], smooth_initial=True,
+                           smooth_profile="smooth", shared_smooth_lifts=False,
+                           analytic_momentum_lifts=False, exact_smooth_lift=True,
+                           radial_knot_shift=0, keep_coincident_knots=False, output=None)
+    cache, reports = {}, []
+    for order, digits in ((20, 52), (24, 52), (28, 62)):
+        link.run_cutoff_cases([], [], (8, 16, order, digits), args,
+                              ["1e-12"], {}, {}, cache, reports)
+    assert calls == [(20, 52, 52)]
+    assert all(target is targets[0] for target in targets)
+    assert len(reports) == 3
+    assert all(r["charge_reference"] == reports[0]["charge_reference"] for r in reports)
+    assert len(reports[0]["charge_reference"]["levels"][0][0]) >= 52

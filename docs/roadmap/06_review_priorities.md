@@ -705,7 +705,7 @@ For the normal ghost, also solve the local oblique indicial equation with scalar
 ## Code and publication
 
 - 🟢 [Done] Index the roadmap by topic and register the analytic area, collar, master-seam and Gaussian controls with pytest. Push and pull-request workflows run the quick controls. Scheduled and manual workflows also run the independent multiprecision control.
-- 🟠 [Next] Extract a shared routine once its conventions and independent callers are covered by tests. Begin with stable geometry or quadrature kernels and keep sign conventions, orientations, boundary data and units explicit at each call site.
+- 🟢 [Done] Share the fixed-volume cosine windows across the static, CFT, Ricci, curvature-squared and clock controls. Keep the bond integral independent. Test signs, the zero mode and high-precision reference values. [Numerical checks](01_theory_foundations.md#small-ball-numerical-control)
 - 🔴 [Later] Profile high-order ADM assembly before introducing generated kernels. Test a SymPy-generated NumPy evaluator against exact rational seam jets and high-precision values for \(p=3\) and \(p=8\), then time the production run. Choose a compiled backend after measuring the hot path and parity with the reference implementation.
 - 🟢 [Done] Prepare a working manuscript draft around the area-response filter and the positive-hopping counterexample. The manuscript includes a reproducible derivation and states the limits of the claim. [Working draft](../area_response_filter_draft.md)
-- ⭕️ [Pending] Verify the hosted GitHub Actions run after the workflow is present on the remote. The local pytest results alone verify the tests in the development environment.
+- 🟢 [Done] Verify a hosted push run of the regression suite. [Research checks for the shared canonical momenta](https://github.com/matsushibadenki/gravity/actions/runs/48910241797) passed. The workflow checks selected controls. It does not regenerate the full multiprecision grid study.

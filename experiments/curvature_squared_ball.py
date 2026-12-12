@@ -1,10 +1,8 @@
 """Check the R-squared entropy at fixed volume and generalized volume."""
 
-from math import cos, isclose, pi, sin
+from math import isclose, pi, sin
 
-
-def ball_mean_cosine(argument):
-    return 3 * (sin(argument) - argument * cos(argument)) / argument**3
+from ball_windows import ball_minus_surface
 
 
 def main():
@@ -22,9 +20,8 @@ def main():
         assert isclose(constant_entropy, volume_compensation, rel_tol=1e-14)
 
         argument = wave_number * radius
-        surface = area * profile * sin(argument) / argument
-        interior = volume * profile * ball_mean_cosine(argument)
-        residual = 8 * pi * curvature_coefficient * (surface - 3 * interior / radius)
+        # The volume compensation subtracts the ball mean from the surface mean.
+        residual = -8 * pi * curvature_coefficient * area * profile * ball_minus_surface(argument)
         expected = -32 * pi**2 * curvature_coefficient * wave_number**2 * profile / 15
         error = abs(residual / radius**4 / expected - 1)
         assert error < previous_error

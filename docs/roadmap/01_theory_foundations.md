@@ -69,9 +69,21 @@ $$
 R_{\rm UV}(r)=-\frac{4\pi}{3}\eta_0 k^2r^4+O(\eta_0 k^4r^6).
 $$
 
-For the area check, a conformal perturbation $h=(1-\epsilon f)I$ gives $\delta A_h|_V=A_0(\langle f\rangle_{\rm ball}-\langle f\rangle_{\rm surface})$, where $A_0=4\pi r^2$. This includes the boundary displacement needed to hold the physical volume fixed. At first order the same result applies to the geodesic ball because the round reference sphere is stationary for volume-preserving shape changes. Independent numerical angular and radial integrals over four radii give $R_{\rm UV}/(\eta_0\delta A_h|_V)\to-5$.
+For the area check, a conformal perturbation $h=(1-\epsilon f)I$ gives $\delta A_h|_V=A_0(\langle f\rangle_{\rm ball}-\langle f\rangle_{\rm surface})$, where $A_0=4\pi r^2$. This includes the boundary displacement needed to hold the physical volume fixed. At first order the same result applies to the geodesic ball because the round reference sphere is stationary for volume-preserving shape changes. Numerical surface and volume averages over four radii give $R_{\rm UV}/(\eta_0\delta A_h|_V)\to-5$.
 
 With $R_*=1/|k|$, the normalized curvature residual tends to $-4\pi/3$. A constant area coefficient fails on this state family if its tangent is admitted as a physical perturbation. The construction establishes a valid microscopic state variation and a nonzero geometric response. It does not show that a particular stable low-energy Hamiltonian admits the spatial profile in its physical sector. Accordingly, the dynamical candidate remains inconclusive unless its allowed perturbations are specified independently. In particular, removing only a homogeneous mode does not itself prove the required local entropy response on the remaining admissible profiles.
+
+#### Small-ball numerical control
+
+🟢 [Done] For $x=kr$, let $S$ and $B$ denote the normalized surface and volume means of $\cos(kz)$. The exact windows in three spatial dimensions obey
+
+$$
+S-1=xj_1(x)-2\sin^2(x/2),\qquad B-S=j_2(x),\qquad B-1=(S-1)+j_2(x).
+$$
+
+Here $j_l$ is a spherical Bessel function. The first identity follows from $xj_1(x)=\sin(x)/x-\cos(x)$ and the second from the recurrence for $3j_1(x)/x$. The zero-mode differences vanish by continuity. Directly subtracting the two means in binary64 can lose the entire $O(x^2)$ signal. The shared [cosine windows](../../experiments/ball_windows.py) avoid that subtraction. The static and CFT areas use $+8\pi\Psi r^2 j_2(x)$, while the moving clock metric with perturbation $+2fI$ uses $-8\pi r^2 j_2(x)$. The moving-ball solver tracks the fractional radius shift $d$ and subtracts the flat volume using $d+d^2+d^3/3$ before root finding.
+
+Independently, the [bond test](../../experiments/curved_ball_entropy_filter.py) integrates $-2\sin^2(xu/2)$ over $u=|z|/r$ on $[0,1]$. The surface weight is one and the cross-sectional volume weight is $3(1-u^2)/2$. At $x=10^{-8}$ the previous radial integrand rounded the volume response to zero and returned a residual-to-area ratio near $-2$. With 12,000 midpoint nodes the ratio is $-5.000000046$. The original four-radius conclusion is unchanged. The [regressions](../../tests/test_ball_windows.py) check both signs of the wave number, the zero mode, an 80-digit reference for the windows and an independent moving-boundary solve down to $r=10^{-12}$ at $k=1$. These are continuum reference integrals. They supply no estimate of a lattice cutoff error.
 
 ### Dynamical admissibility of the nonuniform bond perturbation
 

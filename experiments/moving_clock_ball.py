@@ -1,35 +1,46 @@
 """Check the displacement and intrinsic area of a moving clock-aligned ball."""
 
-from math import cos, exp, isclose, pi, sin
+from math import expm1, fsum, isclose, pi
+
+from scipy.optimize import brentq
+
+from ball_windows import ball_minus_one, ball_minus_surface, surface_minus_one
 
 
 def profile(radius, wave_number):
-    argument = radius * wave_number
-    return sin(argument) / argument - 1 if argument else 0.0
+    return surface_minus_one(radius * wave_number)
 
 
-def volume(coordinate_radius, amplitude, wave_number, samples=2048):
+def volume_correction(coordinate_radius, amplitude, wave_number, samples=2048):
+    """Curved volume minus flat volume at the same coordinate radius."""
     step = coordinate_radius / samples
-    curved_minus_flat = sum(
-        radius**2 * (exp(3 * amplitude * profile(radius, wave_number)) - 1)
+    return 4 * pi * step * fsum(
+        radius**2 * expm1(3 * amplitude * profile(radius, wave_number))
         for index in range(samples)
         for radius in ((index + 0.5) * step,)
     )
-    return 4 * pi * (coordinate_radius**3 / 3 + step * curved_minus_flat)
+
+
+def volume(coordinate_radius, amplitude, wave_number, samples=2048):
+    return (4 * pi * coordinate_radius**3 / 3
+            + volume_correction(coordinate_radius, amplitude, wave_number, samples))
+
+
+def tracked_shifts(radius, amplitude, wave_number):
+    """Solve for the fractional displacement before adding the flat background."""
+    def volume_defect(d):
+        flat = 4 * pi * radius**3 * d * (1 + d + d**2 / 3)
+        return flat + volume_correction(radius * (1 + d), amplitude, wave_number)
+
+    d = brentq(volume_defect, -0.01, 0.01, xtol=1e-100)
+    exponent = 2 * amplitude * profile(radius * (1 + d), wave_number)
+    area_shift = 4 * pi * radius**2 * (d * (2 + d) + (1 + d)**2 * expm1(exponent))
+    return radius * d, area_shift
 
 
 def tracked_ball(radius, amplitude, wave_number):
-    target = 4 * pi * radius**3 / 3
-    lower, upper = radius * 0.99, radius * 1.01
-    for _ in range(45):
-        candidate = (lower + upper) / 2
-        if volume(candidate, amplitude, wave_number) < target:
-            lower = candidate
-        else:
-            upper = candidate
-    coordinate_radius = (lower + upper) / 2
-    area = 4 * pi * coordinate_radius**2 * exp(2 * amplitude * profile(coordinate_radius, wave_number))
-    return coordinate_radius, area
+    shift, area_shift = tracked_shifts(radius, amplitude, wave_number)
+    return radius + shift, 4 * pi * radius**2 + area_shift
 
 
 def main():
@@ -42,15 +53,14 @@ def main():
     amplitude = 1e-3
     previous_error = float("inf")
     for radius in (0.5, 0.25, 0.125, 0.0625):
-        plus = tracked_ball(radius, amplitude, wave_number)
-        minus = tracked_ball(radius, -amplitude, wave_number)
+        plus = tracked_shifts(radius, amplitude, wave_number)
+        minus = tracked_shifts(radius, -amplitude, wave_number)
         moving_radius, area_change = ((left - right) / (2 * amplitude)
                                       for left, right in zip(plus, minus))
         argument = wave_number * radius
-        surface_mean = profile(radius, wave_number)
-        volume_mean = 3 * (sin(argument) - argument * cos(argument)) / argument**3 - 1
+        volume_mean = ball_minus_one(argument)
         assert isclose(moving_radius, -radius * volume_mean, rel_tol=1e-5)
-        assert isclose(area_change, 8 * pi * radius**2 * (surface_mean - volume_mean), rel_tol=1e-5)
+        assert isclose(area_change, -8 * pi * radius**2 * ball_minus_surface(argument), rel_tol=1e-5)
         error = abs(area_change / radius**4 - area_limit)
         assert error < previous_error
         previous_error = error

@@ -1,6 +1,8 @@
 """Check the fixed-volume sphere residual and static gravitational response."""
 
-from math import cos, isclose, pi, sin
+from math import isclose, pi, sin
+
+from ball_windows import ball_minus_surface
 
 
 def main():
@@ -34,7 +36,7 @@ def main():
         assert residual > 0 and isclose(residual, leading, rel_tol=1e-3)
 
         # Exact first-order area at fixed physical volume in the conformal metric.
-        delta_area = 8 * pi * psi * radius**2 * (3 * (sin(x) - x * cos(x)) / x**3 - sin(x) / x)
+        delta_area = 8 * pi * psi * radius**2 * ball_minus_surface(x)
         leading_area = -32 * pi**2 * gravitational_coupling * density * radius**4 / 15
         assert isclose(delta_area, leading_area, rel_tol=1e-3)
         print(f"r={radius:.3f}  residual/r^4={residual/radius**4:.10f}  area_shift/r^4={delta_area/radius**4:.10f}")

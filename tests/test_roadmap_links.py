@@ -4,7 +4,7 @@ from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCAL_LINK = re.compile(r"\]\(((?:#|\.{1,2}/|docs/|experiments/|roadmap\.md|README\.md)[^\s)]*)\)")
+LOCAL_LINK = re.compile(r"\]\(((?:#|\.{1,2}/|docs/|experiments/|[\w./-]+\.md)[^\s)]*)\)")
 
 
 def markdown_fragments(document):

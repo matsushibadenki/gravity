@@ -1,6 +1,8 @@
 """Compare the CFT modular integral with fixed-volume area and shell entropy."""
 
-from math import cos, isclose, pi, sin
+from math import isclose, pi, sin
+
+from ball_windows import ball_minus_surface
 
 
 def main():
@@ -16,9 +18,7 @@ def main():
     for eta in (1 / (4 * coupling), 1.1 / (4 * coupling)):
         for radius in (0.5, 0.25, 0.125):
             x = wave_number * radius
-            area = 8 * pi * potential * radius**2 * (
-                3 * (sin(x) - x * cos(x)) / x**3 - sin(x) / x
-            )
+            area = 8 * pi * potential * radius**2 * ball_minus_surface(x)
             modular_integral = 0.0
             shell_integral = 0.0
             for index in range(count):
