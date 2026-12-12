@@ -10,7 +10,9 @@ from scipy.special import erfc, exp1
 from curved_collar_angular_domain import orbital_basis
 from embedded_euclidean_wall import check_embedded_symbol
 from tilted_collar_angular_domain import CAP_TIMES, HALF_WIDTH, master_pencil, unstable_frequency
-from tilted_collar_packet import SECTIONS, canonical_frame, endpoint_norm, packet, propagate, sector_metric
+from tilted_collar_packet import (
+    SECTIONS, canonical_frame, endpoint_norm, packet, propagate, sector_metric, whitened_spectrum,
+)
 
 
 DURATION = CAP_TIMES[1] - CAP_TIMES[0]
@@ -164,11 +166,7 @@ def schur(matrix, interior):
 
 def ghost_spectrum(stiffness, mass):
     """Reduce the definite pencil K-λM to an ordinary symmetric spectrum."""
-    # SciPy's generalized eigensolvers have crashed on some Linux runners.
-    # The Cholesky congruence gives the same spectrum through NumPy's LAPACK.
-    lower = np.linalg.cholesky(mass)
-    scaled = np.linalg.solve(lower, np.linalg.solve(lower, stiffness).T).T
-    return np.linalg.eigvalsh((scaled + scaled.T)/2)
+    return whitened_spectrum(stiffness, np.linalg.cholesky(mass))
 
 
 def ghost_boundary_match(center, slope, radial_cells, time_cells, cutoffs):

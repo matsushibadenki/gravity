@@ -3,7 +3,7 @@
 import numpy as np
 from numpy.polynomial.legendre import leggauss
 from scipy.integrate import solve_ivp
-from scipy.linalg import block_diag, eigh, expm, lu_factor
+from scipy.linalg import block_diag, expm, lu_factor
 
 from tilted_collar_angular_domain import (
     CAP_TIMES, HALF_WIDTH, master_solution, spatial_ghost_for_section,
@@ -129,11 +129,20 @@ def canonical_matrix(mass):
     return np.block([[zero, mass], [-mass, zero]])
 
 
+def whitened_spectrum(matrix, lower):
+    """Spectrum of a symmetric pencil with positive weight lower @ lower.T."""
+    # Avoid the generalized SciPy LAPACK path that crashed on Linux runners.
+    scaled = np.linalg.solve(lower, np.linalg.solve(lower, matrix).T).T
+    return np.linalg.eigvalsh((scaled + scaled.T) / 2)
+
+
 def positive_logdet(matrix):
-    """Principal Gaussian determinant from a positive real part."""
+    """Follow each Gaussian eigenphase from a positive real part."""
     real, imaginary = (matrix.real + matrix.real.T) / 2, (matrix.imag + matrix.imag.T) / 2
-    assert np.linalg.eigvalsh(real)[0] > 0
-    return np.linalg.slogdet(real)[1] + np.log(1 + 1j * eigh(imaginary, real, eigvals_only=True)).sum()
+    lower = np.linalg.cholesky(real)
+    spectrum = whitened_spectrum(imaginary, lower)
+    # Taking log(det) directly would wrap the accumulated phase modulo 2*pi.
+    return 2 * np.log(np.diag(lower)).sum() + np.log(1 + 1j * spectrum).sum()
 
 
 def overlap(initial, final):

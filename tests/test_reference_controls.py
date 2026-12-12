@@ -117,6 +117,18 @@ def test_tilted_wall_ward_rows_and_negative_heat_branch():
     tilted_wall_high_momentum.check()
 
 
+def test_positive_logdet_preserves_accumulated_phase():
+    lower = np.array([[2., 0., 0.], [.3, 1., 0.], [.1, -.5, .25]])
+    modes = 1 + 1j * np.array([3., 5., 9.])
+    kernel = lower @ np.diag(modes) @ lower.T
+    expected = 2 * np.log(.5) + np.log(modes).sum()
+    assert expected.imag > np.pi
+    np.testing.assert_allclose(tilted_collar_packet.positive_logdet(kernel), expected,
+                               rtol=0, atol=2e-14)
+    with pytest.raises(np.linalg.LinAlgError):
+        tilted_collar_packet.positive_logdet(np.diag([1., -1.]))
+
+
 def test_tilted_adm_constraint_first_contour():
     tilted_adm_contour.check()
 
