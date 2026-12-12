@@ -1385,6 +1385,8 @@ def common_charge_comparison(link, histories, affine_histories, cutoff):
     common = row_span(stack(histories[0][0],product(histories[1][0],pull)),cutoff)[0]
     results = {}
     for stage in (2,6,8):
+        if any(len(history) <= stage for history in histories):
+            continue
         bases, displacements, inconsistencies = [], [], []
         for gauge in (0,1):
             equations = histories[gauge][stage]
@@ -1726,13 +1728,16 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                 data['joint_charge_levels'] = [[mp.nstr(x,16) for x in row] for row in levels.tolist()]
                 original = replace(original,charge_levels=levels)
                 link = replace(link,charge_levels=levels)
+        max_stage = getattr(args, 'max_stage', None)
+        if max_stage is None:
+            max_stage = 2 if spectrum and not args.trace_rows else 8
         for gauge in ('average','inner'):
             affine_history = []
             charge_probe = {} if transport else None
             history, data[gauge], trace, link_audit = preservation(
                 link,gauge,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff),
                 diagnose_weak=args.compare_boundary and panels >= 64,affine_history=affine_history,
-                charge_probe=charge_probe,max_stage=2 if spectrum and not args.trace_rows else 8,
+                charge_probe=charge_probe,max_stage=max_stage,
                 trace_boost=spectrum,momentum_reference=reference)
             histories.append(history)
             traces.append(trace)
@@ -1758,7 +1763,7 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                 charge_probe = {} if transport else None
                 _,chain,_,audit = preservation(original,gauge,mp.mpf(args.primary_cutoff),
                                                 mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff),
-                                                charge_probe=charge_probe)
+                                                charge_probe=charge_probe,max_stage=max_stage)
                 data['fixed_baseline'][gauge] = dict(stages=chain,phase=audit)
                 if charge_probe is not None:
                     data['fixed_baseline'][gauge]['transported_rates'] = charge_probe['audit']
@@ -1805,6 +1810,8 @@ def main():
     parser.add_argument('--row-cutoff',default='1e-6')
     parser.add_argument('--trace-rows',action='store_true',
                         help='Trace the stage-5 momentum and stage-6 displacement preservation rows')
+    parser.add_argument('--max-stage', type=int,
+                        help='Set the preservation depth independently of the ADM term trace')
     parser.add_argument('--compare-master',action='store_true',
                         help='Contract independent continuum time derivatives with the preservation parents')
     parser.add_argument('--compact-lapse',action='store_true',
@@ -1849,6 +1856,10 @@ def main():
         parser.error('--charge-transport requires --fixed-charge')
     if args.boost_spectrum and (not args.charge_transport or args.compare_fixed_baseline):
         parser.error('--boost-spectrum requires --charge-transport and uses the enlarged lapse link')
+    if args.max_stage is not None:
+        minimum_stage = 2 if args.charge_transport else 1
+        if args.max_stage < minimum_stage:
+            parser.error(f'--max-stage requires at least {minimum_stage} stages with these options')
     if abs(args.radial_knot_shift) >= 1:
         parser.error('--radial-knot-shift must be strictly between -1 and 1')
     boundary_options = args.boundary_panels or [0]

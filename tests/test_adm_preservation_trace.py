@@ -292,6 +292,10 @@ def test_common_charge_comparison_transports_covectors_and_affine_levels():
         assert all(check['ranks']==[1,1] for check in data.values())
         assert all(mp.mpf(check['span_defect']) < mp.mpf('1e-42') for check in data.values())
         assert all(mp.mpf(check['offsets_difference']) < mp.mpf('1e-42') for check in data.values())
+        truncated = common_charge_comparison(
+            link, [history[:7] for history in histories], [offset[:7] for offset in offsets],
+            mp.mpf('1e-12'))
+        assert truncated == {stage: data[stage] for stage in (2, 6)}
 
 
 def test_oriented_charge_rates_and_unavoidable_charge_change():

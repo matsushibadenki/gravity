@@ -96,7 +96,9 @@ The sampled field and its reference time derivative are preserved to relative er
 
 🟢 [Done] Include both analytic canonical momenta in the shared ADM chart and verify the weak master-momentum probes and canonical pairing. With the tensor momentum projection error reduced to working precision, the stage-6 residual still increases under interior refinement at fixed collar on the original packet. The weak boost contribution remains comparable to the preceding calculation while the projected total shrinks. [Analytic canonical momenta](02c_adm_constraint_closure.md#analytic-canonical-momenta-in-the-shared-tensor-chart)
 
-🟠 [Next] Vary quadrature at fixed grid and rank cutoffs. Constrain the contribution from the unresolved multiplier directions before interpreting the small total boost rate. Continue the closure check with those controls. [Working-precision control](02c_adm_constraint_closure.md#working-precision-control)
+🟢 [Done] Vary quadrature independently at fixed grids, charge levels, rank cutoffs and working precision. Resolve stable stage-6 residuals and suppress the unresolved boost gain by eleven or more orders. The independent packet's projected boost sign changes with order. [Fixed-charge quadrature sweep](02c_adm_constraint_closure.md#fixed-charge-quadrature-sweep)
+
+🟠 [Next] Refine the interior and collar independently at quadrature orders checked on the new grids. Test which multiplier directions still act after subsequent preservation conditions before assigning physical meaning to the projected boost. [Project decision order](../../roadmap.md#current-research-decision)
 
 ## Established results
 

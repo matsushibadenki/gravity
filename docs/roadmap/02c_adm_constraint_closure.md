@@ -1221,7 +1221,54 @@ To reproduce the table from each frame's `*_transported_rates`, divide the absol
 
 🟢 [Done] Add `--charge-reference 20 52` to freeze the charge preparation at Gauss order 20 and 52 digits during an independent sweep. Without that option the original link regenerates the six targets at each run's quadrature and precision. All published order-20, 42-digit comparisons above used a common reference within that series. The optional control removes a potential confound when varying those inputs. The report records the reference order, digits and both target columns under `charge_reference`.
 
-🟠 [Next] In the shared analytic momentum command, use `--orders 20 24 28 --digits 52 --charge-reference 20 52` with each selected grid. Repeat a precision check with the same reference. During the fixed-grid quadrature comparison record the new `packet_ward_defect` and `free_ward_defect` in `boost_rate_balance`. These measure $|(b-a)v|$ and $\|(b-a)FN\|_2$ before output rounding. The earlier archives lack the latter directional information. Even equal gains can arise from opposite response rows. Test tangency on the remaining preservation equations before interpreting a change in the projected boost as physical.
+#### Fixed-charge quadrature sweep
+
+Use the same two packets, the same half-width $1/8$, and the same five-cell base mesh. Prepare all six initial face charges at Gauss order 20 and 52 decimal digits. During preservation keep the three oriented sums fixed and evolve the face differences. For each link assembly change only its Gauss order within a fixed pair of interior and collar panel counts. Keep the chart and primary cutoffs at $10^{-10}$, the multiplier cutoff at $10^{-12}$, and the new-row cutoff at $10^{-6}$. Use the archived frozen momentum coefficients in the definition of `momentum` above.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3.10 -B experiments/einstein_compact_link_precision.py \
+  --momentum-hex="$momentum" --cells 5 --panels 16 --boundary-panels 8 \
+  --orders 20 24 28 --digits 52 --charge-reference 20 52 \
+  --compact-lapse --compare-boundary --fixed-charge --charge-transport \
+  --boost-spectrum --smooth-initial --exact-smooth-lift --shared-smooth-lifts \
+  --analytic-momentum-lifts --compare-master --max-stage 6 \
+  --multiplier-cutoff 1e-12 --output ADM_QUADRATURE_16_8.json
+```
+
+For the second grid use `--panels 32 --boundary-panels 16 --output ADM_QUADRATURE_32_16.json`. The stage limit runs the same preservation equations without tracing every action term. Compare the absolute changes from orders 20 to 24 and 24 to 28 in each gauge. The `packet_ward_defect` and `free_ward_defect` in `boost_rate_balance` evaluate $|(b-a)v|$ and $\|(b-a)FN\|_2$ at stage 2 before rounding the report values.
+
+🟢 [Done] Evaluate both wave packets in the average and inner frames at all three orders on both grids. The prepared initial charge error is below $1.80\times10^{-52}$ in all cases. The stage-1 to stage-6 cumulative ranks are $(150,151,152,153,154,155)$ in every run. The retained multiplier ranks are $(9,11,11,11,11,11)$. The maximum discarded multiplier value or bound is $3.81\times10^{-29}$ and the smallest retained value or bound is $4.79\times10^{-11}$. One new row still enters at stage 6. The numerical checkpoint stores the common charge target, both frames' raw and normalized residuals, rank gaps, and both boost Ward defects. [Numerical data](../../experiments/checkpoints/adm-fixed-charge-quadrature-52.json)
+
+The table reports the average-frame results for the momentum component at stage 5 and the displacement component at stage 6, using unit-normalized preservation rows. The two frames agree for stage 6 at the recorded precision. For stage 5 their largest relative difference is $1.55\times10^{-5}$, on the smallest signal. The raw stage-6 norms use frame-local equations and differ by at most $1.06\times10^{-6}$ relative.
+
+| Interior and collar panels | Packet | Stage | Order 20 | Order 24 | Order 28 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| $(16,8)$ | smooth | 5 | $4.21608\times10^{-18}$ | $4.21608\times10^{-18}$ | $4.21608\times10^{-18}$ |
+| $(16,8)$ | smooth | 6 | $1.09834\times10^{-15}$ | $1.09834\times10^{-15}$ | $1.09834\times10^{-15}$ |
+| $(16,8)$ | even | 5 | $3.84256\times10^{-37}$ | $6.35073\times10^{-42}$ | $1.67849\times10^{-47}$ |
+| $(16,8)$ | even | 6 | $2.29613\times10^{-16}$ | $2.29613\times10^{-16}$ | $2.29613\times10^{-16}$ |
+| $(32,16)$ | smooth | 5 | $3.64551\times10^{-27}$ | $3.64551\times10^{-27}$ | $3.64551\times10^{-27}$ |
+| $(32,16)$ | smooth | 6 | $2.96437\times10^{-24}$ | $2.96437\times10^{-24}$ | $2.96437\times10^{-24}$ |
+| $(32,16)$ | even | 5 | $2.30092\times10^{-36}$ | $1.72537\times10^{-42}$ | $5.23136\times10^{-49}$ |
+| $(32,16)$ | even | 6 | $1.81178\times10^{-24}$ | $1.81178\times10^{-24}$ | $1.81178\times10^{-24}$ |
+
+The original packet's stage-5 residual and both stage-6 residuals stabilize at nonzero values on each fixed grid. On $(32,16)$ the last quadrature change of the normalized stage-6 residual is $5.20\times10^{-38}$ for `smooth` and $1.03\times10^{-37}$ for `even`. The independent packet's stage-5 residual shrinks by about ten orders on $(16,8)$ and twelve orders on $(32,16)$. The raw stage-5 residual shrinks as well. The spatial shift Ward residual falls from $4.06\times10^{-25}$ to $2.32\times10^{-37}$ on $(16,8)$ and from $5.33\times10^{-25}$ to $9.86\times10^{-37}$ on $(32,16)$. The smaller stage-5 residual seen in the precision-only comparison was sensitive to quadrature.
+
+Write $B=bv$ for the outer-minus-inner half-difference of the projected boost charge rates. Write $G=\|bFN\|_2$ for the gain of the discarded multiplier subspace at stage 2. The table gives the average-frame values. The two packets share the same gain on each link. Between frames the projected rates agree within $2.66\times10^{-9}$ relative and the gains within $4.84\times10^{-6}$ relative.
+
+| Interior and collar panels | Packet | Quantity | Order 20 | Order 24 | Order 28 |
+| --- | --- | --- | ---: | ---: | ---: |
+| $(16,8)$ | smooth | Projected rate | $+6.84651\times10^{-11}$ | $+6.84651\times10^{-11}$ | $+6.84651\times10^{-11}$ |
+| $(16,8)$ | even | Projected rate | $-1.77869\times10^{-26}$ | $-1.25063\times10^{-32}$ | $+5.65980\times10^{-39}$ |
+| $(16,8)$ | both | Unresolved gain | $7.26285\times10^{-24}$ | $1.40150\times10^{-30}$ | $1.75289\times10^{-35}$ |
+| $(32,16)$ | smooth | Projected rate | $+3.64738\times10^{-19}$ | $+3.64749\times10^{-19}$ | $+3.64749\times10^{-19}$ |
+| $(32,16)$ | even | Projected rate | $-4.65359\times10^{-26}$ | $+3.93545\times10^{-32}$ | $-3.22323\times10^{-38}$ |
+| $(32,16)$ | both | Unresolved gain | $1.10871\times10^{-22}$ | $9.55177\times10^{-29}$ | $5.10108\times10^{-35}$ |
+
+The weakest retained multiplier is stable at $\sigma=5.42864\times10^{-10}$ on $(16,8)$ and $4.79319\times10^{-11}$ on $(32,16)$. Its signed contribution to $B$ is about $-2.12364\times10^{-4}$ on both meshes. The projected sum for `smooth` is much smaller and stabilizes at each fixed grid. Its last absolute quadrature change is about $10^{-26}$ on $(16,8)$ and $1.03\times10^{-29}$ on $(32,16)$. The `even` rate decreases in magnitude and changes sign on each grid. The gain decreases by more than eleven orders on $(16,8)$ and twelve orders on $(32,16)$. The charge and area response rows approach agreement on the discarded subspace. The defect $\|(b-a)FN\|_2$ falls from $2.17\times10^{-32}$ to $3.99\times10^{-44}$ on $(16,8)$, and from $2.69\times10^{-32}$ to $1.21\times10^{-44}$ on $(32,16)$.
+
+The projected `even` values at order 28 have magnitude below $G$ and would require coefficient norms of about $3.23\times10^{-4}$ and $6.32\times10^{-4}$, respectively, to cancel in the stage-2 discarded space. The physical multiplier amplitudes require the remaining preservation conditions. These finite-grid gains therefore cannot fix the boost sign. The two-grid decrease of the resolved stage-6 residual exceeds the measured quadrature variation. Independent interior and collar changes are required to assign that decrease to either refinement.
 
 ### Relational tests for conformal structure and physical scale
 
