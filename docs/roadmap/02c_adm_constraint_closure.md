@@ -1310,7 +1310,7 @@ For the even packet, stage 6 grows by a factor of $2.24$ when raising the interi
 
 The full checkpoint contains 12 packet preparations and 24 eight-stage sequences. All use the same six charge targets, with preparation error at most $1.43\times10^{-51}$. The cumulative row ranks are $(150,151,152,153,154,155,156,157)$, and the multiplier ranks are $(9,11,11,11,11,11,11,11)$. Across the runs the discarded multiplier bound or value is at most $2.38\times10^{-35}$ and the smallest retained bound or value is at least $4.79\times10^{-11}$. At stage 8 the common-coordinate span and affine offset differences are at most $6.03\times10^{-41}$ and $9.24\times10^{-50}$ respectively. The additional stage-8 row persists despite this agreement. [Full checkpoint](../../experiments/checkpoints/adm-fixed-charge-crossed-refinement.json)
 
-🟠 [Next] Trace the inherited combination that produces stage 6 to the lapse, shift and junction tests in the ADM action. Freeze the physical packets, half-width and six initial charges. Independently vary the implicated test functions and contract the raw row with the independently projected master acceleration, then repeat the paired gauge check. Compare the normalized and raw residuals, the common-coordinate affine equations, and the rank of the two independent master data before and after the row. Track closure and tangency before assigning a boost sign.
+🟢 [Done] Trace the inherited combination that produces stage 6 to the lapse, shift and junction tests in the ADM action. Compare independently refined trial and test spaces on the two fixed smooth packets. [Stage-six tests](#stage-six-origin-and-independent-collar-multiplier-tests)
 
 ##### Stage-six origin and independent collar multiplier tests
 
@@ -1344,7 +1344,29 @@ Run the separate junction cases with `--junction-flux-trial radial` and `--junct
 
 On the baseline smooth packet, the average-frame raw residual is $3.58121\times10^{-13}$. The original flux-matching rows contribute $+4.95979\times10^{-13}$ and the six oriented face-charge rows contribute $-1.37840\times10^{-13}$. The shift equations contribute $-2.66287\times10^{-17}$, the energy-matching equation contributes $+8.16928\times10^{-18}$, and the kinetic kernel contributes $+3.74853\times10^{-19}$. The ancestry sum reconstructs the direct contraction within $6.51\times10^{-52}$. The inner gauge reproduces the attribution to the precision of its local raw normalization. Contracting the independent smooth master acceleration with the same parent differs from the ADM contraction by about $1.01\times10^{-39}$.
 
+The baseline even packet gives a raw residual of $7.48671\times10^{-14}$ in the average gauge, with $+1.81934\times10^{-13}$ from flux matching and $-1.07040\times10^{-13}$ from the face-charge rows. In the explicit junction refinements, the radial flux-matching term dominates the tangential one in the smooth packet. For radial trial enrichment the terms are $+1.53954\times10^{-13}$ and $+1.57590\times10^{-15}$ respectively. For tangential trial enrichment they are $+8.97769\times10^{-13}$ and $-2.13612\times10^{-16}$. The two area charge rows largely cancel in this coefficient convention. Their contributions in the tangential trial are about $-6.70483\times10^{-10}$ and $+6.70526\times10^{-10}$. Keeping both terms is important for reconstructing the much smaller total.
+
 The degree-six lapse bubble makes the norm of the shift-square cancellation defect $8.23\times10^{-16}$, compared with $5.34\times10^{-42}$ on the baseline. Its projected Hessian therefore changes the gauge test well beyond the roundoff and quadrature scale seen in the matched calculation. Stop this optional control at assembly. Use the quartic lapse spline sequences for the preservation comparison.
+
+For the quartic lapse sequence, the coarse lapse rank grows from 13 to 15 to 23. The normalized residual grows by about $1.16\times10^{-5}$ and $9.56\times10^{-5}$ relative to the baseline at the two levels, for both packets. The raw residual also increases. The smooth baseline master force has a component of norm $38.28$ normal to the lapse tangent. Its pullback by $T^\mathsf{T}$ is about $10^{-52}$, and the independently evaluated master velocity obeys the coarse lapse equations within $1.55\times10^{-40}$. These tests distinguish the scalar constraint projection from the contribution of the reconstructed primary equations to the stage-six contraction.
+
+The separate radial and tangential shift sequences leave the normalized residual unchanged to the reported digits for each packet in both gauges. For the two-subpanel shift tests, the added tensor image error is below $8\times10^{-53}$ on either face, and the norm of its contraction with the spatial action is below $2.10\times10^{-47}$. Both normalized residuals are therefore insensitive to these tested proper shift additions at fixed tensor space. The raw contraction changes with row normalization.
+
+| Multiplier test space | Smooth stage six | Even stage six |
+| --- | ---: | ---: |
+| Baseline | $1.09833514\times10^{-15}$ | $2.29612578\times10^{-16}$ |
+| Lapse, two subpanels | $1.09834790\times10^{-15}$ | $2.29615246\times10^{-16}$ |
+| Lapse, four subpanels | $1.09844010\times10^{-15}$ | $2.29634522\times10^{-16}$ |
+| Radial shift, one or two subpanels | $1.09833514\times10^{-15}$ | $2.29612578\times10^{-16}$ |
+| Tangential shift, one or two subpanels | $1.09833514\times10^{-15}$ | $2.29612578\times10^{-16}$ |
+| Junction trial, radial component | $8.59713841\times10^{-15}$ | $5.37512341\times10^{-15}$ |
+| Junction trial, mixed component | $3.32211864\times10^{-15}$ | $1.69250812\times10^{-15}$ |
+
+The radial junction trial raises the normalized residuals by factors of 7.83 and 23.41. The raw smooth residual decreases from $3.58121\times10^{-13}$ to $1.91823\times10^{-13}$, while the raw even residual increases from $7.48671\times10^{-14}$ to $1.19932\times10^{-13}$. The stage-six row norm for the average-frame smooth contraction drops from about 326 to 22.3, and the retained multiplier rank increases from 11 to 15 at stages 2 through 6. In the mixed trial the retained rank stays at 11 and the normalized residuals increase by factors of 3.02 and 7.37. The raw residuals increase too. In both trials the radial flux-matching contribution remains the larger of the two flux contributions for both packets.
+
+All nine compatible spaces were evaluated for both packets in both gauges. The initial charge preparation error is at most $4.48\times10^{-53}$. In the common coordinates, the stage-six row-space defect is at most $2.85\times10^{-43}$ and the affine offset difference is at most $3.42\times10^{-52}$. A further row is added at stage 6 in every compatible case. The two gauges reproduce the displayed normalized residuals, and the independent master acceleration reproduces the ADM contraction within $1.01\times10^{-39}$ throughout. The comparison keeps the base tensor mesh and physical collar fixed, with local enrichment in the two junction trials. The continuum behavior remains open. [Numerical checkpoint](../../experiments/checkpoints/adm-stage-six-multiplier-refinements.json)
+
+🟠 [Next] Classify the four extra retained multiplier directions of the radial junction trial in the original lapse, momentum and charge equations. Track the rank change at stage 2 and project the junction response onto the independent master displacement and momentum data. Use the resulting constraint map to design a coupled junction refinement, then compare raw and normalized residuals on the common inherited tangent before following the chain to closure.
 
 ### Relational tests for conformal structure and physical scale
 
