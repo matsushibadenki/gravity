@@ -1404,7 +1404,54 @@ The full refined stage-six row contracts with each extra direction through its p
 
 Restoring each extra direction alone gives four new rows at stage 2, with momentum residuals from $6.04\times10^{-12}$ to $2.20\times10^{-10}$. The stage-six momentum residuals are $4.90\times10^{-9}$, $2.56\times10^{-8}$, $1.27\times10^{-8}$ and $2.04\times10^{-8}$ for directions 1 through 4, respectively, to the precision shown for both packets. Both gauges reproduce the ranks and these residuals. The controls show that the four directions act through the inherited preservation equations. The larger refined displacement residual cannot be assigned to a single independently added term on the full stage-six row. [Numerical checkpoint](../../experiments/checkpoints/adm-junction-multiplier-directions.json)
 
-🟠 [Next] Derive a coupled radial junction trial whose momentum and metric variations carry their lapse and shift images in the same tensor chart. Track the weakly overlapping baseline stage-two direction along that change. Check the independent master displacement and momentum at fixed charges and flat frames before using a decrease of the stage-six displacement residual as evidence of improvement.
+##### Coupled radial junction refinement
+
+Keep the proper half-width $1/8$, the two analytic master packets, their six initial face charges and their flat endpoint frames. Keep 16 interior panels and eight coarse collar panels. Subdivide only the cell adjacent to the seam on each face into two or four pieces. Use the same four-piece Gauss partition for every trial, including the baseline and the earlier radial-only enrichment. The split in the tensor space applies to the radial coefficient and the companion tensor components. Use the resulting configuration tangent and its cotangent for the ADM kinetic form and Legendre map, so the canonical momentum has the corresponding radial resolution. The two-piece tensor-only control retains the old lapse and shift tests.
+
+In $s=r^2$, write the four tensor components in terms of regular spline coefficients $A,B,C,D$ as
+$$
+(h,b,c,d)=(sA+B+2sC+s^2D,\,(B+sC)/2,\,sA-B/2,\,B/2).
+$$
+The lapse Hessian maps a smearing $u$ into coefficient functions
+$$
+(-12u'-4su'',\,2u,\,4u',\,4u'').
+$$
+The shift gradient for tangential and radial smearings $f,g$ maps into
+$$
+(2g,\,2f,\,2f'+2g,\,4g').
+$$
+Here the primes denote $s$-derivatives. On each split cell use quartic $C^2$ lapse tests and quartic $C^1$ shift tests. Clamping $u,u',u''$ and $f,f',g,g'$ at the ends makes their tensor images proper local variations with vanishing seam jets for the smearing. All four coefficient functions of each image are representable in the piecewise quartic tensor space. Check this with the weighted tensor samples and verify the contractions of each added shift against the lapse and spatial forms. The compact master profiles and their analytic lifts vanish on the subdivided cells. There the raw metric and shift components have degree at most 12 in $r$. The largest degree in the local quadratic integrands is 26, from the $r^2$ kinetic weight. Gauss order 14 already integrates these local polynomial terms in exact arithmetic. The comparison uses order 28 on the full domain to retain the earlier control of the compact interior profiles.
+
+The weighted tensor embedding $J$ gives the common configuration coordinates before lapse restriction. If $T_0,T_f$ are the orthonormal lapse tangents, the native tensor map is $T_f^T J T_0$ on both canonical slots. A new lapse test can remove coarse directions. Restrict to the kernel of $(1-T_fT_f^T)JT_0$ to compare the inherited data and verify the canonical pairing there. Keep old explicit shifts and their conjugate momenta in order and append zero to the new slots in the embedding.
+
+In each gauge, fix the baseline stage-two direction as the left singular vector of minimum overlap from the original radial-only control. Project that same native direction onto each new stage-two increment. Report the norm surviving the lapse projection separately from the norm in the refined multiplier span. Compare the displacement and the eight weak momentum moments on the two prepared states. Also solve the inherited affine equations through stage 5 for a common state at fixed endpoints and fixed master amplitudes. On the resulting tangent, solve for all eight weak momentum moments simultaneously in both charts. Record the affine defect and evaluate both stage-six rows on the common states in addition to evaluating them on their separately prepared packets. Follow the independently reconstructed master acceleration in each chain.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_coupled_junction.py --variant paired4 --output ADM_COUPLED.json
+```
+
+The two-piece matched trial adds two lapse tests and 16 shift tests across the two faces. The four-piece trial adds ten and 40. The relative tensor image errors stay below $9\times10^{-53}$. The added shift contractions with the lapse and spatial forms stay below $3.2\times10^{-47}$ and $4.4\times10^{-45}$ in absolute norm. The kinetic-null dimension changes from 14 in the baseline and tensor-only control to 16 and 24 in the two matched trials. The resolved stage-two multiplier rank of both matched trials is 11 in both gauges, as in the baseline. The radial-only control gives 15.
+
+The table records the displacement residuals at stage 6 for the average-frame calculation at 52 digits. The inner frame reproduces the normalized values shown. The raw residual is the norm before the new preservation row is normalized and depends on the frame's row parametrization.
+
+| Junction trial | Smooth packet, raw | Even packet, raw | Smooth packet, normalized | Even packet, normalized |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | $3.58\times10^{-13}$ | $7.49\times10^{-14}$ | $1.10\times10^{-15}$ | $2.30\times10^{-16}$ |
+| Radial component only | $1.92\times10^{-13}$ | $1.20\times10^{-13}$ | $8.60\times10^{-15}$ | $5.38\times10^{-15}$ |
+| Two-piece tensor | $1.03\times10^{-14}$ | $2.17\times10^{-15}$ | $1.50\times10^{-17}$ | $3.14\times10^{-18}$ |
+| Two-piece matched | $1.03\times10^{-14}$ | $2.17\times10^{-15}$ | $1.51\times10^{-17}$ | $3.16\times10^{-18}$ |
+| Four-piece matched | $2.61\times10^{-17}$ | $5.50\times10^{-18}$ | $1.45\times10^{-20}$ | $3.06\times10^{-21}$ |
+
+The two-piece tensor-only and matched results differ by less than one percent in the normalized displacement residuals. Both raw residuals decrease by about 35 from the baseline to the two-piece matched trial and by about 395 on the next split. Both normalized residuals decrease by about 73 and then by about $10^3$. The smooth packet's normalized stage-five momentum residual decreases from $4.22\times10^{-18}$ in the baseline to $1.86\times10^{-19}$ and $6.97\times10^{-22}$ on the paired meshes. These comparisons are on one fixed interior grid and collar width.
+
+The selected baseline direction has overlap $0.05603$ in the radial-only control. The two-piece tensor-only and matched trials give $0.70750$ and $0.70753$. The four-piece matched trial gives $0.50079$ while its stage-six residual continues to decrease. The norm surviving the lapse projection exceeds $0.9999993$ on both matched trials. The resolved multiplier subspace rotates farther from the baseline anchor between the two matched trials.
+
+The minimum-norm canonical lift identifies a shift contribution of norm $0.930$ in the radial-only projection and a flux-matching contribution of approximately one in the two matched projections. This calculation resolves the projected generator in the original dressed primary equations after removing the seam-active null velocity. Each matched generator couples to the stage-six parent by less than $5\times10^{-59}$ in the average gauge. The change appears in the inherited constraint chain. All four master amplitudes remain independently accessible at fixed endpoints through stage 6. At four pieces, projection to the affine constraints changes the sampled displacement profiles by at most $8.7\times10^{-17}$ relative and the eight momentum moments by at most $1.2\times10^{-21}$ relative. The bulk canonical pairing changes by $1.41\times10^{-26}$ in absolute value. The independent master acceleration reproduces both normalized stage-six displacement contractions within $4.3\times10^{-42}$ at four pieces.
+
+Matching all eight weak momentum moments on the common inherited tangent adds six independent conditions beyond the four fixed master amplitudes. In both gauges of the four-piece trial it restores the moments to within $7.6\times10^{-36}$ while leaving the normalized stage-six displacement contractions at the values in the table. The combined inherited equations on the momentum columns retain defects of $6.85\times10^{-21}$ and $3.88\times10^{-21}$, respectively, compared with less than $1.0\times10^{-49}$ on those columns at two pieces. The displacement columns satisfy the combined equations to within $1.4\times10^{-44}$. The momentum defect concerns the common inherited comparison. The separately prepared four-piece chart still admits the four fixed master amplitudes through stage 6 at its own flat endpoints.
+
+🟠 [Next] Trace the common inherited momentum defect in the four-piece trial before extending the preservation chain. Compare its raw source and rank sensitivity on the same support and initial charges, then cross the paired junction refinements with an independent interior refinement. [Numerical checkpoint](../../experiments/checkpoints/adm-coupled-junction-refinement.json)
 
 ### Relational tests for conformal structure and physical scale
 

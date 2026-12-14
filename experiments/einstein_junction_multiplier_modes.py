@@ -122,6 +122,8 @@ class Stage:
     new_offsets: object
     raw_residual: object
     lift: object
+    multiplier_bounds: tuple
+    row_bounds: tuple
 
 
 def replay(frame, cutoff, row_cutoff, blocked=None, steps=6):
@@ -133,17 +135,18 @@ def replay(frame, cutoff, row_cutoff, blocked=None, steps=6):
     derivatives,mapping = derivative(rows),apply_flow(rows)
     stages = []
     for _ in range(steps):
-        resolved = adm.row_span(mapping.T,cutoff)[0]
+        resolved,discarded_multiplier,retained_multiplier = adm.row_span(mapping.T,cutoff)
         total = derivatives-mul(resolved.T,mul(resolved,derivatives))
         inherited = mul(total,rows.T)
         rhs = -mul(inherited,offsets)
         remainder = total-mul(inherited,rows)
-        new = adm.row_span(remainder,row_cutoff)[0]
+        new,discarded_row,retained_row = adm.row_span(remainder,row_cutoff)
         if new.rows:
             new = orthogonal_columns(project_off(rows,new.T)).T
         lift = adm.preservation_origin_lift(remainder,new,resolved) if new.rows else mp.zeros(0,rows.rows)
         values = adm.affine_offsets(remainder,new,rhs)[0]
-        stages.append(Stage(rows,offsets,mapping,resolved,new,values,mul(remainder,frame.phase)-rhs,lift))
+        stages.append(Stage(rows,offsets,mapping,resolved,new,values,mul(remainder,frame.phase)-rhs,lift,
+                            (discarded_multiplier,retained_multiplier),(discarded_row,retained_row)))
         if new.rows:
             rows,offsets = adm.stack(rows,new),adm.stack(offsets,values)
             derivatives,mapping = adm.stack(derivatives,derivative(new)),adm.stack(mapping,apply_flow(new))
@@ -336,6 +339,8 @@ def replay_report(frame, stages):
         values = mul(stage.new,frame.phase)-stage.new_offsets
         inherited = mul(stage.inherited,frame.phase)-stage.offsets
         entry = dict(stage=number, multiplier_rank=stage.resolved.rows, added=stage.new.rows,
+                     multiplier_bounds=[as_report(v) for v in stage.multiplier_bounds],
+                     row_bounds=[as_report(v) for v in stage.row_bounds],
                      raw_qp=norms(stage.raw_residual), normalized_qp=norms(values),
                      cumulative_qp=norms(adm.stack(inherited,values)))
         if number==6 and stage.new.rows:
@@ -432,11 +437,8 @@ def main():
     args.output.write_text(json.dumps(report,indent=2)+'\n')
 
 
-if __name__=='__main__':
-    main()
-
-
-def assemble_fixed_link(reference, variant, digits):
+def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_subdivisions=0,
+                        matched_tests=False):
     edges = [Fraction(r) for r in ('0','1/3','1/2','2/3','5/6','1')]
     coefficients = [float.fromhex(s) for s in reference['momentum_hex']]
     args = SimpleNamespace(
@@ -445,6 +447,8 @@ def assemble_fixed_link(reference, variant, digits):
         compare_boundary=True, smooth_initial=True, exact_smooth_lift=True, shared_smooth_lifts=True,
         analytic_momentum_lifts=True, trace_rows=False, junction_flux_trial=variant,
         shared_junction_rule=True, skip_boundary_baseline=True,
+        junction_subdivisions=subdivisions,shared_junction_subdivisions=shared_subdivisions,
+        match_junction_multipliers=matched_tests,
     )
     _,link,_ = adm.assemble_case(edges,coefficients,reference['panels'],reference['order'],digits,args,{})
     # The reference was saved at the original charge preparation precision.
@@ -452,3 +456,7 @@ def assemble_fixed_link(reference, variant, digits):
     cutoff = mp.mpf(args.primary_cutoff)
     fixed,preparation = adm.fixed_charge_link(link,link,cutoff,target,True)
     return replace(fixed,charge_levels=adm.common_charge_sums()),preparation
+
+
+if __name__=='__main__':
+    main()

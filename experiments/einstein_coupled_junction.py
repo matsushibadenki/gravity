@@ -1,0 +1,240 @@
+"""Refine the ADM junction tensor and its proper lapse and shift tests together."""
+
+import argparse
+import json
+from pathlib import Path
+
+import mpmath as mp
+
+import einstein_compact_link_precision as adm
+from einstein_junction_multiplier_modes import (
+    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, gauge_frame,
+    horizontal, increment, master_components, mode_trace, mul, norms, orthogonal_columns,
+    packet_tangency, project_off, replay, replay_report,
+)
+
+
+VARIANTS = {
+    'baseline': (None, 0, False),
+    'radial': ('radial', 0, False),
+    'tensor2': (None, 2, False),
+    'paired2': (None, 2, True),
+    'paired4': (None, 4, True),
+}
+
+
+def embed_junction(base, refined, cutoff):
+    """Embed the old tensor and explicit shift slots, then restrict the lapse tangent."""
+    old, basis, old_lapse, old_compact, _ = base.comparison_geometry
+    new, tangent, new_lapse, new_compact, _ = refined.comparison_geometry
+    if any(a.rows != b.rows for a,b in zip(old,new)):
+        raise ArithmeticError('Both tensor charts must share quadrature nodes')
+    maps = [mul(v.T,u) for u,v in zip(old,new)]
+    tensor = adm.diagonal(maps[0],mp.eye(1),maps[1],mp.eye(1))
+    lifted = mul(tensor,basis)
+    projected = mul(tangent.T,lifted)
+    discarded = lifted-mul(tangent,projected)
+    normals = adm.row_span(discarded,cutoff)[0]
+    shared = adm.complement(normals)
+    q,_,tail = edges_of_phase(base)
+    fine_q,_,fine_tail = edges_of_phase(refined)
+    if projected.cols != q or projected.rows != fine_q:
+        raise ArithmeticError('The lapse tangent and native phase dimensions disagree')
+    old_n = (base.identity.rows-tail)//2
+    new_n = (refined.identity.rows-fine_tail)//2
+    if new_n < old_n:
+        raise ArithmeticError('The inherited explicit shifts are missing')
+    shifts = mp.zeros(new_n,old_n)
+    shifts[:old_n,:] = mp.eye(old_n)
+    mapping = adm.diagonal(projected,mp.eye(6),projected,mp.eye(6),shifts,shifts)
+    dropped = mp.zeros(normals.rows,base.identity.rows-q)
+    q_rows = horizontal(normals,dropped)
+    p_rows = mp.zeros(normals.rows,base.identity.rows)
+    p_rows[:,q+6:q+6+q] = normals
+    diagnostic = dict(
+        face_embedding=[as_report(mp.norm(u-mul(v,t))) for u,v,t in zip(old,new,maps)],
+        coarse_lapse_intertwiner=as_report(mp.norm(mul(new_lapse[:old_lapse.rows,:],tensor)-old_lapse)),
+        compact_lapse_intertwiner=as_report(mp.norm(mul(new_compact,tensor)-old_compact)),
+        full_lapse_tangent_loss=as_report(mp.norm(discarded)),
+        common_tangent_loss=as_report(mp.norm(mul(discarded,shared))),
+        common_tangent_isometry=as_report(
+            mp.norm(mul(shared.T,mul(mul(projected.T,projected)-mp.eye(q),shared)))),
+        excluded_lapse_rank=normals.rows,
+        added_shift_count=new_n-old_n,
+        added_lapse_count=new_lapse.rows-old_lapse.rows,
+    )
+    canonical_normals = adm.stack(q_rows,p_rows) if normals.rows else mp.zeros(0,base.identity.rows)
+    return mapping,canonical_normals,diagnostic
+
+
+def native_increment(frame, stages, cutoff):
+    coefficients = increment(stages,cutoff)
+    velocities = mul(frame.push,mul(frame.flow,coefficients))
+    whitener = adm.whitener(mul(velocities.T,velocities))
+    return mul(velocities,whitener),mul(coefficients,whitener)
+
+
+def weak_anchor(base_axes, radial_axes, radial_map):
+    """Fix the baseline direction using the h-only comparison once per gauge."""
+    overlap = mul(mul(radial_map,base_axes).T,radial_axes)
+    values,rotation = mp.eigsy(mul(overlap,overlap.T))
+    return mul(base_axes,rotation[:,0]),[as_report(mp.sqrt(max(0,x))) for x in values]
+
+
+def track_anchor(base_axes, anchor, mapping, axes, coefficients):
+    lifted = mul(mapping,anchor)
+    overlap = mul(axes.T,lifted)
+    projection = mp.norm(overlap)
+    lift_norm = mp.norm(lifted)
+    angles = mul(mul(mapping,base_axes).T,axes)
+    principal = mp.eigsy(mul(angles,angles.T),eigvals_only=True)
+    mode = mul(coefficients,overlap)
+    return mode,dict(
+        increment_rank=axes.cols,
+        two_baseline_overlaps=[as_report(mp.sqrt(max(0,x))) for x in principal],
+        weak_anchored_overlap=as_report(projection),
+        weak_lapse_survival=as_report(lift_norm),
+        weak_conditional_overlap=as_report(projection/lift_norm) if lift_norm else None,
+    )
+
+
+def momentum_covectors(link):
+    q,p,_ = edges_of_phase(link)
+    rows = mp.zeros(link.master_momentum_rows.rows,link.identity.rows)
+    rows[:,p:p+q] = link.master_momentum_rows
+    return rows
+
+
+def common_inherited(base, fine, old, new, embed, normals, cutoff):
+    """Evaluate both new row sets on one affine stage-five tangent at fixed endpoints."""
+    mapping = mul(fine.pull,mul(embed,base.push))
+    old_native = mul(base.push,base.phase)
+    q0,p0 = master_components(base.link,old_native)
+    q_basis = orthogonal_columns(horizontal(q0[:,0],q0[:,2]))
+    p_basis = orthogonal_columns(horizontal(p0[:,1],p0[:,3]))
+    base_moments = mul(momentum_covectors(base.link),base.push)
+    position = mul(q_basis.T,mul(base.link.master_field,base.push))
+    probes = adm.stack(position,mul(p_basis.T,base_moments))
+    normal_rows = mul(normals,base.push)
+    rows = adm.stack(old.inherited,mul(new.inherited,mapping),normal_rows,
+                     base.endpoint_rows,mul(fine.endpoint_rows,mapping))
+    targets = adm.stack(old.offsets,new.offsets,mp.zeros(normals.rows,4),
+                        base.endpoint_values,fine.endpoint_values)
+    tangent = adm.row_span(rows,cutoff)[0]
+    physical_rank = adm.row_span(project_off(tangent,probes.T).T,cutoff)[0].rows
+    rows = adm.stack(rows,probes)
+    targets = adm.stack(targets,mul(probes,base.phase))
+    span = adm.row_span(rows,cutoff)[0]
+    offsets,defect = adm.affine_offsets(rows,span,targets)
+    candidate = base.phase+mul(span.T,offsets-mul(span,base.phase))
+    refined_candidate = mul(mapping,candidate)
+    q1,p1 = master_components(fine.link,mul(fine.push,refined_candidate))
+    fine_moments = mul(momentum_covectors(fine.link),mul(fine.push,mapping))
+    both_moments = adm.stack(base_moments,fine_moments)
+    target_moments = adm.stack(p0,p0)
+    remaining = target_moments-mul(both_moments,candidate)
+    moment_equations = project_off(span,both_moments.T).T
+    moment_span = adm.row_span(moment_equations,cutoff)[0]
+    moment_offsets,moment_defect = adm.affine_offsets(moment_equations,moment_span,remaining)
+    matched = candidate+mul(moment_span.T,moment_offsets)
+    refined_matched = mul(mapping,matched)
+    q2,p2 = master_components(fine.link,mul(fine.push,refined_matched))
+    return dict(
+        affine_defect=as_report(defect),
+        inherited_rank=tangent.rows,
+        accessible_master_rank=physical_rank,
+        fixed_amplitude_defect=norms(mul(probes,candidate-base.phase)),
+        displacement_shift=norms(q1-q0),
+        momentum_shift=norms(p1-p0),
+        coarse=norms(mul(old.new,candidate)-old.new_offsets),
+        refined=norms(mul(new.new,refined_candidate)-new.new_offsets),
+        all_weak_momentum=dict(
+            additional_rank=moment_span.rows, affine_defect=as_report(moment_defect),
+            equation_error=norms(mul(rows,matched)-targets),
+            amplitude_error=norms(mul(probes,matched-base.phase)),
+            displacement_shift=norms(q2-q0),momentum_shift=norms(p2-p0),
+            coarse=norms(mul(old.new,matched)-old.new_offsets),
+            refined=norms(mul(new.new,refined_matched)-new.new_offsets),
+        ),
+    )
+
+
+def prepare_gauge(link, gauge, cutoffs, *, steps=6):
+    primary,multiplier,row = (mp.mpf(cutoffs[k]) for k in ('primary','multiplier','row'))
+    frame = gauge_frame(link,gauge,primary)
+    return frame,replay(frame,multiplier,row,steps=steps)
+
+
+def compare_gauge(baseline, radial_control, refined, gauge, cutoffs, *, trace=True):
+    primary,multiplier = (mp.mpf(cutoffs[k]) for k in ('primary','multiplier'))
+    base,old = baseline
+    radial,control = radial_control
+    fine,new = refined
+    base_link,radial_link,refined_link = base.link,radial.link,fine.link
+    print(f'{gauge}: embedding both canonical slots',flush=True)
+    radial_mapping,_,_ = embed_junction(base_link,radial_link,primary)
+    mapping,normals,coordinates = embed_junction(base_link,refined_link,primary)
+    base_axes,_ = native_increment(base,old,multiplier)
+    radial_axes,_ = native_increment(radial,control,multiplier)
+    fine_axes,coefficients = native_increment(fine,new,multiplier)
+    anchor,radial_overlaps = weak_anchor(base_axes,radial_axes,radial_mapping)
+    mode,alignment = track_anchor(base_axes,anchor,mapping,fine_axes,coefficients)
+    defects = coordinates['face_embedding']+[coordinates[key] for key in (
+        'common_tangent_loss','common_tangent_isometry','coarse_lapse_intertwiner',
+        'compact_lapse_intertwiner')]
+    if max(map(mp.mpf,defects)) > primary:
+        raise ArithmeticError('The coarse tensor trial does not embed on the common lapse tangent')
+    initial_baseline = master_components(base_link,mul(base.push,base.phase))
+    initial_refined = master_components(refined_link,mul(fine.push,fine.phase))
+    initial_error = [norms(a-b) for a,b in zip(initial_baseline,initial_refined)]
+    report = dict(coordinates=coordinates,radial_anchor_overlaps=radial_overlaps,
+                  alignment=alignment,initial_master_difference=initial_error,
+                  baseline=replay_report(base,old),refined=replay_report(fine,new))
+    print(f'{gauge}: stage 6 {report["refined"][-1]} and alignment {alignment}',flush=True)
+    report['same_inherited_data'] = common_inherited(base,fine,old[-1],new[-1],mapping,normals,primary)
+    report['baseline_packet_tangency'] = packet_tangency(base,old,primary)
+    report['refined_packet_tangency'] = packet_tangency(fine,new,primary)
+    if trace and mp.norm(mode) > multiplier:
+        unit_mode = mode/mp.norm(mode)
+        report['tracked_mode'] = mode_trace(fine,new,unit_mode,multiplier,primary)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--variant',choices=VARIANTS,default='paired2')
+    parser.add_argument('--gauge',choices=GAUGES,nargs='+',default=GAUGES)
+    parser.add_argument('--order',type=int)
+    parser.add_argument('--digits',type=int,default=52)
+    parser.add_argument('--output',type=Path,required=True)
+    args = parser.parse_args()
+    reference = json.loads(REFERENCE.read_text())
+    if args.order is not None:
+        reference['order'] = args.order
+    if args.digits < 1 or reference['order'] < 1:
+        parser.error('Working precision and Gauss order must be positive')
+    with mp.workdps(args.digits):
+        models = {}
+        for name in dict.fromkeys(('baseline','radial',args.variant)):
+            variant,subdivisions,matched = VARIANTS[name]
+            models[name] = assemble_fixed_link(reference,variant,args.digits,subdivisions=subdivisions,
+                                               shared_subdivisions=4,matched_tests=matched)
+        base,radial,fine = (models[name][0] for name in ('baseline','radial',args.variant))
+        report = {}
+        cutoffs = reference['cutoffs']
+        for gauge in args.gauge:
+            print(f'{gauge}: replaying preservation conditions',flush=True)
+            baseline = prepare_gauge(base,gauge,cutoffs)
+            radial_control = prepare_gauge(radial,gauge,cutoffs,steps=6 if fine is radial else 2)
+            refined = (baseline if fine is base else radial_control if fine is radial
+                       else prepare_gauge(fine,gauge,cutoffs))
+            report[gauge] = compare_gauge(baseline,radial_control,refined,gauge,cutoffs)
+    result = {key:reference[key] for key in ('panels','boundary_panels','order','collar_half_width',
+                                            'charge_reference','cutoffs')}
+    result.update(digits=args.digits,variant=args.variant,phase_columns=PHASE_COLUMNS,
+                  junction_tests=fine.junction_test_audits,preparation=models[args.variant][1],gauges=report)
+    args.output.write_text(json.dumps(result,indent=2)+'\n')
+
+
+if __name__ == '__main__':
+    main()

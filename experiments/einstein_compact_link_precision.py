@@ -300,14 +300,46 @@ def junction_flux_columns(s, node, family):
     return columns
 
 
+def junction_cell_edges(collar_panels, subdivisions, inner):
+    """Knots in the collar cell adjacent to the sphere, including its two ends."""
+    step = (1 if inner else -1)*HALF_WIDTH/(collar_panels*subdivisions)
+    return sorted(1-i*step for i in range(subdivisions+1))
+
+
+def junction_smearings(collar_panels, subdivisions):
+    """Proper quartic lapse and vector tests on both halves of the same local mesh."""
+    edges = [junction_cell_edges(collar_panels,subdivisions,inner) for inner in (True,False)]
+    lapse_knots = [spline_knots(side,4,2) for side in edges]
+    shift_knots = [spline_knots(side,4,1) for side in edges]
+    lapse_count = 2*(len(lapse_knots[0])-11)
+    vector_count = 2*(len(shift_knots[0])-9)
+
+    def evaluate(s, *, left=False):
+        lapse = tuple(np.concatenate([jets[3:-3] for jets in pair])
+                      for pair in zip(*(spline_jet(knots,s,4,2,left=left) for knots in lapse_knots)))
+        values,derivatives = [np.concatenate([jets[2:-2] for jets in pair])
+                              for pair in zip(*(spline_jet(knots,s,4,1,left=left) for knots in shift_knots))]
+        zero = np.zeros(vector_count,dtype=object)
+        shift = tuple(np.concatenate(pair) for pair in
+                      ((values,zero),(derivatives,zero),(zero,values),(zero,derivatives)))
+        return lapse,shift
+
+    evaluate.lapse_count = lapse_count
+    evaluate.shift_count = 2*vector_count
+    return evaluate
+
+
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
                   compare_master=False, compact_lapse=False, compare_boundary=False,
                   boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
                   shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None,
-                  shared_junction_rule=False):
+                  shared_junction_rule=False, junction_subdivisions=0, shared_junction_subdivisions=0,
+                  local_tests=None):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
+    if junction_subdivisions:
+        metric_edges = sorted(set(metric_edges)|set(junction_cell_edges(boundary_panels,junction_subdivisions,inner)))
     metric_knots = spline_knots(metric_edges, 4, 0)
     base_count = 4*(len(metric_knots)-5)
     packet_start = base_count+4*bool(junction_flux_trial)
@@ -365,6 +397,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                    *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
     if junction_flux_trial or shared_junction_rule:
         cuts = sorted({*cuts,junction_node})
+    if shared_junction_subdivisions:
+        cuts = sorted(set(cuts)|set(junction_cell_edges(boundary_panels,shared_junction_subdivisions,inner)))
     if inner and smooth_initial:
         # The high analytic jets are localized near the zero-extension points.
         lower,upper = Fraction(1,4),Fraction(3,4)
@@ -404,11 +438,18 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     for r in radius:
         s = r*r
         f, df, ddf, u, du, v, dv = (np.array(list(row), dtype=object) for row in tests(s))
-        lapse_samples.append(lapse_tensor(s, f, df, ddf))
+        lapse = lapse_tensor(s, f, df, ddf)
         shift = shift_columns(s, u, du, v, dv)[:4]
         if inner:
             smooth = analytic_jets(s) if smooth_jets else None
             shift = np.c_[shift,shift_columns(s,*shift_jets(s,smooth))[:4]]
+        if local_tests is not None:
+            local_lapse,local_shift = local_tests(s)
+            lapse = np.c_[lapse,lapse_tensor(s,*local_lapse)]
+            # The common shift coordinates retain their order on both faces.
+            missing = shift_count-local_tests.shift_count-shift.shape[1]
+            shift = np.c_[shift,np.zeros((4,missing),dtype=object),shift_columns(s,*local_shift)[:4]]
+        lapse_samples.append(lapse)
         shift_samples.append(shift)
     load = matrix((sample[:4]*weight[:,:,None]).reshape(-1,chart.cols).T)
     lapse_tensor_samples = matrix(np.stack(lapse_samples,axis=1).reshape(4*len(radius),-1))
@@ -433,6 +474,19 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         boundary_tests = dict(rank=independent.rows, energy_norm=mp.nstr(mp.norm(energy),16),
                               area_trace_norm=mp.nstr(mp.norm(trace_seam),16),
                               rank_bounds=[mp.nstr(gap,16),mp.nstr(bound,16)])
+        if local_tests is not None:
+            for name,count,targets,coefficients in (
+                ('lapse',local_tests.lapse_count,lapse_tensor_samples,lapse.T),
+                ('shift',local_tests.shift_count,shift_tensor_samples,shift),
+            ):
+                local = targets[:,targets.cols-count:]
+                weighted_targets = matrix(np.asarray(local.tolist(),dtype=object)*roots[:,None])
+                represented = coefficients[:,coefficients.cols-count:]
+                error = mp.norm(weighted_targets-product(normalized,represented))/mp.norm(weighted_targets)
+                boundary_tests['junction_'+name+'_image_leak'] = mp.nstr(error,16)
+                if name == 'shift':
+                    boundary_tests['junction_shift_lapse_ward'] = mp.nstr(mp.norm(product(lapse,represented)),16)
+                    boundary_tests['junction_shift_spatial_ward'] = mp.nstr(mp.norm(product(spatial,represented)),16)
         family = getattr(tests,'collar_family',None)
         if family:
             added = tests.collar_columns
@@ -640,6 +694,7 @@ class Link:
     alternate_packet: tuple | None = None
     master_momentum_rows: object = None
     comparison_geometry: tuple | None = None
+    junction_test_audits: tuple | None = None
 
 
 def extend_lapse_span(baseline, compact, cutoff):
@@ -897,7 +952,8 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
                 master_field=master_field,
                 primary_groups=tuple((name,block.rows) for name,block in raw_groups),
                 alternate_packet=alternate,master_momentum_rows=momentum_rows,
-                comparison_geometry=comparison_geometry)
+                comparison_geometry=comparison_geometry,
+                junction_test_audits=tuple(face.boundary_tests for face in faces) if comparison_geometry else None)
 
 
 def audit_initial_momentum(link,phase,reference):
@@ -1834,7 +1890,11 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     basis = getattr(args,'collar_test_basis','spline')
     junction_flux_trial = getattr(args,'junction_flux_trial',None)
     shared_rule = getattr(args,'shared_junction_rule',False)
-    key = order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,junction_flux_trial,shared_rule
+    subdivisions = getattr(args,'junction_subdivisions',0)
+    shared_subdivisions = getattr(args,'shared_junction_subdivisions',0)
+    coupled = getattr(args,'match_junction_multipliers',False)
+    key = (order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,
+           junction_flux_trial,shared_rule,subdivisions,shared_subdivisions,coupled)
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
@@ -1843,13 +1903,17 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
         shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
                                            for degree,continuity,drop in ((5,1,2),(4,0,1)))
         shift_count += analytic_shift_count
+        local_tests = junction_smearings(boundary_panels,subdivisions) if coupled else None
+        if local_tests is not None:
+            shift_count += local_tests.shift_count
         shell_edges = [2-r for r in reversed(edges)]
         shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
                               mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary,
                               boundary_panels=boundary_panels,junction_flux_trial=junction_flux_trial,
-                              shared_junction_rule=shared_rule)
-        shell_cache[key] = nodes, weights, tests, shift_count, shell
-    nodes,weights,tests,shift_count,outer = shell_cache[key]
+                              shared_junction_rule=shared_rule,junction_subdivisions=subdivisions,
+                              shared_junction_subdivisions=shared_subdivisions,local_tests=local_tests)
+        shell_cache[key] = nodes, weights, tests, shift_count, local_tests, shell
+    nodes,weights,tests,shift_count,local_tests,outer = shell_cache[key]
     anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
     packet = compact_panel_edges(panels,getattr(args,'radial_knot_shift',Fraction(0)),anchors)
     packet_edges = sorted({*edges,*packet})
@@ -1857,7 +1921,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
                           exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts,
-                          analytic_momentum_lifts,junction_flux_trial,shared_rule)
+                          analytic_momentum_lifts,junction_flux_trial,shared_rule,subdivisions,
+                          shared_subdivisions,local_tests)
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary and not getattr(args,'skip_boundary_baseline',False):
