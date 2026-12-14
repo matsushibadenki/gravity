@@ -1498,7 +1498,7 @@ At 32 panels the paired trial retains rank four for the master displacement and 
 
 The separate 32-panel replays add a row at each of stages 7 and 8. On the paired prepared packets the normalized momentum residuals at stage 7 are $1.83\times10^{-21}$ and $3.16\times10^{-22}$. The stage-eight displacement residuals are $6.60\times10^{-20}$ and $4.01\times10^{-20}$. These are finite-prefix results on the separately prepared packets. A common endpoint-locked evolution through the later stages and terminal closure remain open.
 
-The recorded numerical values and run settings are preserved in the [checkpoint summary](../../experiments/checkpoints/adm-common-junction-momentum-summary.json). For a full report, set the output path in a persistent directory. The driver saves the results after each frame and supports the 32-panel check through stage 8 with `--panels 32 --preservation-stages 8`.
+The [checkpoint summary](../../experiments/checkpoints/adm-common-junction-momentum-summary.json) records the original run settings and principal measurements. The [regenerated checkpoint](../../experiments/checkpoints/adm-common-junction-momentum.json) contains the rank sweeps and preservation replays for five comparisons in both frames, along with the source traces for the paired 16-panel trial. For a new report, set the output path in a persistent directory. The driver saves the results after each frame and supports the 32-panel check through stage 8 with `--panels 32 --preservation-stages 8`.
 
 
 ### Relational tests for conformal structure and physical scale
