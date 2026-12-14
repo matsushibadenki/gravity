@@ -264,6 +264,7 @@ class Face:
     boundary_tests: dict | None = None
     alternate_packet: tuple | None = None
     momentum_reference: AnalyticMomentumReference | None = None
+    tensor_samples: object = None
 
 
 def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
@@ -302,14 +303,15 @@ def junction_flux_columns(s, node, family):
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
                   compare_master=False, compact_lapse=False, compare_boundary=False,
                   boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
-                  shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None):
+                  shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None,
+                  shared_junction_rule=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
     metric_knots = spline_knots(metric_edges, 4, 0)
     base_count = 4*(len(metric_knots)-5)
     packet_start = base_count+4*bool(junction_flux_trial)
-    if junction_flux_trial:
+    if junction_flux_trial or shared_junction_rule:
         orientation = 1 if inner else -1
         junction_node = 1-orientation*HALF_WIDTH/(2*boundary_panels)
         junction_squared = scalar(junction_node**2)
@@ -361,7 +363,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
 
     cuts = sorted({*metric_edges,*packet_edges,
                    *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
-    if junction_flux_trial:
+    if junction_flux_trial or shared_junction_rule:
         cuts = sorted({*cuts,junction_node})
     if inner and smooth_initial:
         # The high analytic jets are localized near the zero-extension points.
@@ -527,7 +529,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
              if compare_boundary else None)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
                 master_rates,master_error,compact_rows,master_probes,field,boundary_tests,
-                alternate_packet,momentum_reference)
+                alternate_packet,momentum_reference,normalized if shared_junction_rule else None)
 
 
 def initial_momentum_errors(pairing,moments,reference_pairing,scale,reference_moments):
@@ -637,6 +639,7 @@ class Link:
     initial_seed: object = None
     alternate_packet: tuple | None = None
     master_momentum_rows: object = None
+    comparison_geometry: tuple | None = None
 
 
 def extend_lapse_span(baseline, compact, cutoff):
@@ -880,6 +883,10 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
         master_field[:,:count] = product(diagonal(*fields),tangent)
     probes = inner.master_probes
     momentum_rows = product(probes,tangent[:probes.cols,:]) if inner.momentum_reference is not None else None
+    comparison_geometry = None
+    if (inner.compact_lapse is not None and inner.tensor_samples is not None
+            and faces[1].tensor_samples is not None):
+        comparison_geometry = (tuple(face.tensor_samples for face in faces),tangent,lapse,compact,restricted)
     return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
                 primary,frames,nq+count,phase,shear,parts,rates,packet_audit,
                 stack(*energies,*fluxes,*areas) if lapse_audit is not None or attach_seam else None,
@@ -889,7 +896,8 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
                 stack(allowed_kernel,mp.zeros(n-count,allowed_kernel.cols)) if attach_seam else None,
                 master_field=master_field,
                 primary_groups=tuple((name,block.rows) for name,block in raw_groups),
-                alternate_packet=alternate,master_momentum_rows=momentum_rows)
+                alternate_packet=alternate,master_momentum_rows=momentum_rows,
+                comparison_geometry=comparison_geometry)
 
 
 def audit_initial_momentum(link,phase,reference):
@@ -1825,7 +1833,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     test_count = int(test_count)
     basis = getattr(args,'collar_test_basis','spline')
     junction_flux_trial = getattr(args,'junction_flux_trial',None)
-    key = order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,junction_flux_trial
+    shared_rule = getattr(args,'shared_junction_rule',False)
+    key = order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,junction_flux_trial,shared_rule
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
@@ -1837,7 +1846,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
         shell_edges = [2-r for r in reversed(edges)]
         shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
                               mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary,
-                              boundary_panels=boundary_panels,junction_flux_trial=junction_flux_trial)
+                              boundary_panels=boundary_panels,junction_flux_trial=junction_flux_trial,
+                              shared_junction_rule=shared_rule)
         shell_cache[key] = nodes, weights, tests, shift_count, shell
     nodes,weights,tests,shift_count,outer = shell_cache[key]
     anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
@@ -1847,10 +1857,10 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
                           exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts,
-                          analytic_momentum_lifts,junction_flux_trial)
+                          analytic_momentum_lifts,junction_flux_trial,shared_rule)
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
-    if args.compare_boundary:
+    if args.compare_boundary and not getattr(args,'skip_boundary_baseline',False):
         baseline = assemble_link((replace(inner,compact_lapse=None,master_rates=None),outer),
                                  mp.mpf(args.primary_cutoff),attach_seam=True)
     return inner,link,baseline
@@ -1867,6 +1877,7 @@ def reference_charge_data(edges, coefficients, order, digits, args):
     reference.compare_boundary = False
     reference.collar_multiplier = None
     reference.junction_flux_trial = None
+    reference.shared_junction_rule = False
     _,link,_ = assemble_case(edges,coefficients,0,order,digits,reference,{})
     _,_,_,phase,slots,_ = prepare_phase(link,'average',mp.mpf(args.primary_cutoff))
     return phase[slots,:]
