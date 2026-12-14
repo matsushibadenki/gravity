@@ -96,3 +96,30 @@ def test_common_inherited_comparison_fixes_all_master_amplitudes_and_endpoints()
         assert mp.norm(mp.matrix(audit['refined'])-mp.matrix([0,0,1,0])) < mp.mpf('1e-36')
         assert audit['all_weak_momentum']['additional_rank'] == 0
         assert mp.mpf(audit['all_weak_momentum']['affine_defect']) < mp.mpf('1e-36')
+
+
+def test_resolving_a_joint_weak_row_keeps_master_and_endpoint_data_fixed():
+    with mp.workdps(52):
+        identity = mp.eye(18)
+        momentum = mp.eye(3)[:2,:]
+        link = SimpleNamespace(identity=identity,master_momentum_rows=momentum,charge_start=12,
+                               master_field=identity[:2,:])
+        endpoint_rows = horizontal(identity[:,3:9],identity[:,12:]).T
+        phase = horizontal(*(identity[:,i] for i in (0,9,1,10)))
+        frame = SimpleNamespace(
+            link=link,phase=phase,push=identity,pull=identity,
+            endpoint_rows=endpoint_rows,endpoint_values=mp.zeros(12,4),
+        )
+        tiny = mp.mpf('4e-16')
+        old = SimpleNamespace(inherited=identity[9:10,:],offsets=mp.matrix([[0,1,0,0]]),
+                              new=identity[11:12,:],new_offsets=mp.zeros(1,4))
+        new = SimpleNamespace(inherited=old.inherited+tiny*old.new,
+                              offsets=old.offsets+mp.matrix([[0,2*tiny,0,0]]),
+                              new=old.new,new_offsets=old.new_offsets)
+        result = common_inherited(frame,frame,old,new,identity,mp.zeros(0,18),mp.mpf('1e-10'))
+        matched = result['all_weak_momentum']
+        assert matched['joint_rank']['resolved'] == matched['joint_rank']['initial']+1
+        assert mp.mpf(matched['joint_rank']['initial_equation_error'][1]) > tiny
+        assert max(map(mp.mpf,matched['equation_error'])) < mp.mpf('1e-42')
+        assert max(map(mp.mpf,matched['moment_equation_error'])) < mp.mpf('1e-45')
+        assert abs(mp.mpf(matched['coarse'][1])-2) < mp.mpf('1e-20')

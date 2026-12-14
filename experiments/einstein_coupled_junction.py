@@ -18,6 +18,7 @@ VARIANTS = {
     'baseline': (None, 0, False),
     'radial': ('radial', 0, False),
     'tensor2': (None, 2, False),
+    'tensor4': (None, 4, False),
     'paired2': (None, 2, True),
     'paired4': (None, 4, True),
 }
@@ -105,6 +106,28 @@ def momentum_covectors(link):
     return rows
 
 
+def fit_affine_rows(equations, targets, span, seed):
+    """Correct a prepared packet in the resolved row space."""
+    remaining = targets-mul(equations,seed)
+    offsets,_ = adm.affine_offsets(equations,span,remaining)
+    correction = mul(span.T,offsets)
+    return seed+correction,mul(equations,correction)-remaining
+
+
+def extend_joint_span(span, equations, cutoff):
+    """Resolve weak rows in the quotient of the strong right and left spaces."""
+    remainder = project_off(span,equations.T).T
+    columns = mul(equations,span.T)
+    scales = mp.diag([1/mp.norm(columns[:,i]) for i in range(columns.cols)])
+    image = orthogonal_columns(mul(columns,scales)).T
+    quotient = project_off(image,remainder)
+    weak,discarded,retained = adm.row_span(quotient,cutoff)
+    if weak.rows:
+        weak = orthogonal_columns(project_off(span,weak.T)).T
+        span = adm.stack(span,weak)
+    return span,(discarded,retained)
+
+
 def common_inherited(base, fine, old, new, embed, normals, cutoff):
     """Evaluate both new row sets on one affine stage-five tangent at fixed endpoints."""
     mapping = mul(fine.pull,mul(embed,base.push))
@@ -115,11 +138,16 @@ def common_inherited(base, fine, old, new, embed, normals, cutoff):
     base_moments = mul(momentum_covectors(base.link),base.push)
     position = mul(q_basis.T,mul(base.link.master_field,base.push))
     probes = adm.stack(position,mul(p_basis.T,base_moments))
+    fine_moments = mul(momentum_covectors(fine.link),mul(fine.push,mapping))
+    both_moments = adm.stack(base_moments,fine_moments)
+    targets_moments = adm.stack(p0,p0)
     normal_rows = mul(normals,base.push)
-    rows = adm.stack(old.inherited,mul(new.inherited,mapping),normal_rows,
-                     base.endpoint_rows,mul(fine.endpoint_rows,mapping))
-    targets = adm.stack(old.offsets,new.offsets,mp.zeros(normals.rows,4),
-                        base.endpoint_values,fine.endpoint_values)
+    inherited = adm.stack(old.inherited,mul(new.inherited,mapping))
+    inherited_targets = adm.stack(old.offsets,new.offsets)
+    endpoints = adm.stack(normal_rows,base.endpoint_rows,mul(fine.endpoint_rows,mapping))
+    endpoint_targets = adm.stack(mp.zeros(normals.rows,4),base.endpoint_values,fine.endpoint_values)
+    rows = adm.stack(inherited,endpoints)
+    targets = adm.stack(inherited_targets,endpoint_targets)
     tangent = adm.row_span(rows,cutoff)[0]
     physical_rank = adm.row_span(project_off(tangent,probes.T).T,cutoff)[0].rows
     rows = adm.stack(rows,probes)
@@ -129,14 +157,23 @@ def common_inherited(base, fine, old, new, embed, normals, cutoff):
     candidate = base.phase+mul(span.T,offsets-mul(span,base.phase))
     refined_candidate = mul(mapping,candidate)
     q1,p1 = master_components(fine.link,mul(fine.push,refined_candidate))
-    fine_moments = mul(momentum_covectors(fine.link),mul(fine.push,mapping))
-    both_moments = adm.stack(base_moments,fine_moments)
-    target_moments = adm.stack(p0,p0)
-    remaining = target_moments-mul(both_moments,candidate)
     moment_equations = project_off(span,both_moments.T).T
     moment_span = adm.row_span(moment_equations,cutoff)[0]
-    moment_offsets,moment_defect = adm.affine_offsets(moment_equations,moment_span,remaining)
-    matched = candidate+mul(moment_span.T,moment_offsets)
+    locked_rows = adm.stack(endpoints,probes,both_moments)
+    locked_targets = adm.stack(endpoint_targets,mul(probes,base.phase),targets_moments)
+    locked = adm.row_span(locked_rows,cutoff)[0]
+    anchored,anchor_error = fit_affine_rows(locked_rows,locked_targets,locked,candidate)
+    joint_rows = project_off(locked,inherited.T).T
+    joint_span,discarded,retained = adm.row_span(joint_rows,cutoff)
+    coarse_rank = locked.rows+joint_span.rows
+    coarse_fit,_ = fit_affine_rows(inherited,inherited_targets,joint_span,anchored)
+    joint_cutoff = max(min(cutoff,mp.mpf('1e-18')),
+                       mp.eps**mp.mpf('.6')*max(1,mp.norm(joint_rows)))
+    if discarded >= joint_cutoff and joint_cutoff < cutoff:
+        joint_span,(discarded,retained) = extend_joint_span(joint_span,joint_rows,joint_cutoff)
+    # Reapply the static projection before fitting so weak directions cannot move the endpoints.
+    joint_span = orthogonal_columns(project_off(locked,joint_span.T)).T
+    matched,_ = fit_affine_rows(inherited,inherited_targets,joint_span,anchored)
     refined_matched = mul(mapping,matched)
     q2,p2 = master_components(fine.link,mul(fine.push,refined_matched))
     return dict(
@@ -149,8 +186,14 @@ def common_inherited(base, fine, old, new, embed, normals, cutoff):
         coarse=norms(mul(old.new,candidate)-old.new_offsets),
         refined=norms(mul(new.new,refined_candidate)-new.new_offsets),
         all_weak_momentum=dict(
-            additional_rank=moment_span.rows, affine_defect=as_report(moment_defect),
+            additional_rank=moment_span.rows, affine_defect=as_report(mp.norm(anchor_error)),
+            joint_rank=dict(initial=coarse_rank,resolved=locked.rows+joint_span.rows,
+                            cutoff=as_report(joint_cutoff),
+                            bounds=[as_report(discarded),as_report(retained)],
+                            correction=norms(matched-coarse_fit),
+                            initial_equation_error=norms(mul(rows,coarse_fit)-targets)),
             equation_error=norms(mul(rows,matched)-targets),
+            moment_equation_error=norms(mul(both_moments,matched)-targets_moments),
             amplitude_error=norms(mul(probes,matched-base.phase)),
             displacement_shift=norms(q2-q0),momentum_shift=norms(p2-p0),
             coarse=norms(mul(old.new,matched)-old.new_offsets),
@@ -204,15 +247,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--variant',choices=VARIANTS,default='paired2')
     parser.add_argument('--gauge',choices=GAUGES,nargs='+',default=GAUGES)
+    parser.add_argument('--panels',type=int)
     parser.add_argument('--order',type=int)
     parser.add_argument('--digits',type=int,default=52)
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     reference = json.loads(REFERENCE.read_text())
+    if args.panels is not None:
+        reference['panels'] = args.panels
     if args.order is not None:
         reference['order'] = args.order
-    if args.digits < 1 or reference['order'] < 1:
-        parser.error('Working precision and Gauss order must be positive')
+    if min(args.digits,reference['order'],reference['panels']) < 1:
+        parser.error('Interior panels, working precision and Gauss order must be positive')
     with mp.workdps(args.digits):
         models = {}
         for name in dict.fromkeys(('baseline','radial',args.variant)):

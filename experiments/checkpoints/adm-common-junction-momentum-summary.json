@@ -1,0 +1,275 @@
+{
+  "record_type": "verified_run_summary",
+  "provenance": "Transcribed from the recorded console measurements and research notes after the temporary run files were lost. Values are selected observations from the original run.",
+  "setup": {
+    "reference_checkpoint": "adm-coupled-junction-refinement.json",
+    "interior_panels": [
+      16,
+      32
+    ],
+    "boundary_panels": 8,
+    "gauss_order": 28,
+    "working_decimal_digits": 52,
+    "collar_half_width": "1/8",
+    "junction_cell_width_per_face": "1/64",
+    "junction_subdivisions": 4,
+    "initial_face_charges": {
+      "order": 20,
+      "digits": 52,
+      "levels": [
+        [
+          "0.0",
+          "-6.382897350649208538916955284269672883220850922592481e-56"
+        ],
+        [
+          "0.0",
+          "0.0005396976345501951695328344394567134992150950232441607"
+        ],
+        [
+          "0.0",
+          "1.576612766346226651523299118094128607253784749203285e-57"
+        ],
+        [
+          "0.0",
+          "6.384365274798129998159975556000369536923646019690121e-56"
+        ],
+        [
+          "0.0",
+          "-0.0005396976345501951695328344394567134992150950232441617"
+        ],
+        [
+          "0.0",
+          "5.303525236556641381852400396938874279978122047463364e-57"
+        ]
+      ]
+    },
+    "individual_replay_cutoffs": {
+      "chart": "1e-10",
+      "primary": "1e-10",
+      "row": "1e-6",
+      "multiplier": "1e-12"
+    },
+    "joint_rank_cutoffs": [
+      "1e-10",
+      "1e-12",
+      "1e-14",
+      "1e-16",
+      "1e-18"
+    ],
+    "packet_order": [
+      "smooth",
+      "even"
+    ],
+    "phase_columns": [
+      "smooth_q",
+      "smooth_p",
+      "even_q",
+      "even_p"
+    ]
+  },
+  "joint_affine_fit_through_stage_five": {
+    "paired4_16": {
+      "ranks_at_joint_cutoffs": [
+        211,
+        211,
+        211,
+        212,
+        212
+      ],
+      "ordered_rank_with_static_data_imposed_first_at_1e-10": 212,
+      "average": {
+        "momentum_residual_at_1e-10": [
+          "6.847818216365360e-21",
+          "3.879154653046430e-21"
+        ],
+        "momentum_residual_at_1e-16": [
+          "1.371595150230521e-48",
+          "6.989138925293713e-49"
+        ],
+        "endpoint_locked_new_singular_scale": "7.263704530378212e-16",
+        "endpoint_locked_phase_correction_norm": [
+          "9.427445992263468e-6",
+          "5.340463171150506e-6"
+        ],
+        "endpoint_locked_momentum_residual": [
+          "1.371595150232315e-48",
+          "6.989138925347391e-49"
+        ],
+        "endpoint_locked_weak_moment_error": [
+          "1.180900064962134e-55",
+          "1.517070301806351e-55"
+        ]
+      },
+      "inner": {
+        "momentum_residual_at_1e-10": [
+          "6.847818216373576e-21",
+          "3.879154653051084e-21"
+        ],
+        "momentum_residual_at_1e-16": [
+          "1.371595506657408e-48",
+          "6.989187198521462e-49"
+        ],
+        "endpoint_locked_rank": 212,
+        "endpoint_locked_new_singular_scale": "7.263704530378212e-16",
+        "endpoint_locked_phase_correction_norm": [
+          "9.427445992263468e-6",
+          "5.340463171150506e-6"
+        ]
+      }
+    },
+    "paired4_32": {
+      "ranks_at_joint_cutoffs": [
+        211,
+        211,
+        211,
+        212,
+        212
+      ],
+      "average": {
+        "momentum_residual_at_1e-10": [
+          "1.803324919014795e-21",
+          "4.070045494643433e-21"
+        ],
+        "momentum_residual_at_1e-16": [
+          "3.406990436236550e-50",
+          "8.806731245185461e-51"
+        ],
+        "new_singular_scale": "6.933587090936885e-16",
+        "ordered_rank_with_static_data_imposed_first_at_1e-10": 212
+      },
+      "inner": {
+        "momentum_residual_at_1e-10": [
+          "1.803324919016958e-21",
+          "4.070045494648316e-21"
+        ],
+        "momentum_residual_at_1e-16": [
+          "3.406288640292069e-50",
+          "8.797687422532036e-51"
+        ]
+      }
+    },
+    "tensor4_16": {
+      "ranks_at_joint_cutoffs": [
+        174,
+        174,
+        174,
+        174,
+        174
+      ],
+      "average_momentum_residual": [
+        "6.058181259490349e-51",
+        "8.721448844333289e-52"
+      ],
+      "inner_momentum_residual": [
+        "6.057501107922105e-51",
+        "8.727820609897766e-52"
+      ]
+    },
+    "tensor4_32": {
+      "ranks_at_joint_cutoffs": [
+        174,
+        174,
+        174,
+        174,
+        174
+      ],
+      "average_momentum_residual": [
+        "2.632143845383770e-51",
+        "1.111442753270397e-50"
+      ],
+      "inner_momentum_residual": [
+        "2.634210641683990e-51",
+        "1.111498727032113e-50"
+      ]
+    },
+    "paired2_16_control": {
+      "ranks_at_joint_cutoffs": [
+        194,
+        194,
+        194,
+        194,
+        194
+      ],
+      "average_momentum_residual": [
+        "6.272790617160255e-50",
+        "9.954208860888381e-50"
+      ],
+      "inner_momentum_residual": [
+        "6.272812784681301e-50",
+        "9.954425156172633e-50"
+      ]
+    }
+  },
+  "primary_source_paired4_16_at_1e-10": {
+    "average_common_lapse_signed_witness_contraction": [
+      "6.847818216365385e-21",
+      "3.879154653046430e-21"
+    ],
+    "average_smooth_coarse_primary_residual_norm": "3.062834935017788e-21",
+    "average_smooth_refined_primary_residual_norm": "6.124676030860897e-21",
+    "refined_smooth_momentum_contribution": {
+      "average": {
+        "face_charges": "1.103169991645292e-20",
+        "flux_matching": "-5.553800927640082e-21"
+      },
+      "inner": {
+        "face_charges": "1.103169991649262e-20",
+        "flux_matching": "-5.553800927660072e-21"
+      }
+    },
+    "refined_primary_covector_reconstruction_error": {
+      "average": "2.420646116679532e-43",
+      "inner": "2.614726153695158e-43"
+    }
+  },
+  "stage_six_normalized_displacement": {
+    "baseline_16": [
+      "1.098335137269130e-15",
+      "2.296125783601937e-16"
+    ],
+    "tensor4_16": [
+      "1.438932643708167e-20",
+      "3.031830593299170e-21"
+    ],
+    "paired4_16": [
+      "1.452472755329670e-20",
+      "3.060359603903145e-21"
+    ],
+    "baseline_32": [
+      "2.668341256822505e-15",
+      "1.631035486591926e-15"
+    ],
+    "tensor4_32": [
+      "3.483469925723761e-20",
+      "2.129229966613252e-20"
+    ],
+    "paired4_32": [
+      "3.516248763837211e-20",
+      "2.149265645367510e-20"
+    ]
+  },
+  "paired4_32_prepared_packets": {
+    "stage_six_accessible_master_rank": 4,
+    "average_stage_six_displacement_relative_correction": [
+      "2.092567103245569e-16",
+      "1.387105722287320e-16"
+    ],
+    "average_stage_six_momentum_relative_correction": [
+      "2.436524864859285e-22",
+      "4.599410160388238e-49"
+    ],
+    "average_stage_six_bulk_pairing_change": "4.310898788482912e-26",
+    "new_rows_at_stages_seven_and_eight": [
+      1,
+      1
+    ],
+    "stage_seven_normalized_momentum": [
+      "1.826354183251176e-21",
+      "3.159561129466137e-22"
+    ],
+    "stage_eight_normalized_displacement": [
+      "6.598281765553507e-20",
+      "4.008367450258583e-20"
+    ]
+  }
+}

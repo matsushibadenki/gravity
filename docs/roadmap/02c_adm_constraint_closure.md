@@ -1451,7 +1451,55 @@ The minimum-norm canonical lift identifies a shift contribution of norm $0.930$ 
 
 Matching all eight weak momentum moments on the common inherited tangent adds six independent conditions beyond the four fixed master amplitudes. In both gauges of the four-piece trial it restores the moments to within $7.6\times10^{-36}$ while leaving the normalized stage-six displacement contractions at the values in the table. The combined inherited equations on the momentum columns retain defects of $6.85\times10^{-21}$ and $3.88\times10^{-21}$, respectively, compared with less than $1.0\times10^{-49}$ on those columns at two pieces. The displacement columns satisfy the combined equations to within $1.4\times10^{-44}$. The momentum defect concerns the common inherited comparison. The separately prepared four-piece chart still admits the four fixed master amplitudes through stage 6 at its own flat endpoints.
 
-🟠 [Next] Trace the common inherited momentum defect in the four-piece trial before extending the preservation chain. Compare its raw source and rank sensitivity on the same support and initial charges, then cross the paired junction refinements with an independent interior refinement. [Numerical checkpoint](../../experiments/checkpoints/adm-coupled-junction-refinement.json)
+The common inherited momentum defect is investigated below. [Numerical checkpoint](../../experiments/checkpoints/adm-coupled-junction-refinement.json)
+
+##### Rank and source of the common momentum defect
+
+Map the coarse and refined preservation rows to the same native phase coordinates in each frame. Include the common lapse normals, both endpoint equations, the two sampled master displacement amplitudes and all eight weak master momentum moments in both charts. Use the previous analytic packets and the same six initial charges. Denote the stacked equations through stage 5 by $A x=b$ and use the prepared packet $x_0$ as the reference. Fit $A\delta x=b-Ax_0$ so the compatibility check uses the original affine equations before any rescaling of their right sides.
+
+Keep the multiplier and preservation thresholds fixed in the separate ADM replays. Sweep only the rank threshold of the joint affine solve. For an active orthonormal right basis $V$, determine its left image from $AV$. Project off both the active right basis and the left image before testing rank at a lower threshold. This determines weak independent directions on the quotient after elimination of the resolved columns. An orthogonal residual $r=A\delta x-(b-Ax_0)$ gives a candidate left witness $r/\|r\|$. Check its contraction with the full $A$ and with each group of the original affine sources. A defect that can be reduced by retaining weak directions requires a rank explanation. A source contraction in a certified left null direction gives an incompatibility on the declared common chart.
+
+The common-state fit first imposes the lapse normals, endpoint data, master displacement amplitudes and weak momentum moments. It then fits the inherited equations on their tangent, starting at $10^{-10}$ and resolving the weak quotient at $10^{-18}$ subject to a working-precision floor. The retained rows are projected back to the static tangent before applying the correction. The output records the joint ranks and the residual before and after the additional directions are resolved.
+
+As a separate check, hold the endpoint and master rows fixed first and add the two sets of preservation rows in order. This locates the first newly imposed block with a defect without trading it against the endpoint or moment rows. Cross the fixed-width four-piece tensor and paired tests at 16 and 32 interior panels. The four-piece local support is the same proper interval of width $1/64$ per face throughout the comparison.
+
+At 16 interior panels the four-piece joint rank changes from 211 to 212 between $10^{-14}$ and $10^{-16}$ in both frames. The additional singular scale after eliminating the strong directions is $7.2637\times10^{-16}$. The motion of the two prepared momentum columns required by the corrected endpoint-fixed fit has norms $9.43\times10^{-6}$ and $5.34\times10^{-6}$ in the phase chart. The inherited momentum residuals drop from $6.85\times10^{-21}$ and $3.88\times10^{-21}$ to $1.37\times10^{-48}$ and $6.99\times10^{-49}$. The stage-six displacement residuals retain the values in the paired-refinement table with all eight weak master momentum moments held fixed.
+
+At the original cutoff the residual covector is supported chiefly on the coarse and refined primary blocks. In the smooth momentum column their residual norms are $3.06\times10^{-21}$ and $6.12\times10^{-21}$. The common lapse normals supply essentially the full signed source contraction in both momentum columns. This identifies the common-lapse condition as the source driving the weak combination of primary rows. With the fixed data imposed first, the ordered solve reaches rank 212 at $10^{-10}$ on its projected blocks and resolves both momentum columns with all preservation rows through stage 5.
+
+Lift this residual covector to the original dressed primary equations using the minimum-norm coefficient map for each face pair. In both frames its coarse primary covector receives face-charge and flux-matching contributions of norm $0.938$ and $0.519$. The refined contributions are $0.938$ and $0.519$ to the same precision. The two groups partly cancel in the signed momentum contraction. For the smooth column on the refined side, the contributions are $1.10\times10^{-20}$ and $-5.55\times10^{-21}$. The shift covector is smaller, with norm $0.0410$. The group norms refer to this specified lift of the common residual covector.
+
+The prepared packet also supplies a separate check of the original stage-five ADM equation. Its signed normalized contraction in the smooth momentum column has magnitude $4.2161\times10^{-18}$ for the baseline and $6.9692\times10^{-22}$ for the paired four-piece trial. The independently projected master derivative reproduces the smooth values in both frames. The pullback through the earlier preservation rows has its largest terms in the oriented corner-area charges, followed by radial flux matching. These terms nearly cancel. The even packet's small stage-five signal is sensitive to the cancellation in this decomposition.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_momentum.py --variant paired4 \
+  --trace-primary --trace-stage 5 --output ADM_COMMON_MOMENTUM.json
+```
+
+##### Fixed-width comparison at 16 and 32 interior panels
+
+The four-piece tensor-only and matched trials use identical tensor knots. The tensor-only trial retains the inherited lapse and shift spaces. The table gives normalized stage-six displacement residuals from the prepared packets at Gauss order 28 and 52 decimal digits. Both frames reproduce the values shown.
+
+| Interior panels | Junction trial | Smooth packet | Even packet |
+| ---: | --- | ---: | ---: |
+| 16 | Baseline | $1.10\times10^{-15}$ | $2.30\times10^{-16}$ |
+| 16 | Four-piece tensor | $1.44\times10^{-20}$ | $3.03\times10^{-21}$ |
+| 16 | Four-piece matched | $1.45\times10^{-20}$ | $3.06\times10^{-21}$ |
+| 32 | Baseline | $2.67\times10^{-15}$ | $1.63\times10^{-15}$ |
+| 32 | Four-piece tensor | $3.48\times10^{-20}$ | $2.13\times10^{-20}$ |
+| 32 | Four-piece matched | $3.52\times10^{-20}$ | $2.15\times10^{-20}$ |
+
+On the 32-panel interior, the matched junction reduces each normalized displacement residual by about $7.6\times10^4$ relative to that grid's baseline. The raw residuals before row normalization also decrease by about $1.4\times10^4$. At either interior resolution, the tensor-only trial reproduces the matched stage-six result within one percent. Going from 16 to 32 interior panels raises the matched residuals by factors of 2.42 and 7.02, with almost the same factors in the tensor-only trials. The local four-piece tensor space reduces the residual on both grids, while the residual still changes with interior resolution.
+
+The 32-panel paired trial repeats the joint rank change from 211 to 212 in both frames, with an additional singular scale of $6.934\times10^{-16}$. The two momentum defects decrease from $1.80\times10^{-21}$ and $4.07\times10^{-21}$ to $3.41\times10^{-50}$ and $8.81\times10^{-51}$ in the average frame, with the same scale of decrease in the inner frame. The ordered solve with the fixed data imposed first reaches the same rank at $10^{-10}$. The tensor-only controls at both resolutions have stable joint rank 174 and momentum residuals below $1.2\times10^{-50}$ over the same threshold sweep. The common rank issue accompanies the matched lapse restriction, and the reduction of the stage-six displacement residual is already present in the tensor trial.
+
+At 32 panels the paired trial retains rank four for the master displacement and momentum amplitudes at fixed endpoints through stage 6. Projecting the separate prepared packets to the affine constraints changes the displacement profiles and weak momentum moments by at most $2.10\times10^{-16}$ and $2.44\times10^{-22}$ relative. The bulk canonical pairing changes by $4.31\times10^{-26}$ in absolute norm. The independent master acceleration reproduces the 32-panel paired stage-six contractions in both frames to within $6.1\times10^{-43}$.
+
+The separate 32-panel replays add a row at each of stages 7 and 8. On the paired prepared packets the normalized momentum residuals at stage 7 are $1.83\times10^{-21}$ and $3.16\times10^{-22}$. The stage-eight displacement residuals are $6.60\times10^{-20}$ and $4.01\times10^{-20}$. These are finite-prefix results on the separately prepared packets. A common endpoint-locked evolution through the later stages and terminal closure remain open.
+
+The recorded numerical values and run settings are preserved in the [checkpoint summary](../../experiments/checkpoints/adm-common-junction-momentum-summary.json). For a full report, set the output path in a persistent directory. The driver saves the results after each frame and supports the 32-panel check through stage 8 with `--panels 32 --preservation-stages 8`.
+
 
 ### Relational tests for conformal structure and physical scale
 
