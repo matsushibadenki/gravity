@@ -392,9 +392,11 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             shift = np.c_[shift,shift_columns(s,*shift_jets(s,smooth))[:4]]
         shift_samples.append(shift)
     load = matrix((sample[:4]*weight[:,:,None]).reshape(-1,chart.cols).T)
-    lapse = product(load, matrix(np.stack(lapse_samples,axis=1).reshape(4*len(radius),-1))).T
+    lapse_tensor_samples = matrix(np.stack(lapse_samples,axis=1).reshape(4*len(radius),-1))
+    shift_tensor_samples = matrix(np.stack(shift_samples,axis=1).reshape(4*len(radius),-1))
+    lapse = product(load,lapse_tensor_samples).T
     shift = mp.zeros(chart.cols, shift_count)
-    shift[:, :shift_samples[0].shape[1]] = product(load,matrix(np.stack(shift_samples,axis=1).reshape(4*len(radius),-1)))
+    shift[:, :shift_samples[0].shape[1]] = product(load,shift_tensor_samples)
     if inner:
         proper = shift[:, tests.shift_count:]
         print(f"proper shift Ward lapse/spatial={mp.nstr(mp.norm(product(lapse,proper)),8)}/"
@@ -412,6 +414,17 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         boundary_tests = dict(rank=independent.rows, energy_norm=mp.nstr(mp.norm(energy),16),
                               area_trace_norm=mp.nstr(mp.norm(trace_seam),16),
                               rank_bounds=[mp.nstr(gap,16),mp.nstr(bound,16)])
+        family = getattr(tests,'collar_family',None)
+        if family:
+            added = tests.collar_columns
+            targets,coefficients = ((lapse_tensor_samples[:,added],lapse.T[:,added]) if family == 'lapse'
+                                    else (shift_tensor_samples[:,added],shift[:,added]))
+            weighted_targets = matrix(np.asarray(targets.tolist(),dtype=object)*roots[:,None])
+            leakage = mp.norm(weighted_targets-product(normalized,coefficients))/mp.norm(weighted_targets)
+            boundary_tests['added_tensor_image_leak'] = mp.nstr(leakage,16)
+            if family != 'lapse':
+                boundary_tests['added_shift_lapse_ward'] = mp.nstr(mp.norm(product(lapse,coefficients)),16)
+                boundary_tests['added_shift_spatial_ward'] = mp.nstr(mp.norm(product(spatial,coefficients)),16)
         print(f"{'inner' if inner else 'outer'} collar energy/area tests={boundary_tests}",flush=True)
 
     displacement, momentum = mp.zeros(chart.cols,1), mp.zeros(chart.cols,1)
@@ -822,6 +835,15 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
                 reference_lapse = master_rates['spline_adm'][:,1]-master_rates['spline'][:,1]
                 reduced_lapse = rates['spline_adm'][p_slots,1]-rates['spline'][p_slots,1]
                 audit['reference_lapse_leak_after'] = mp.norm(reduced_lapse)/mp.norm(reference_lapse)
+                explicit = stack(master_rates['smooth'],mp.zeros(tangent.rows-faces[0].mass.rows,2))
+                native_velocity = explicit[:,0:1]
+                native_force = explicit[:,1:2]
+                lifted_force = product(tangent,rates['smooth'][p_slots,1:2])
+                projected_out = native_force-lifted_force
+                audit['master_coarse_lapse_velocity'] = mp.norm(product(lapse,native_velocity))
+                audit['master_compact_lapse_velocity'] = mp.norm(product(compact,native_velocity))
+                audit['master_normal_force'] = mp.norm(projected_out)
+                audit['master_normal_force_pullback'] = mp.norm(product(tangent.T,projected_out))
         return phase,rates,audit
 
     inner = faces[0]
@@ -1113,6 +1135,44 @@ def preservation_origin_lift(remainder, new, resolved):
     transform = product(remainder,new.T)
     lift = product(inverse(product(transform.T,transform)),transform.T)
     return lift-product(product(lift,resolved.T),resolved)
+
+
+def stage6_primary_trace(parent_coeff, stages, equations, groups, primary, drift, state,
+                         offsets, master):
+    """Expand the signed stage-six parent through all earlier preservation steps."""
+    transform = product(equations,primary.T)
+    pullback = product(inverse(product(transform.T,transform)),transform.T)
+    span_defect = mp.norm(product(pullback,equations)-primary)
+    stringify = lambda x: mp.nstr(x,16)
+    by_origin = mp.zeros(len(groups),2)
+
+    def descend(coeff, values, levels):
+        if levels:
+            previous,lift = levels[-1]
+            stop = previous.rows
+            descend(coeff[:,:stop],values,levels[:-1])
+            tangent = values-product(previous.T,product(previous,values))
+            descend(product(coeff[:,stop:],lift),product(drift,tangent),levels[:-1])
+            return
+        raw_coeff = product(coeff,pullback)
+        values = product(equations,values)
+        start = 0
+        for i,(_,size) in enumerate(groups):
+            end = start+size
+            by_origin[i:i+1,:] += product(raw_coeff[:,start:end],values[start:end,:])
+            start = end
+
+    rows = stack(stages[-1][0],stages[-1][2]) if stages else primary
+    projected = state-product(rows.T,product(rows,state)-offsets)
+    inputs = stack(product(drift,projected).T,master.T).T
+    descend(parent_coeff,inputs,[(rows,lift) for rows,_,_,lift in stages])
+    expected = product(product(parent_coeff,rows),inputs)
+    rebuilt = mp.matrix([[mp.fsum(by_origin[:,i]) for i in range(2)]])
+    return dict(groups={name:{'adm':stringify(by_origin[i,0]),'master':stringify(by_origin[i,1])}
+                        for i,(name,_) in enumerate(groups)},
+                signed_adm=stringify(expected[0]), signed_master=stringify(expected[1]),
+                reconstruction=stringify(mp.norm(rebuilt-expected)),
+                primary_span_defect=stringify(span_defect))
 
 
 def trace_stage3_origin(parent, drift, stage3, history, state_parts, equations, groups, drift_parts):
@@ -1439,7 +1499,7 @@ def common_charge_comparison(link, histories, affine_histories, cutoff):
 
 def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diagnose_weak=False,
                  affine_history=None, max_stage=8, charge_probe=None, trace_boost=False,
-                 momentum_reference=None, track_boost=False):
+                 momentum_reference=None, track_boost=False, stage6_origin=False):
     push,pull,rows,phase,slots,charge_completion = prepare_phase(link,name,primary_cutoff)
     fixed = link.fixed_phase is not None
     if fixed:
@@ -1468,7 +1528,7 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
     diagnostics, traces = [], {}
     origin_history = []
     trace_origin = link.initial_seed is not None and bool(link.drift_parts)
-    if trace_origin:
+    if trace_origin or stage6_origin:
         frame = (link.frames[:3,:]+link.frames[3:,:])/2 if name == 'average' else link.frames[:3,:]
         primary_equations = stack(product(stack(link.dressed_primary,frame),push),charge_rows)
         primary_groups = (*link.primary_groups,('frame_gauge',frame.rows),('charge_sums',charge_rows.rows))
@@ -1532,15 +1592,16 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
         if new.rows:
             new -= product(product(new,rows.T),rows)
             new = product(whitener(product(new,new.T)).T,new)
-            if trace_origin and stage <= 3:
+            if (trace_origin and stage <= 3) or (stage6_origin and stage < 6):
                 origin_history.append((rows,offsets,new,preservation_origin_lift(remainder,new,resolved)))
             if stage in (5,6):
                 component, rate_component = (1,0) if stage == 5 else (0,1)
                 state = phase[:,component:component+1]
-                if link.drift_parts:
+                if link.drift_parts or (stage6_origin and stage == 6 and new.rows > 1):
+                    drift_parts = link.drift_parts or (('adm_total',link.hamiltonian_drift),)
                     trace, traces[stage] = trace_preservation_row(
                         rows,histories,resolved,remainder,new,derivative,state,
-                        flow,link.drift_parts,push,pull,offsets[:,component:component+1] if fixed else None)
+                        flow,drift_parts,push,pull,offsets[:,component:component+1] if fixed else None)
                 if references and (trace is not None or new.rows == 1):
                     if trace is not None:
                         parent = product(traces[stage]['parent'],push)
@@ -1550,6 +1611,11 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
                     rates = {name:target[:,rate_component:rate_component+1] for name,target in references.items()}
                     comparison = compare_master_rates(parent,raw,rows,histories[0],state,rates,drift,flow,
                                                       offsets[:,component:component+1] if fixed else None)
+                    if stage6_origin and stage == 6:
+                        parent_coeff = product(parent,rows.T)
+                        comparison['primary_origin'] = stage6_primary_trace(
+                            parent_coeff,origin_history,primary_equations,primary_groups,histories[0],
+                            drift,state,offsets[:,component:component+1],rates['smooth'])
                     if link.initial_seed is not None:
                         seed = product(pull,link.initial_seed[:,component])
                         bare = product(pull,link.phase[:,component])
@@ -1666,6 +1732,56 @@ def collar_metric_edges(edges, panels):
     return sorted({*edges,*collar})
 
 
+def collar_multiplier_tests(base, family, count, basis='spline'):
+    """Append proper lapse or shift tests on each collar half with zero seam jets."""
+    family_indices = {'lapse':(0,1,2), 'tangential':(3,4), 'radial':(5,6)}
+    vanish = len(family_indices[family])
+    intervals = ((1-HALF_WIDTH,Fraction(1)), (Fraction(1),1+HALF_WIDTH))
+    if basis == 'spline':
+        panels = 2*count if family == 'lapse' else count
+        knots = [spline_knots([lo+(hi-lo)*i/panels for i in range(panels+1)],4,vanish-1)
+                 for lo,hi in intervals]
+        per_side = len(knots[0])-5-2*vanish
+    else:
+        per_side = count
+        spans = [(scalar(lo)**2,scalar(hi)**2) for lo,hi in intervals]
+
+    def side_jets(s, side):
+        if basis == 'spline':
+            # The first and last columns carry the endpoint jets; retain only the clamped span.
+            return [list(values[vanish:-vanish]) for values in spline_jet(knots[side],s,4,vanish-1)]
+        lo,hi = spans[side]
+        x = (s-lo)/(hi-lo)
+        jets = mp.zeros(vanish,per_side)
+        if 0 < x < 1:
+            for mode in range(per_side):
+                a,b = vanish+mode,vanish
+                f = x**a*(1-x)**b
+                slope = a/x-b/(1-x)
+                jets[0,mode] = f
+                jets[1,mode] = f*slope/(hi-lo)
+                if vanish == 3:
+                    jets[2,mode] = f*(slope*slope-a/x**2-b/(1-x)**2)/(hi-lo)**2
+        return jets.tolist()
+
+    def evaluate(s):
+        values = list(base(s))
+        extras = [a+b for a,b in zip(side_jets(s,0),side_jets(s,1))]
+        family_rows = family_indices[family]
+        indices = range(3) if family == 'lapse' else range(3,7)
+        for i in indices:
+            columns = extras[family_rows.index(i)] if i in family_rows else [mp.mpf(0)]*(2*per_side)
+            values[i] = mp.matrix([values[i].tolist()[0]+columns])
+        return tuple(values)
+
+    evaluate.lapse_count = base.lapse_count + (2*per_side if family == 'lapse' else 0)
+    evaluate.shift_count = base.shift_count + (2*per_side if family != 'lapse' else 0)
+    start = base.lapse_count if family == 'lapse' else base.shift_count
+    evaluate.collar_family = family
+    evaluate.collar_columns = slice(start,start+2*per_side)
+    return evaluate
+
+
 def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache):
     boundary_panels = getattr(args,'boundary_panels',0)
     exact_smooth_lift = getattr(args,'exact_smooth_lift',False)
@@ -1674,10 +1790,15 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     analytic_shift_count = 2 if shared_smooth_lifts else int(exact_smooth_lift)
     print(f"cells={len(edges)-1}, panels={panels}, collar panels={boundary_panels}, "
           f"order={order}, digits={digits}",flush=True)
-    key = order,digits,boundary_panels,analytic_shift_count
+    test_family, test_count = getattr(args,'collar_multiplier',None) or (None,0)
+    test_count = int(test_count)
+    basis = getattr(args,'collar_test_basis','spline')
+    key = order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
+        if test_family is not None:
+            tests = collar_multiplier_tests(tests,test_family,test_count,basis)
         shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
                                            for degree,continuity,drop in ((5,1,2),(4,0,1)))
         shift_count += analytic_shift_count
@@ -1712,6 +1833,7 @@ def reference_charge_data(edges, coefficients, order, digits, args):
     reference.shared_smooth_lifts = False
     reference.analytic_momentum_lifts = False
     reference.compare_boundary = False
+    reference.collar_multiplier = None
     _,link,_ = assemble_case(edges,coefficients,0,order,digits,reference,{})
     _,_,_,phase,slots,_ = prepare_phase(link,'average',mp.mpf(args.primary_cutoff))
     return phase[slots,:]
@@ -1777,7 +1899,8 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                 diagnose_weak=args.compare_boundary and panels >= 64,affine_history=affine_history,
                 charge_probe=charge_probe,max_stage=max_stage,
                 trace_boost=spectrum,momentum_reference=reference,
-                track_boost=getattr(args,'track_boost',False))
+                track_boost=getattr(args,'track_boost',False),
+                stage6_origin=getattr(args,'stage6_origin',False))
             histories.append(history)
             traces.append(trace)
             affine_histories.append(affine_history)
@@ -1789,7 +1912,8 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                               for a,b in zip(*histories)]
         chart = 'local-coordinate' if args.fixed_charge else 'common-frame'
         print(f"{chart} gauge span defects={data['gauge_span']}",flush=True)
-        if args.fixed_charge and (not spectrum or args.trace_rows or getattr(args,'track_boost',False)):
+        if args.fixed_charge and (not spectrum or args.trace_rows or getattr(args,'track_boost',False)
+                                  or getattr(args,'stage6_origin',False)):
             data['common_charge_comparison'] = common_charge_comparison(
                 link,histories,affine_histories,mp.mpf(args.primary_cutoff))
             print(f"common charge comparison={data['common_charge_comparison']}",flush=True)
@@ -1849,6 +1973,8 @@ def main():
     parser.add_argument('--row-cutoff',default='1e-6')
     parser.add_argument('--trace-rows',action='store_true',
                         help='Trace the stage-5 momentum and stage-6 displacement preservation rows')
+    parser.add_argument('--stage6-origin',action='store_true',
+                        help='Trace the stage-six parent back through the primary ADM equations')
     parser.add_argument('--max-stage', type=int,
                         help='Set the preservation depth independently of the ADM term trace')
     parser.add_argument('--compare-master',action='store_true',
@@ -1873,6 +1999,10 @@ def main():
                         help='Keep coincident reference and packet knots fixed during the shift.')
     parser.add_argument('--boundary-panels',type=int,nargs='+',
                         help='Refine the metric trace spaces on both sides with this many collar panels.')
+    parser.add_argument('--collar-multiplier',nargs=2,metavar=('FAMILY','COUNT'),
+                        help='Refine the proper lapse, radial or tangential tests by a collar submesh COUNT')
+    parser.add_argument('--collar-test-basis',choices=('spline','polynomial'),default='spline',
+                        help='Use clamped quartic splines or COUNT polynomial bubbles per collar half')
     parser.add_argument('--smooth-initial',action='store_true',
                         help='Project the analytic packet into the ADM chart at the original initial charges.')
     parser.add_argument('--exact-smooth-lift',action='store_true',
@@ -1899,6 +2029,9 @@ def main():
         parser.error('--boost-spectrum requires --charge-transport and uses the enlarged lapse link')
     if args.track_boost and not args.charge_transport:
         parser.error('--track-boost requires --charge-transport')
+    if args.stage6_origin and not (args.fixed_charge and args.compare_master and
+                                   args.smooth_initial and (args.max_stage or 0) >= 6):
+        parser.error('--stage6-origin requires fixed smooth initial charges, a master comparison and at least six stages')
     if args.max_stage is not None:
         minimum_stage = 2 if args.charge_transport else 1
         if args.max_stage < minimum_stage:
@@ -1906,6 +2039,15 @@ def main():
     if abs(args.radial_knot_shift) >= 1:
         parser.error('--radial-knot-shift must be strictly between -1 and 1')
     boundary_options = args.boundary_panels or [0]
+    if args.collar_multiplier:
+        family,count = args.collar_multiplier
+        if family not in ('lapse','radial','tangential') or not count.isdecimal() or int(count) < 1:
+            parser.error('--collar-multiplier requires lapse, radial or tangential and a positive count')
+        if not (args.charge_reference and args.fixed_charge and all(boundary_options)):
+            parser.error('--collar-multiplier requires a frozen charge reference and positive collar panels')
+        subpanels = int(count)*(2 if family == 'lapse' else 1)
+        if args.collar_test_basis == 'spline' and any(n % subpanels for n in boundary_options):
+            parser.error('Each test submesh must divide the fixed collar metric mesh')
     if args.charge_reference:
         if args.charge_reference[0] < 16 or args.charge_reference[1] < 30:
             parser.error('--charge-reference requires order at least 16 and at least 30 digits')
@@ -1995,6 +2137,9 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
             case['radial_knot_shift'] = str(args.radial_knot_shift)
             case['keep_coincident_knots'] = args.keep_coincident_knots
             case['boundary_panels'] = boundary
+            if getattr(args,'collar_multiplier',None):
+                case['collar_multiplier'] = [args.collar_multiplier[0],int(args.collar_multiplier[1])]
+                case['collar_test_basis'] = args.collar_test_basis
             case['smooth_initial'] = args.smooth_initial
             case['exact_smooth_lift'] = args.exact_smooth_lift
             case['smooth_profile'] = profile

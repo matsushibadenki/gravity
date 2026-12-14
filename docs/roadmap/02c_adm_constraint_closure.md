@@ -1312,6 +1312,30 @@ The full checkpoint contains 12 packet preparations and 24 eight-stage sequences
 
 🟠 [Next] Trace the inherited combination that produces stage 6 to the lapse, shift and junction tests in the ADM action. Freeze the physical packets, half-width and six initial charges. Independently vary the implicated test functions and contract the raw row with the independently projected master acceleration, then repeat the paired gauge check. Compare the normalized and raw residuals, the common-coordinate affine equations, and the rank of the two independent master data before and after the row. Track closure and tangency before assigning a boost sign.
 
+##### Stage-six origin and independent collar multiplier tests
+
+Use the five-cell base mesh with 16 packet panels and eight tensor panels on each half of the collar. Keep the proper half-width $1/8$, the two analytic packets, the six initial charge targets at order 20 and 52 digits, and the existing rank cutoffs. Assemble the comparison at Gauss order 28 and 52 digits. Hold the bulk and seam action, tensor chart, and original multiplier rows fixed when adding test functions. The enlarged lapse space changes the pullback used to impose the scalar constraint. The enlarged shift space adds momentum tests with both face fluxes and junction equations retained.
+
+Recover the multiplier-annihilating parent of the added stage-six row. For each earlier stage let $C_j$ contain the inherited orthonormal rows and let $A_j$ be the recorded left lift from the preservation construction. The new block has the form $A_j C_j D(I-C_j^\mathsf{T}C_j)$ for Hamiltonian drift $D$. Traverse these identities back to the original primary rows. The initial span uses a least-squares lift to the declared raw rows, including the oriented face charges, shift equations, kinetic kernel, flux and energy matching, relative frame, shift momenta, frame gauge, and conserved charge sums. Use the same lift on the affine-projected ADM velocity and on the independent master acceleration. As the raw rows are redundant, the group contractions describe this particular lift. Their sum reconstructs the signed contraction in each frame.
+
+The lapse rows enter through the tangent embedding $T$ of the configuration space. Measure the coarse and compact lapse equations on the independent master velocity and record the component of the master force discarded by the lapse pullback, along with its contraction by $T^\mathsf{T}$. This locates the lapse projection separately from the primary-row decomposition. The sphere's induced-metric and charge equations use exact traces at $r=1$ and stay fixed while the collar tests change.
+
+Use $s=r^2$. On each side of the sphere, clamp lapse tests through two derivatives and shift tests through one derivative at both ends of the support. In the quartic spline control, use $C^2$ lapse splines and $C^1$ shift splines, with nodes on the fixed collar tensor mesh. The count for the lapse denotes two or four subpanels. The count for each shift denotes one or two subpanels. In the tensor chart of the link, for lapse smearing $u$ the four coefficient functions are
+
+$$
+(-12u'-4su'',\,2u,\,4u',\,4u''),
+$$
+
+and for tangential and radial shift smearings $f$ and $g$ the functions are
+
+$$
+(2g,\,2f,\,2f'+2g,\,4g').
+$$
+
+All primes are $s$ derivatives. This gives polynomial degree at most four and the required continuity for the fixed tensor trial space. The degree-six single lapse bubble is a separate control whose Hessian may require projection. The degree-four shift bubble spans the same one-panel proper space as the quartic spline control.
+
+Run the [fixed-charge command](#fixed-charge-quadrature-sweep) with `--orders 28 --stage6-origin`. Add `--collar-multiplier lapse 1` or `--collar-multiplier lapse 2` for the nested lapse spaces. Use `--collar-multiplier radial 2` and `--collar-multiplier tangential 2` in separate runs. To reproduce a single polynomial bubble on either half use `--collar-test-basis polynomial` with count 1. Record the rank and common-coordinate affine comparison at the end of the chain before evaluating changes of the residual.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

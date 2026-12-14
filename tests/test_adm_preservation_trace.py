@@ -11,6 +11,7 @@ from einstein_compact_link_precision import (
     boost_seam_audit,
     charge_rate_obstruction,
     collar_metric_edges,
+    collar_multiplier_tests,
     common_charge_sums,
     common_charge_comparison,
     common_conserved_levels,
@@ -30,11 +31,13 @@ from einstein_compact_link_precision import (
     row_span,
     seam_charge_map,
     smooth_compact_jets,
+    stage6_primary_trace,
     trace_initial_preparation,
     trace_preservation_row,
     trace_stage3_origin,
 )
 from einstein_compact_master_momentum import compact_master_reference, compact_phase_profiles
+from einstein_multiplier_precision import smearing_lifts
 
 
 def test_preparation_trace_separates_initial_charge_from_projection():
@@ -82,6 +85,40 @@ def test_stage3_origin_recovers_affine_adm_terms_and_primary_equations():
         assert mp.almosteq(mp.mpf(trace['equations']['corner']['shift']['bare']),mp.mpf('-6.4'))
         assert mp.mpf(trace['reconstruction']) < mp.mpf('1e-42')
         assert mp.mpf(trace['equation_reconstruction']) < mp.mpf('1e-42')
+
+
+def test_preservation_ancestry_reconstructs_the_signed_affine_and_master_contractions():
+    with mp.workdps(45):
+        eye = mp.eye(3)
+        primary,new = eye[:1,:],eye[1:2,:]
+        physical_equations = mp.matrix([[1,0,0],[2,0,0]])
+        drift = mp.matrix([[2,1,0],[3,0,1],[0,0,0]])
+        trace = stage6_primary_trace(
+            mp.matrix([[0,1]]),[(primary,mp.matrix([4]),new,mp.matrix([[1]]))],
+            physical_equations,(('charge',1),('shift',1)),primary,drift,
+            mp.matrix([5,1,2]),mp.matrix([4,0]),mp.matrix([0,3,0]))
+        assert mp.mpf(trace['signed_adm']) == 14
+        assert mp.mpf(trace['signed_master']) == 3
+        assert mp.mpf(trace['reconstruction']) < mp.mpf('1e-42')
+        assert mp.mpf(trace['primary_span_defect']) < mp.mpf('1e-42')
+        assert mp.mpf(trace['groups']['charge']['adm']) == mp.mpf('2.8')
+        assert mp.mpf(trace['groups']['shift']['master']) == mp.mpf('2.4')
+
+
+def test_collar_multiplier_refinement_preserves_original_columns_and_seam_jets():
+    with mp.workdps(45):
+        base = smearing_lifts(3,rational_mesh=True)
+        for family,indices in (('lapse',(0,1,2)),('tangential',(3,4)),('radial',(5,6))):
+            for count in (1,2):
+                enriched = collar_multiplier_tests(base,family,count)
+                for s in (mp.mpf(1),mp.mpf(7)**2/64,mp.mpf(9)**2/64,mp.mpf(4)):
+                    for i,(old,new) in enumerate(zip(base(s),enriched(s))):
+                        assert old == new[:,:old.cols]
+                        if new.cols > old.cols:
+                            assert mp.norm(new[:,old.cols:]) == 0
+                point = mp.mpf('0.9')
+                for i in indices:
+                    assert mp.norm(enriched(point)[i][:,base(point)[i].cols:]) > 0
 
 
 def test_even_compact_packet_has_an_independent_master_velocity():
