@@ -1277,6 +1277,35 @@ def boost_seam_audit(charge_rate, seam_rate, charge_free, seam_free):
     ).items()}
 
 
+def preservation_boost_audit(mapping, resolved, drift_defect, drift_rate, flow,
+                             charges, seam):
+    """Compare boost rates after imposing the tangency rows available at a stage."""
+    if resolved.rows:
+        restricted = product(resolved,mapping)
+        normalizer = whitener(product(restricted,restricted.T))
+        active = product(normalizer.T,restricted)
+        correction = -product(active.T,product(normalizer.T,product(resolved,drift_defect)))
+    else:
+        active = mp.zeros(0,flow.cols)
+        correction = mp.zeros(flow.cols,drift_rate.cols)
+    kernel = complement(active) if active.rows < flow.cols else mp.zeros(flow.cols,0)
+    free = product(flow,kernel)
+    rate = drift_rate+product(flow,correction)
+    defect = drift_defect+product(mapping,correction)
+    charge_rate, seam_rate = product(charges,rate), product(seam,rate)
+    charge_free, seam_free = product(charges,free), product(seam,free)
+    return dict(
+        unresolved_dimension=kernel.cols,
+        unresolved_tangency=mp.nstr(mp.norm(product(mapping,kernel)),16),
+        packets=[
+            dict(tangency=mp.nstr(mp.norm(defect[:,i]),16),
+                 correction=mp.nstr(mp.norm(correction[:,i]),16),
+                 **boost_seam_audit(charge_rate[:,i],seam_rate[:,i],charge_free,seam_free))
+            for i in range(rate.cols)
+        ],
+    )
+
+
 def charge_transport_audit(link, rows, next_rows, drift, flow, push, phase, cutoff):
     """Resolve primary tangency and differentiate the oriented seam equations."""
     slots = slice(link.charge_start,link.charge_start+6)
@@ -1410,7 +1439,7 @@ def common_charge_comparison(link, histories, affine_histories, cutoff):
 
 def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diagnose_weak=False,
                  affine_history=None, max_stage=8, charge_probe=None, trace_boost=False,
-                 momentum_reference=None):
+                 momentum_reference=None, track_boost=False):
     push,pull,rows,phase,slots,charge_completion = prepare_phase(link,name,primary_cutoff)
     fixed = link.fixed_phase is not None
     if fixed:
@@ -1470,6 +1499,10 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
           flush=True)
     apply_drift, apply_flow = multiply_right(drift), multiply_right(flow)
     derivative, mapping = apply_drift(rows), apply_flow(rows)
+    if track_boost:
+        drift_rate = product(drift,phase)
+        charges = push[slots,:]
+        seam = product(link.seam_observables,push)
     if fixed:
         rate = product(drift,phase)
         correction, _ = fit_null_seam(mapping,-product(rows,rate),multiplier_cutoff)
@@ -1485,6 +1518,9 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
               f"charge rate={link_audit['initial_charge_rate']}",flush=True)
     for stage in range(1,max_stage+1):
         resolved, m_drop, m_keep = row_span(mapping.T,multiplier_cutoff)
+        if track_boost:
+            stage_boost = preservation_boost_audit(
+                mapping,resolved,product(derivative,phase),drift_rate,flow,charges,seam)
         remainder = derivative-product(resolved.T,product(resolved,derivative))
         inherited = product(remainder,rows.T)
         rhs = product(-inherited,offsets)
@@ -1550,6 +1586,8 @@ def preservation(link, name, primary_cutoff, multiplier_cutoff, row_cutoff, diag
             entry['affine_inconsistency'] = stringify(inconsistency)
         if weak is not None:
             entry['weak_multiplier'] = weak
+        if track_boost:
+            entry['boost_tangency'] = stage_boost
         if charge_probe is not None and stage == 2:
             audit,image,charges = charge_transport_audit(link,previous_rows,rows,drift,flow,push,phase,
                                                          multiplier_cutoff)
@@ -1738,7 +1776,8 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                 link,gauge,mp.mpf(args.primary_cutoff),mp.mpf(args.multiplier_cutoff),mp.mpf(args.row_cutoff),
                 diagnose_weak=args.compare_boundary and panels >= 64,affine_history=affine_history,
                 charge_probe=charge_probe,max_stage=max_stage,
-                trace_boost=spectrum,momentum_reference=reference)
+                trace_boost=spectrum,momentum_reference=reference,
+                track_boost=getattr(args,'track_boost',False))
             histories.append(history)
             traces.append(trace)
             affine_histories.append(affine_history)
@@ -1750,7 +1789,7 @@ def run_case(edges, coefficients, panels, order, digits, args, shell_cache, asse
                               for a,b in zip(*histories)]
         chart = 'local-coordinate' if args.fixed_charge else 'common-frame'
         print(f"{chart} gauge span defects={data['gauge_span']}",flush=True)
-        if args.fixed_charge and (not spectrum or args.trace_rows):
+        if args.fixed_charge and (not spectrum or args.trace_rows or getattr(args,'track_boost',False)):
             data['common_charge_comparison'] = common_charge_comparison(
                 link,histories,affine_histories,mp.mpf(args.primary_cutoff))
             print(f"common charge comparison={data['common_charge_comparison']}",flush=True)
@@ -1826,6 +1865,8 @@ def main():
                         help='Hold only invariant charge combinations and evolve the other seam charges')
     parser.add_argument('--boost-spectrum',action='store_true',
                         help='Resolve the stage-2 boost rate. Continue through stage 8 with --trace-rows.')
+    parser.add_argument('--track-boost',action='store_true',
+                        help='Report projected boost and unresolved tangency at each preservation stage')
     parser.add_argument('--radial-knot-shift',type=Fraction,default=Fraction(0),
                         help='Move interior packet knots by this fraction of one panel.')
     parser.add_argument('--keep-coincident-knots',action='store_true',
@@ -1856,6 +1897,8 @@ def main():
         parser.error('--charge-transport requires --fixed-charge')
     if args.boost_spectrum and (not args.charge_transport or args.compare_fixed_baseline):
         parser.error('--boost-spectrum requires --charge-transport and uses the enlarged lapse link')
+    if args.track_boost and not args.charge_transport:
+        parser.error('--track-boost requires --charge-transport')
     if args.max_stage is not None:
         minimum_stage = 2 if args.charge_transport else 1
         if args.max_stage < minimum_stage:

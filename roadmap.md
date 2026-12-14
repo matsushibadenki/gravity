@@ -1,6 +1,6 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 12 December 2026
+Updated 14 December 2026
 
 ## Current research decision
 
@@ -8,6 +8,8 @@ Keep the microscopic objective. **No single model has passed the entropy-respons
 
 - 🟠 [Next] **Resume independent interior and collar refinements.** Start from order 28 with the same packets, boundary charges, half-width and cutoffs. Use $(32,8)$ and $(48,16)$ to isolate the interior changes and compare $(32,8)$ with $(32,16)$ to isolate the collar. Check quadrature on each new grid and repeat a working-precision control with the frozen target for the smallest signals. Track the surviving multiplier directions under the later preservation equations before interpreting any boost sign. [Quadrature results and reproduction](docs/roadmap/02c_adm_constraint_closure.md#fixed-charge-quadrature-sweep)
 - 🟢 [Done] Compare orders 20, 24 and 28 at 52 digits with identical initial charges on $(16,8)$ and $(32,16)$. Both stage-6 residuals and the original packet's stage-5 residual stabilize at fixed mesh. The independent packet's tiny stage-5 residual and the boost gain of discarded multiplier directions decrease with quadrature refinement. [Fixed-charge data](docs/roadmap/02c_adm_constraint_closure.md#fixed-charge-quadrature-sweep)
+- 🟢 [Done] Add the variance-product witness and Gaussian partial-transpose test to the clock and rod lattice benchmark. Compare fixed physical widths and a uniform mode at three box sizes, then keep and erase the readout records on the preparation slice with the mode algebra fixed. [Vacuum mode benchmark](docs/roadmap/07_relational_position.md#entanglement-of-extracted-vacuum-modes) · [Gaussian instrument](docs/roadmap/07_relational_position.md#gaussian-measurements-on-the-preparation-slice)
+- 🔴 [Later] Apply those tests to the same extracted modes before and after the clock and rod instrument. Compare record-conditioned branches with the record-erased state on a common interval algebra. Use the direct Rényi-2 overlap for the mixture. Extend the geometry comparison only after specifying how to treat vanishing negativity and testing the resulting distance properties. [Acceptance checks](docs/roadmap/07_relational_position.md#measurement-and-geometry-follow-up)
 
 ### How to decide what follows
 

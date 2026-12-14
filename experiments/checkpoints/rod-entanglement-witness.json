@@ -1,0 +1,619 @@
+{
+  "length": 8.0,
+  "centers": [
+    0.35,
+    0.25,
+    -0.125
+  ],
+  "masses": [
+    1.0,
+    1.3,
+    1.6
+  ],
+  "couplings": {
+    "rod": 0.55,
+    "clock": 0.6
+  },
+  "cases": [
+    {
+      "denominator": 16,
+      "width": 0.5,
+      "coupled": false,
+      "pair": "clock",
+      "witness": 1.6770815139449595,
+      "ppt_min": 0.6086380410117542,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 0.5,
+      "coupled": false,
+      "pair": "rod",
+      "witness": 1.6947495954477223,
+      "ppt_min": 0.5784721803152132,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 1.0,
+      "coupled": false,
+      "pair": "clock",
+      "witness": 1.3599832278078905,
+      "ppt_min": 0.5567263958284341,
+      "log_negativity": 0.0,
+      "mutual_information": 4.440892098500626e-16
+    },
+    {
+      "denominator": 16,
+      "width": 1.0,
+      "coupled": false,
+      "pair": "rod",
+      "witness": 1.3562579960554755,
+      "ppt_min": 0.535223432746173,
+      "log_negativity": 0.0,
+      "mutual_information": 2.220446049250313e-16
+    },
+    {
+      "denominator": 16,
+      "width": 2.0,
+      "coupled": false,
+      "pair": "clock",
+      "witness": 1.1430885692022943,
+      "ppt_min": 0.5196639138804973,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 2.0,
+      "coupled": false,
+      "pair": "rod",
+      "witness": 1.1378843186436989,
+      "ppt_min": 0.5099298177038963,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 4.0,
+      "coupled": false,
+      "pair": "clock",
+      "witness": 1.0391589100776744,
+      "ppt_min": 0.5044688236965902,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 4.0,
+      "coupled": false,
+      "pair": "rod",
+      "witness": 1.0369301278979748,
+      "ppt_min": 0.5018698096314193,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 8.0,
+      "coupled": false,
+      "pair": "clock",
+      "witness": 1.0102219258217697,
+      "ppt_min": 0.5009220091256078,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 8.0,
+      "coupled": false,
+      "pair": "rod",
+      "witness": 1.0092966063202722,
+      "ppt_min": 0.5003009826389347,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": null,
+      "coupled": false,
+      "pair": "clock",
+      "witness": 0.9999999999999979,
+      "ppt_min": 0.4999999999999994,
+      "log_negativity": 2.1094237467877986e-15,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": null,
+      "coupled": false,
+      "pair": "rod",
+      "witness": 0.999999999999998,
+      "ppt_min": 0.4999999999999994,
+      "log_negativity": 1.998401444325283e-15,
+      "mutual_information": 0.0
+    },
+    {
+      "denominator": 16,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.577173234475374,
+      "ppt_min": 0.6027137423633655,
+      "log_negativity": 0.0,
+      "mutual_information": 0.002770929540527156
+    },
+    {
+      "denominator": 16,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.6381599971184206,
+      "ppt_min": 0.5778379067439742,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0014027109627655632
+    },
+    {
+      "denominator": 16,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.2363492620677428,
+      "ppt_min": 0.5430052551451061,
+      "log_negativity": 0.0,
+      "mutual_information": 0.005234157661417438
+    },
+    {
+      "denominator": 16,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.276411500412103,
+      "ppt_min": 0.5310153167230345,
+      "log_negativity": 0.0,
+      "mutual_information": 0.003098405618809974
+    },
+    {
+      "denominator": 16,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9977334328828102,
+      "ppt_min": 0.49446751529985145,
+      "log_negativity": 0.01112664152967357,
+      "mutual_information": 0.009875218990662293
+    },
+    {
+      "denominator": 16,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.0278566728690002,
+      "ppt_min": 0.495397122872333,
+      "log_negativity": 0.009248389069842839,
+      "mutual_information": 0.006437758045720554
+    },
+    {
+      "denominator": 16,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9056391709339688,
+      "ppt_min": 0.47478076823768683,
+      "log_negativity": 0.05175494148241321,
+      "mutual_information": 0.011973988849496742
+    },
+    {
+      "denominator": 16,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9350995724788848,
+      "ppt_min": 0.4813408505290793,
+      "log_negativity": 0.03803245031679531,
+      "mutual_information": 0.0075294852511714055
+    },
+    {
+      "denominator": 16,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9213946750592727,
+      "ppt_min": 0.47979725589264377,
+      "log_negativity": 0.041244467306308694,
+      "mutual_information": 0.006681762764429555
+    },
+    {
+      "denominator": 16,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9437327846436764,
+      "ppt_min": 0.4854255970849458,
+      "log_negativity": 0.029582072517306792,
+      "mutual_information": 0.003924656876262027
+    },
+    {
+      "denominator": 16,
+      "width": null,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9508122630827659,
+      "ppt_min": 0.4875437889845112,
+      "log_negativity": 0.025227988460212465,
+      "mutual_information": 0.0026072423844411483
+    },
+    {
+      "denominator": 16,
+      "width": null,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9643840491715057,
+      "ppt_min": 0.49100505023797725,
+      "log_negativity": 0.018153685063506158,
+      "mutual_information": 0.001445810093347535
+    },
+    {
+      "denominator": 32,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.5913411545453198,
+      "ppt_min": 0.6089663216535512,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0027350945302835328
+    },
+    {
+      "denominator": 32,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.6471246022153374,
+      "ppt_min": 0.5837866899473189,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0013792792768942963
+    },
+    {
+      "denominator": 32,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.2403195232178676,
+      "ppt_min": 0.5436538970043544,
+      "log_negativity": 0.0,
+      "mutual_information": 0.005212417218579679
+    },
+    {
+      "denominator": 32,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.2803802058060065,
+      "ppt_min": 0.5314669087775934,
+      "log_negativity": 0.0,
+      "mutual_information": 0.003085251453888549
+    },
+    {
+      "denominator": 32,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9983144354202742,
+      "ppt_min": 0.4946025621210708,
+      "log_negativity": 0.010853563160119187,
+      "mutual_information": 0.009857751003640947
+    },
+    {
+      "denominator": 32,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.0283811952161621,
+      "ppt_min": 0.4954969490148575,
+      "log_negativity": 0.00904690205787169,
+      "mutual_information": 0.006426008095579416
+    },
+    {
+      "denominator": 32,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9057052000354072,
+      "ppt_min": 0.4747970203899623,
+      "log_negativity": 0.05172071121192523,
+      "mutual_information": 0.011968831062370858
+    },
+    {
+      "denominator": 32,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9351577505536061,
+      "ppt_min": 0.4813533012454357,
+      "log_negativity": 0.03800658391606128,
+      "mutual_information": 0.007526190052803083
+    },
+    {
+      "denominator": 32,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9213952549957708,
+      "ppt_min": 0.47979733883065984,
+      "log_negativity": 0.04124429444577671,
+      "mutual_information": 0.0066819188487181325
+    },
+    {
+      "denominator": 32,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9437337220376233,
+      "ppt_min": 0.48542569250717216,
+      "log_negativity": 0.02958187594296556,
+      "mutual_information": 0.003924768735052264
+    },
+    {
+      "denominator": 32,
+      "width": null,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9508088947189826,
+      "ppt_min": 0.48754292876110533,
+      "log_negativity": 0.025229752864116623,
+      "mutual_information": 0.0026075702047457343
+    },
+    {
+      "denominator": 32,
+      "width": null,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9643813865883422,
+      "ppt_min": 0.49100437977624867,
+      "log_negativity": 0.018155050552895746,
+      "mutual_information": 0.0014459867687439138
+    },
+    {
+      "denominator": 64,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.595953744810671,
+      "ppt_min": 0.6097124811284933,
+      "log_negativity": 0.0,
+      "mutual_information": 0.0027305309918818077
+    },
+    {
+      "denominator": 64,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.651807863682667,
+      "ppt_min": 0.5844110352255333,
+      "log_negativity": 0.0,
+      "mutual_information": 0.001376912279780429
+    },
+    {
+      "denominator": 64,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.2412923217278886,
+      "ppt_min": 0.543854743900308,
+      "log_negativity": 0.0,
+      "mutual_information": 0.005206415936205966
+    },
+    {
+      "denominator": 64,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.2812991102489104,
+      "ppt_min": 0.5316229427406343,
+      "log_negativity": 0.0,
+      "mutual_information": 0.003081434615188061
+    },
+    {
+      "denominator": 64,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9984626969501753,
+      "ppt_min": 0.49463652267470737,
+      "log_negativity": 0.010784903208906417,
+      "mutual_information": 0.009853227781992324
+    },
+    {
+      "denominator": 64,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.0285156581842385,
+      "ppt_min": 0.49552192598224365,
+      "log_negativity": 0.008996495414725792,
+      "mutual_information": 0.006423001724402133
+    },
+    {
+      "denominator": 64,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9057233590306986,
+      "ppt_min": 0.4748015126997295,
+      "log_negativity": 0.05171124971928245,
+      "mutual_information": 0.01196723769225115
+    },
+    {
+      "denominator": 64,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9351735410899479,
+      "ppt_min": 0.48135672659044737,
+      "log_negativity": 0.03799946786883488,
+      "mutual_information": 0.007525179677882174
+    },
+    {
+      "denominator": 64,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9213967405986613,
+      "ppt_min": 0.4797977076465494,
+      "log_negativity": 0.041243525755085976,
+      "mutual_information": 0.0066817555601240974
+    },
+    {
+      "denominator": 64,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9437349520255809,
+      "ppt_min": 0.4854259707678997,
+      "log_negativity": 0.02958130271280478,
+      "mutual_information": 0.00392467854680454
+    },
+    {
+      "denominator": 64,
+      "width": null,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9508088522075436,
+      "ppt_min": 0.48754291876815503,
+      "log_negativity": 0.025229773360671517,
+      "mutual_information": 0.0026075722202430745
+    },
+    {
+      "denominator": 64,
+      "width": null,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9643813018043379,
+      "ppt_min": 0.49100436023139404,
+      "log_negativity": 0.018155090358762695,
+      "mutual_information": 0.0014459865070303637
+    },
+    {
+      "denominator": 128,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.5973239354269257,
+      "ppt_min": 0.6099728724015051,
+      "log_negativity": 0.0,
+      "mutual_information": 0.002728773418954056
+    },
+    {
+      "denominator": 128,
+      "width": 0.5,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.653160489104674,
+      "ppt_min": 0.5846384894278172,
+      "log_negativity": 0.0,
+      "mutual_information": 0.001375870909800625
+    },
+    {
+      "denominator": 128,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 1.2415321722663892,
+      "ppt_min": 0.5439037742744538,
+      "log_negativity": 0.0,
+      "mutual_information": 0.005204957242224473
+    },
+    {
+      "denominator": 128,
+      "width": 1.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.281526063339624,
+      "ppt_min": 0.5316608624982397,
+      "log_negativity": 0.0,
+      "mutual_information": 0.003080515986648269
+    },
+    {
+      "denominator": 128,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9984998058336442,
+      "ppt_min": 0.49464502278175704,
+      "log_negativity": 0.010767718804549705,
+      "mutual_information": 0.009852098013869104
+    },
+    {
+      "denominator": 128,
+      "width": 2.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 1.0285493198471474,
+      "ppt_min": 0.4955281790436384,
+      "log_negativity": 0.008983876352655962,
+      "mutual_information": 0.0064222504572981065
+    },
+    {
+      "denominator": 128,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9057278845086626,
+      "ppt_min": 0.47480263204026535,
+      "log_negativity": 0.05170889223054976,
+      "mutual_information": 0.011966842349593096
+    },
+    {
+      "denominator": 128,
+      "width": 4.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9351774784279141,
+      "ppt_min": 0.4813575802822986,
+      "log_negativity": 0.03799769435857308,
+      "mutual_information": 0.007524928899952085
+    },
+    {
+      "denominator": 128,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9213970981552226,
+      "ppt_min": 0.47979779625528624,
+      "log_negativity": 0.04124334107573621,
+      "mutual_information": 0.006681716833569495
+    },
+    {
+      "denominator": 128,
+      "width": 8.0,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9437352492577308,
+      "ppt_min": 0.4854260377085941,
+      "log_negativity": 0.02958116481188096,
+      "mutual_information": 0.003924657221415273
+    },
+    {
+      "denominator": 128,
+      "width": null,
+      "coupled": true,
+      "pair": "clock",
+      "witness": 0.9508088332134149,
+      "ppt_min": 0.4875429141242358,
+      "log_negativity": 0.025229782885821186,
+      "mutual_information": 0.00260757356170278
+    },
+    {
+      "denominator": 128,
+      "width": null,
+      "coupled": true,
+      "pair": "rod",
+      "witness": 0.9643812745317922,
+      "ppt_min": 0.4910043537960941,
+      "log_negativity": 0.01815510346516362,
+      "mutual_information": 0.0014459869071635992
+    }
+  ]
+}

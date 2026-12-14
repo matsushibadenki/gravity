@@ -1270,6 +1270,19 @@ The weakest retained multiplier is stable at $\sigma=5.42864\times10^{-10}$ on $
 
 The projected `even` values at order 28 have magnitude below $G$ and would require coefficient norms of about $3.23\times10^{-4}$ and $6.32\times10^{-4}$, respectively, to cancel in the stage-2 discarded space. The physical multiplier amplitudes require the remaining preservation conditions. These finite-grid gains therefore cannot fix the boost sign. The two-grid decrease of the resolved stage-6 residual exceeds the measured quadrature variation. Independent interior and collar changes are required to assign that decrease to either refinement.
 
+#### Boost tangency along the preservation chain
+
+🟢 [Done] Add `--track-boost` to the fixed-charge transport calculation. At stage $j$ use the inherited row set $C_j$, before appending the next relations. Write $D$ for the Hamiltonian drift and $F$ for the multiplier flow with orthonormal columns in the frame coordinates. The solve uses the retained left span of $M_j=C_jF$ from the preservation step. It gives the least-norm multiplier correction for the retained equations and the velocity $v_j=Dz+F\lambda_j$ at the prepared phase point $z$. With $N_j$ an orthonormal frame for the discarded right space, the report evaluates
+
+$$
+\|C_j v_j\|_2,\quad \|C_j FN_j\|_F,\quad b v_j,\quad
+\|bFN_j\|_2,\quad |(b-a)v_j|,\quad \|(b-a)FN_j\|_2 .
+$$
+
+The two component entries in `boost_tangency.packets` refer to the displacement and momentum columns of the selected initial phase, in that order. The Frobenius norm measures how closely the discarded subspace is tangent to the stored rows. The packet tangency defect measures how closely the particular velocity is tangent. The gain and the cancellation norm use the orthonormal multiplier coordinates of each frame and depend on the declared cutoff and inherited rows. These diagnostics do not give a bound on physical multiplier amplitudes. In particular, a sign obtained before the chain closes remains conditional on the remaining preservation equations.
+
+Use the fixed-charge command above with `--track-boost --max-stage 8`. Compare $(16,8)$ with $(32,8)$ for the first interior change, $(32,8)$ with $(32,16)$ for the collar, and $(32,16)$ with $(48,16)$ for a second interior change. Compare Gauss orders 24 and 28 at 52 digits on the new meshes, and repeat order 28 at 62 digits on $(48,16)$. Keep `--charge-reference 20 52` when changing the working precision.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

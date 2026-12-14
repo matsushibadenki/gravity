@@ -24,6 +24,7 @@ from einstein_compact_link_precision import (
     lapse_tensor,
     master_momentum_probes,
     multiplier_modes,
+    preservation_boost_audit,
     preservation_origin_lift,
     product,
     row_span,
@@ -331,6 +332,28 @@ def test_boost_audit_distinguishes_packet_and_free_ward_defects():
         assert mp.mpf(flipped['packet_ward_defect']) == 0
         empty = boost_seam_audit(charges,area,mp.zeros(6,0),mp.zeros(8,0))
         assert mp.mpf(empty['free_cancellation_norm']) == mp.inf
+
+
+def test_preservation_boost_tracks_a_direction_removed_by_a_later_row():
+    with mp.workdps(45):
+        seam = mp.zeros(8,2)
+        seam[6,1],seam[7,1] = -3,3
+        charges = product(seam_charge_map(),seam)
+        drift_rate = mp.matrix([[1,2],[2,4]])
+        first = mp.matrix([[2,0]])
+        later = mp.matrix([[2,0],[0,1]])
+        reports = []
+        for mapping in (first,later):
+            resolved = row_span(mapping.T,mp.mpf('1e-12'))[0]
+            reports.append(preservation_boost_audit(
+                mapping,resolved,product(mapping,drift_rate),drift_rate,mp.eye(2),charges,seam))
+        assert [report['unresolved_dimension'] for report in reports] == [1,0]
+        for report in reports:
+            assert mp.mpf(report['unresolved_tangency']) < mp.mpf('1e-40')
+        assert mp.mpf(reports[0]['packets'][1]['projected_difference']) == 12
+        assert mp.mpf(reports[0]['packets'][1]['free_response']) == 3
+        assert abs(mp.mpf(reports[1]['packets'][1]['projected_difference'])) < mp.mpf('1e-40')
+        assert mp.mpf(reports[1]['packets'][1]['free_response']) == 0
 
 
 def test_conserved_charge_selection_intersects_the_two_lapse_spaces():

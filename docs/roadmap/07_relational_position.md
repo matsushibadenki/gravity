@@ -493,6 +493,84 @@ $$
 
 where \(F\) is a scalar and the normalized smearing is supported inside the image of the patch. At first order, the sharp observable has variation \(\delta F_X=\delta F-\partial_\mu F_0[(\partial X_0)^{-1}]^\mu{}_A\delta X^A\). Test the proper lapse and shift Ward identities for the smeared observable and for the pullback of the ball center, boundary and volume. In a collar retain the geometric surface charges for transformations with nonzero boundary data. Vary the metric and reference fields together in coordinate changes, and separately in physical perturbations. The leading and \(r^4\) responses must agree between gauges under the same state and regulator before the localization prescription can be used in the entropy filter. [ADM constraint and boundary prescriptions](02_adm_and_master_variables.md#implementation-order-and-decision-criteria)
 
+## Entanglement of extracted vacuum modes
+
+The two electron–photon experiments motivate complementary checks. Henke et al. reconstruct the state of the electron path and photon polarization and test its partial transpose. Preimesberger et al. certify entanglement from the product of two transverse quadrature variances. Apply both techniques to the existing dynamical rod vacuum with one extracted matter mode and one extracted reference mode at a time. [Henke et al.](https://www.nature.com/articles/s41567-026-03508-9.pdf) · [Preimesberger et al.](https://www.nature.com/articles/s41567-026-03506-x.pdf)
+
+🟢 [Done] Use the same periodic three-field Hamiltonian with box length 8, zero mass source and the existing clock and rod couplings. Extract position and momentum with the same unit-norm spatial profile in each species, so each pair obeys $[q,p]=i$. Use the local centers $(0.35,0.25,-0.125)$ for matter, clock and rod. Compare smooth bumps of support widths $0.5,1,2,4,8$ with constant profiles. Hold the profiles fixed in physical units on spacings $1/16$ through $1/128$.
+
+For the variance witness use $Q_i=\sqrt{m_i}q_i$ and $P_i=p_i/\sqrt{m_i}$, with $m_i$ the uncoupled zero-mode frequency. Evaluate $W=\operatorname{Var}(Q_1+Q_2)\operatorname{Var}(P_1-P_2)$ with the signs fixed by the positive stiffness mixing. Separable states satisfy $W\geq1$. Independently, compute the partially transposed covariance spectrum by reversing $p_2$. Its smallest symplectic eigenvalue $\tilde\nu_{-}$ must be at least $1/2$ for a separable two-mode Gaussian state. Report the logarithmic negativity $E_N$ and the von Neumann mutual information $I$ in nats. [Gaussian partial transposition](https://arxiv.org/abs/quant-ph/9909044)
+
+The table uses spacing $1/128$. The computed Gaussian state for each row is the two-mode marginal before any readout.
+
+| Pair | Profile | $W$ | $\tilde\nu_{-}$ | $E_N$ | $I$ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Matter and clock | Width 0.5 | 1.597324 | 0.609973 | 0 | 0.002729 |
+| Matter and rod | Width 0.5 | 1.653160 | 0.584638 | 0 | 0.001376 |
+| Matter and clock | Width 2 | 0.998500 | 0.494645 | 0.010768 | 0.009852 |
+| Matter and rod | Width 2 | 1.028549 | 0.495528 | 0.008984 | 0.006422 |
+| Matter and clock | Width 4 | 0.905728 | 0.474803 | 0.051709 | 0.011967 |
+| Matter and rod | Width 4 | 0.935177 | 0.481358 | 0.037998 | 0.007525 |
+| Matter and clock | Uniform | 0.950809 | 0.487543 | 0.025230 | 0.002608 |
+| Matter and rod | Uniform | 0.964381 | 0.491004 | 0.018155 | 0.001446 |
+
+Turning off both couplings gives zero mutual information and logarithmic negativity within roundoff for every tested profile. For the coupled vacuum, the partial transpose confirms separability of the width-0.5 and width-1 pairs and entanglement of the width-2, width-4, width-8 and uniform pairs on all tested grids at $L=8$. The fixed variance witness misses the entangled width-2 rod pair. The nonzero mutual information of the width-0.5 pairs also shows that the two diagnostics probe different properties. The calculation concerns only the selected modes. Entanglement of whole local algebras and the effect of record erasure require separate calculations.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/free_boson_rod_entanglement.py
+```
+
+[Numerical data](../../experiments/checkpoints/rod-entanglement-witness.json)
+
+### Finite volume and the uniform mode
+
+🟢 [Done] Repeat at $L=12$ and $L=16$ with the same physical couplings, local centers and widths. At spacing $1/64$, the logarithmic negativity of the width-4 modes changes by less than $1.2\times10^{-4}$ from $L=8$ to $L=16$. The uniform-mode values decrease by about a factor of two. The width-2 rod pair retains positive negativity and $W>1$ on both added boxes.
+
+| $L$ | Clock, width 4 | Rod, width 4 | Clock, uniform | Rod, uniform |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 0.05171125 | 0.03799947 | 0.02522977 | 0.01815509 |
+| 12 | 0.05182426 | 0.03809931 | 0.01674708 | 0.01206493 |
+| 16 | 0.05182596 | 0.03810085 | 0.01253323 | 0.00903436 |
+
+The uniform-mode decrease also follows from the localized stiffness mixing. Write $K=K_0+V$ with $K_0$ the uncoupled stiffness. The gap in $K$ is bounded below by $1-\sqrt{0.55^2+0.60^2}>0$ uniformly in the mesh and volume. For the normalized constant mode $u_j$ in species $j$, $K_0u_j=m_j^2u_j$. With $R_t=(K+t)^{-1}$ and $R_{0,t}=(K_0+t)^{-1}$, the resolvent identity gives
+
+$$
+\langle u_i,(R_t-R_{0,t})u_j\rangle
+=\frac{-\langle u_i,V u_j\rangle+\langle V u_i,R_t V u_j\rangle}
+       {(m_i^2+t)(m_j^2+t)}.
+$$
+
+The fixed physical support of $V$ bounds $\langle u_i,V u_j\rangle$ by $O(L^{-1})$ and $\|V u_i\|$ by $O(L^{-1/2})$. The resolvent bound and integrability against $t^{-1/2}$ and $t^{1/2}$ then give $O(L^{-1})$ corrections to both uniform-mode covariance blocks $K^{-1/2}/2$ and $K^{1/2}/2$. In the limit the uniform pair approaches the two independent oscillator vacua, with $W\to1$ and $E_N=O(L^{-1})$. The estimate uses normalization over the whole box and does not apply to the fixed-width modes.
+
+```sh
+for length in 12 16
+do
+  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B \
+    experiments/free_boson_rod_entanglement.py --length "$length" \
+    --denominators 32 64 --widths 0.5 2 4
+done
+```
+
+### Gaussian measurements on the preparation slice
+
+🟢 [Done] Use the existing clock and rod meters before changing the slice or the mode algebra. Use a width-0.5 bump and noise variances $0.1$ and $0.06^2$ for the clock and the calibrated rod respectively. For fixed mode profiles, Gaussian conditioning changes the position covariance by the Schur complement and adds the meter backaction to the momentum covariance. The conditional mean is linear in the Gaussian record. Integrating its displacement restores precisely the position covariance removed by conditioning, and the record-erased state on this fixed algebra remains Gaussian. The momentum backaction persists. This supplies an analytic control for the later calculation with a record-dependent algebra identification.
+
+At $a=1/64$ and $L=8$, the width-4 matter–clock pair has vacuum logarithmic negativity $0.05171125$. A rod-only measurement gives $0.05210845$ on each retained branch and restores $0.05171125$ after the record is erased. The width-4 matter–rod pair gives the corresponding clock-only values $0.03799947$, $0.03838653$ and $0.03799947$. Erasing the outcome of a measurement acting on the third field preserves the original two-field marginal. Reading out both meters removes the logarithmic negativity of each of these width-4 pairs, with or without their records. The same classifications hold at $a=1/32$. A readout of a reference field can alter the state of an extracted mode in that field, even after its record is erased.
+
+```sh
+for readout in clock rod both
+do
+  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B \
+    experiments/free_boson_rod_entanglement.py --denominators 32 64 \
+    --widths 0.5 2 4 --readout "$readout"
+done
+```
+
+### Measurement and geometry follow-up
+
+- 🔴 [Later] Follow the same physically smeared modes through the clock and rod instrument. Match the physical state, measurement resolution and interval-algebra identification in each frame. In each Gaussian branch, compare second-moment witnesses and mutual information with the interval response. With records erased, a valid variance-witness violation still certifies entanglement across fixed mode algebras. A covariance test that fails to certify it leaves the entanglement of the generally non-Gaussian mixture open. Compute the Rényi-2 response with the separate two-copy overlap. Include a separable correlated control and vary the lattice spacing and physical box size independently.
+- 🔴 [Later] Compare mutual information, logarithmic negativity, the diffusion metric and the propagation response at matched scales. Record zero-negativity pairs and test triangle inequalities before interpreting any transformation of the correlations as a distance.
+
 ## Correlation geometry and causal dynamics
 
 🟠 [Next] Add finite counterexamples to the correlation-distance and propagation tests. For the proposed \(d_{AB}=-\ell_0\log[I(A:B)/I_0]\), verify identity of indiscernibles, positivity, and the triangle inequality before using it as a distance. An exact control uses uniform bits \(X,Y\) with \(\Pr(X\neq Y)=1/4\) and subsystems \(A=X,\ B=(X,Y),\ C=Y\). Their diagonal quantum state has \(I(A:B)=I(B:C)=\log 2\) and \(I(A:C)=\log 2-h(1/4)>0\), where \(h\) is binary entropy in nats. With \(I_0=2\log 2\), all three distances are positive and finite, and \(d(A,C)>d(A,B)+d(B,C)\). Compare any correlation-derived geodesic or diffusion metric on data withheld from its construction. Record the normalization, the behavior at zero mutual information, and the errors against independently measured ruler distances.
