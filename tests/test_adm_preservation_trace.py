@@ -22,6 +22,7 @@ from einstein_compact_link_precision import (
     compare_master_rates,
     extend_lapse_span,
     fit_null_seam,
+    junction_flux_columns,
     lapse_tensor,
     master_momentum_probes,
     multiplier_modes,
@@ -119,6 +120,18 @@ def test_collar_multiplier_refinement_preserves_original_columns_and_seam_jets()
                 point = mp.mpf('0.9')
                 for i in indices:
                     assert mp.norm(enriched(point)[i][:,base(point)[i].cols:]) > 0
+
+
+def test_junction_trial_refines_only_the_selected_trace_on_both_sides():
+    for node,bulk in ((mp.mpf('0.875'),mp.mpf('0.75')),(mp.mpf('1.125'),mp.mpf('1.25'))):
+        for component,family in enumerate(('radial','tangential')):
+            expected = np.zeros((6,4))
+            np.testing.assert_array_equal(junction_flux_columns(bulk,node,family),expected)
+            np.testing.assert_array_equal(junction_flux_columns(node,node,family),expected)
+            expected[component] = 1
+            np.testing.assert_array_equal(junction_flux_columns(mp.mpf(1),node,family),expected)
+            expected[component] = [0.5**i for i in range(1,5)]
+            np.testing.assert_array_equal(junction_flux_columns((1+node)/2,node,family),expected)
 
 
 def test_even_compact_packet_has_an_independent_master_velocity():

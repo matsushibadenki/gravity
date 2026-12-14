@@ -291,15 +291,28 @@ def compact_canonical_momentum_columns(s,f,df,ddf):
     return np.stack((a,b,c,d,s*(7*f+11*s*df+2*s*s*ddf)/6,s*(f+s*df)/6))
 
 
+def junction_flux_columns(s, node, family):
+    """Quartic hinge columns between a squared-radius knot and the seam."""
+    distance = max(mp.mpf(0),(s-node)/(1-node))
+    columns = np.full((6,4),mp.mpf(0),dtype=object)
+    columns[0 if family == 'radial' else 1] = [distance**order for order in range(1,5)]
+    return columns
+
+
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
                   compare_master=False, compact_lapse=False, compare_boundary=False,
                   boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
-                  shared_smooth_lifts=False, analytic_momentum_lifts=False):
+                  shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
     metric_knots = spline_knots(metric_edges, 4, 0)
     base_count = 4*(len(metric_knots)-5)
+    packet_start = base_count+4*bool(junction_flux_trial)
+    if junction_flux_trial:
+        orientation = 1 if inner else -1
+        junction_node = 1-orientation*HALF_WIDTH/(2*boundary_panels)
+        junction_squared = scalar(junction_node**2)
     master_rates, master_error = None, None
     sample_floor = mp.eps**2 if smooth_initial else 0
     profiles = ('smooth','even') if shared_smooth_lifts else (smooth_profile,)
@@ -333,6 +346,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         base = np.array([np.stack(row, axis=1).ravel() for row in (
             (s*z, z, 2*s*z, s*s*z), (empty, z/2, s*z/2, empty), (s*z, -z/2, empty, empty),
             (empty, z/2, empty, empty), (2*s*(z+s*dz), -s*dz, empty, empty), (empty, s*dz, empty, empty))])
+        if junction_flux_trial:
+            base = np.concatenate((base,junction_flux_columns(s,junction_squared,junction_flux_trial)),axis=1)
         if not inner:
             return base
         q = spline_jet(displacement_knots,s,4,4,drop=4)
@@ -346,6 +361,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
 
     cuts = sorted({*metric_edges,*packet_edges,
                    *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
+    if junction_flux_trial:
+        cuts = sorted({*cuts,junction_node})
     if inner and smooth_initial:
         # The high analytic jets are localized near the zero-extension points.
         lower,upper = Fraction(1,4),Fraction(3,4)
@@ -448,13 +465,13 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             return product(scalar_inverse,product(scalar_basis.T,mp.matrix(targets)))
 
         coefficient = fit_spline(smooth_profile)
-        q_columns = matrix(raw_sample[:4,:,base_count:base_count+len(coefficient)].reshape(-1,len(coefficient)))
+        q_columns = matrix(raw_sample[:4,:,packet_start:packet_start+len(coefficient)].reshape(-1,len(coefficient)))
         displacement = product(load,product(q_columns,coefficient))
         if compact_lapse:
             # The next two tensor groups are the master acceleration and the
             # Hessian of (Psi' + 3 Psi/r)/32. Integrate the latter as a lapse test.
             count = len(coefficient)
-            hessian_start = base_count+2*count
+            hessian_start = packet_start+2*count
             hessian = matrix(raw_sample[:4,:,hessian_start:hessian_start+count].reshape(-1,count))
             compact_rows = product(load,hessian).T
             if smooth_jets:
@@ -1140,6 +1157,20 @@ def preservation_origin_lift(remainder, new, resolved):
 def stage6_primary_trace(parent_coeff, stages, equations, groups, primary, drift, state,
                          offsets, master):
     """Expand the signed stage-six parent through all earlier preservation steps."""
+    detail = {
+        'face_charges':('inner_energy','inner_tangential_charge','inner_corner_area',
+                        'outer_energy','outer_tangential_charge','outer_corner_area'),
+        'flux_matching':('radial_flux_matching','tangential_flux_matching'),
+    }
+    primary_groups = []
+    for name,size in groups:
+        if name in detail:
+            if len(detail[name]) != size:
+                raise ValueError(f"Unexpected dimension for the ADM primary group {name}")
+            primary_groups.extend((entry,1) for entry in detail[name])
+        else:
+            primary_groups.append((name,size))
+    groups = primary_groups
     transform = product(equations,primary.T)
     pullback = product(inverse(product(transform.T,transform)),transform.T)
     span_defect = mp.norm(product(pullback,equations)-primary)
@@ -1793,7 +1824,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     test_family, test_count = getattr(args,'collar_multiplier',None) or (None,0)
     test_count = int(test_count)
     basis = getattr(args,'collar_test_basis','spline')
-    key = order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis
+    junction_flux_trial = getattr(args,'junction_flux_trial',None)
+    key = order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,junction_flux_trial
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
@@ -1805,7 +1837,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
         shell_edges = [2-r for r in reversed(edges)]
         shell = assemble_face(shell_edges,shell_edges,[],tests,shift_count,nodes,weights,
                               mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary,
-                              boundary_panels=boundary_panels)
+                              boundary_panels=boundary_panels,junction_flux_trial=junction_flux_trial)
         shell_cache[key] = nodes, weights, tests, shift_count, shell
     nodes,weights,tests,shift_count,outer = shell_cache[key]
     anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
@@ -1815,7 +1847,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                           mp.mpf(args.chart_cutoff),args.compare_master,args.compact_lapse,
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
                           exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts,
-                          analytic_momentum_lifts)
+                          analytic_momentum_lifts,junction_flux_trial)
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary:
@@ -1834,6 +1866,7 @@ def reference_charge_data(edges, coefficients, order, digits, args):
     reference.analytic_momentum_lifts = False
     reference.compare_boundary = False
     reference.collar_multiplier = None
+    reference.junction_flux_trial = None
     _,link,_ = assemble_case(edges,coefficients,0,order,digits,reference,{})
     _,_,_,phase,slots,_ = prepare_phase(link,'average',mp.mpf(args.primary_cutoff))
     return phase[slots,:]
@@ -2003,6 +2036,8 @@ def main():
                         help='Refine the proper lapse, radial or tangential tests by a collar submesh COUNT')
     parser.add_argument('--collar-test-basis',choices=('spline','polynomial'),default='spline',
                         help='Use clamped quartic splines or COUNT polynomial bubbles per collar half')
+    parser.add_argument('--junction-flux-trial',choices=('radial','tangential'),
+                        help='Bisect the last collar cell in the metric tensor component read by this flux')
     parser.add_argument('--smooth-initial',action='store_true',
                         help='Project the analytic packet into the ADM chart at the original initial charges.')
     parser.add_argument('--exact-smooth-lift',action='store_true',
@@ -2048,6 +2083,8 @@ def main():
         subpanels = int(count)*(2 if family == 'lapse' else 1)
         if args.collar_test_basis == 'spline' and any(n % subpanels for n in boundary_options):
             parser.error('Each test submesh must divide the fixed collar metric mesh')
+    if args.junction_flux_trial and not (args.charge_reference and args.fixed_charge and all(boundary_options)):
+        parser.error('--junction-flux-trial requires a frozen charge reference and positive collar panels')
     if args.charge_reference:
         if args.charge_reference[0] < 16 or args.charge_reference[1] < 30:
             parser.error('--charge-reference requires order at least 16 and at least 30 digits')
@@ -2140,6 +2177,8 @@ def run_cutoff_cases(edges, coefficients, case_sizes, args, multiplier_cutoffs, 
             if getattr(args,'collar_multiplier',None):
                 case['collar_multiplier'] = [args.collar_multiplier[0],int(args.collar_multiplier[1])]
                 case['collar_test_basis'] = args.collar_test_basis
+            if getattr(args,'junction_flux_trial',None):
+                case['junction_flux_trial'] = args.junction_flux_trial
             case['smooth_initial'] = args.smooth_initial
             case['exact_smooth_lift'] = args.exact_smooth_lift
             case['smooth_profile'] = profile
