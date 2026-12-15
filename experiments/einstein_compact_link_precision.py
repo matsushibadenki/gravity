@@ -138,7 +138,12 @@ def row_span(value, cutoff):
             retained = mp.sqrt(1-orthogonality)/mp.norm(product(normalizer, combination))
             if discarded < cutoff < retained:
                 return span, discarded, retained
-    _, s, right = mp.svd(value)
+    if value.rows < value.cols:
+        # mpmath allocates a square right factor even for a thin SVD of a wide matrix.
+        left, s, _ = mp.svd(value.T)
+        right = left.T
+    else:
+        _, s, right = mp.svd(value)
     rank = sum(v > cutoff for v in s)
     return right[:rank, :], (s[rank] if rank < len(s) else mp.mpf(0)), (s[rank-1] if rank else mp.mpf(0))
 

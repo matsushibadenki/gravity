@@ -1545,6 +1545,43 @@ python3 -B experiments/einstein_common_junction_momentum.py --variant paired4 \
   --common-stage-seven --output ADM_COMMON_STAGE_SEVEN.json
 ```
 
+##### Full displacement-rate compatibility
+
+Use the same determined-multiplier velocity operator in stages 5, 6 and 7. For each stage let $T$ have orthonormal columns tangent to the endpoint, momentum, rate and inherited ADM constraints. Use its projector $TT^\top$ to restrict the corrections. In each chart, project the quadrature-weighted displacement-rate sampler off the two independent reference amplitudes. Compress its full image into an orthonormal basis constructed from the sampler independently of the state and the constraints. Assemble the two projected responses into a single matrix $A$. The fit minimizes $\lVert Ay+e\rVert_2$, where $e$ is the stacked profile error before the correction. Re-evaluate the full sampler on the fitted state and measure the error outside the compressed image.
+
+Test the attainable profile rank at fixed cutoffs and record $\lVert A^\top z\rVert_2$ for the normalized residual $z$. When the residual is resolved, this quantity tests the left-null witness for incompatibility. The static checks track the endpoints, momentum moments, inherited constraints and weak rate probes. Evaluate the canonical pairing for the corrected state in both charts. Contract the residual with the native momentum-to-metric block, the Legendre-null seam contribution, the determined multiplier term and the remaining terms to locate its origin. The lapse matrices act on the lifted kinetic rate as a separate check.
+
+An added ADM row can be tested first in the null space of the resolved profile response and all earlier hard rows. If it can be satisfied there, the earlier least-squares residual still attains the minimum on the smaller affine space. Check the added equation and the change in the profile directly. Recompute the full response factorization if this continuation fails.
+
+For wide constraint matrices, the multiprecision SVD fallback uses the left singular vectors of the transposed matrix to recover the original right singular directions. This retains the same rank cutoff and avoids constructing a square singular-vector factor in the full phase dimension.
+
+The 16-panel average-frame input through stage 7 has complementary profile errors of $0.621$ and $0.348$ before the full-profile fit. The normalized error direction receives those magnitudes from the lapse-projected canonical momentum-to-metric term to within $9\times10^{-10}$. The determined multipliers contribute at most $9\times10^{-10}$ to the contraction. Both lapse test spaces annihilate the lifted kinetic rate to better than $2\times10^{-49}$ in these packet columns. This localizes the large input error to the kinetic response within the allowed lapse tangent.
+
+The 32-panel average-frame input has corresponding errors of $0.00709$ and $0.0160$. Its kinetic contractions reproduce the errors to within $2.5\times10^{-9}$. The lifted kinetic rates satisfy both lapse test spaces to better than $3\times10^{-50}$. The kinetic origin persists across the two interior resolutions.
+
+The results below agree between the two frames at the precision shown. The last column measures the bulk canonical pairing of the stage-seven state relative to the prepared packets before the optional pairing adjustment.
+
+| Interior panels | Profile ranks at stages 5, 6 and 7 | Largest full rate error after stage 7 | Pairing change from prepared packets |
+| ---: | ---: | ---: | ---: |
+| 16 | 189, 189, 187 | $6.21\times10^{-39}$ | $2.82\times10^{-9}$ |
+| 32 | 221, 221, 219 | $1.04\times10^{-38}$ | $4.52\times10^{-12}$ |
+
+Stage 7 removes two attainable directions on each grid. The reference momentum packets stay in the attainable profile to working precision. At 16 panels relative profile rank tolerances of $10^{-18}$ and $10^{-20}$ give the same stage-seven ranks, errors and pairing changes at the recorded precision. Direct sampling bounds the part of the post-fit error outside the compressed profile image by $2.3\times10^{-39}$ on these two grids. This tests the supplied quadrature rule at these grid sizes.
+
+Both inner-frame solves add the stage-six and stage-seven conditions in the fitted profile's null space. They recover the three ranks and the stage-seven pairing differences of the independent average-frame factorizations. The two stages keep each inner-frame joint residual at its stage-five value in the recorded precision.
+
+The optional `--match-pairing` trial holds the first packet column fixed. It fits each subsequent column to its prescribed pairings with the earlier columns in both charts. The correction is restricted to the tangent that preserves the full fitted profile and all hard linear rows. Record the resulting pairing defect and the actual change in the profile. A failed ordered fit would leave open the effect of a different packet order or a joint fit.
+
+In the 32-panel inner-frame trial, the three additions have ranks 1, 2 and 3. The prepared pairing is recovered in both charts within $2.39\times10^{-47}$. The additional correction gives a compressed profile change below $1.73\times10^{-42}$ and changes the previously locked span projections by less than $8.1\times10^{-54}$. The largest packet correction has norm $3.05\times10^{-5}$. The pairing test at other resolutions and the eighth ADM preservation condition are separate tests of the resulting state.
+
+The [full-profile checkpoint](../../experiments/checkpoints/adm-common-master-profile.json) includes the sampled-rate residuals, working rank bounds, the earlier hard-row errors, the uncorrected kinetic traces and the pairing changes.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 16 --order 28 --digits 52 --output ADM_COMMON_PROFILE.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

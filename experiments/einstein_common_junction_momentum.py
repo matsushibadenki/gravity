@@ -253,14 +253,17 @@ def multiplier_velocity(frame, stage, state):
     return drift,free
 
 
-def master_rate_probes(frame, stage):
+def master_rate_probes(frame, stage, *, model=None):
     """Pull the two displacement-rate amplitudes and eight momentum rates back to the state."""
+    q,p,_ = edges_of_phase(frame.link)
     reference = horizontal(*(frame.reference[:,i] for i in (1,0,3,2)))
-    reference_q,_ = master_components(frame.link,mul(frame.push,reference))
+    sample = frame.link.master_field[:,:q]
+    reference_q = mul(sample,mul(frame.push[:q,:],reference))
     basis = orthogonal_columns(horizontal(reference_q[:,1],reference_q[:,3]))
-    positions = mul(basis.T,frame.link.master_field)
-    probes = mul(adm.stack(positions,momentum_covectors(frame.link)),frame.push)
-    correction,drive,_ = multiplier_model(frame,stage)
+    positions = mul(mul(basis.T,sample),frame.push[:q,:])
+    moments = mul(frame.link.master_momentum_rows,frame.push[p:p+q,:])
+    probes = adm.stack(positions,moments)
+    correction,drive,_ = multiplier_model(frame,stage) if model is None else model
     rows = mul(probes-mul(mul(probes,correction),drive),frame.drift)
     return rows,mul(probes,reference),reference
 

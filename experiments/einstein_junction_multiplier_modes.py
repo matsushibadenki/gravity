@@ -187,8 +187,9 @@ def additional_directions(base, refined, old, new, embed, cutoff):
 
 
 def master_components(link, native):
+    """Sample the displacement and momentum in their native canonical slots."""
     q,p,_ = edges_of_phase(link)
-    return mul(link.master_field,native),mul(link.master_momentum_rows,native[p:p+q,:])
+    return mul(link.master_field[:,:q],native[:q,:]),mul(link.master_momentum_rows,native[p:p+q,:])
 
 
 def generator_trace(link, native, cutoff):

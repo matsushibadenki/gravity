@@ -2,8 +2,12 @@ from types import SimpleNamespace
 
 import mpmath as mp
 
+from einstein_compact_link_precision import row_span
 from einstein_common_junction_momentum import (
     append_locked_rows, master_rate_probes, multiplier_velocity, preserve_in_order, rank_sweep,
+)
+from einstein_common_junction_profile import (
+    fit_sampled_rate, hard_row_trace, keep_sampled_rate, profile_operator, restore_pairing,
 )
 
 
@@ -83,3 +87,78 @@ def test_rate_covectors_reproduce_the_master_observables_of_the_solved_flow():
     velocity,_ = multiplier_velocity(frame,stage,state)
     assert rows*state == mp.matrix([velocity[i] for i in (0,1,8,9)])
     assert targets[0,1] == targets[1,3] == 1
+
+
+def test_full_sampled_rate_resolves_the_weak_response_and_certifies_the_remaining_defect():
+    with mp.workdps(52):
+        tiny = mp.mpf('1e-15')
+        response = mp.matrix([[1,0],[0,tiny],[0,0]])
+        residual = mp.matrix([1,2*tiny,3*tiny])
+        change,witness,report = fit_sampled_rate(response,residual,mp.mpf('1e-18'))
+        assert report['rank'] == 2
+        assert mp.norm(change-mp.matrix([-1,-2])) < mp.mpf('1e-45')
+        assert mp.norm(witness-mp.matrix([0,0,1])) < mp.mpf('1e-44')
+        assert abs(mp.mpf(report['residual'][0])-3*tiny) < mp.mpf('1e-29')
+
+
+def test_sampled_rate_uses_the_complement_of_both_fixed_amplitudes():
+    ident = mp.eye(4)
+    link = SimpleNamespace(master_field=ident[:3,:],master_momentum_rows=mp.zeros(1,3),charge_start=6)
+    frame = SimpleNamespace(link=link,push=ident,drift=ident)
+    model = (mp.zeros(4,0),mp.zeros(0,4),mp.zeros(4,0))
+    reference = mp.zeros(4)
+    reference[0,1] = reference[1,3] = 1
+    response,target,_,basis,info = profile_operator(frame,model,reference)
+    expected = mp.matrix([[0,0,0,0],[0,0,0,0],[0,0,1,0]])
+    assert basis.T*response == expected
+    assert target == mp.zeros(1,4)
+    assert info == {'rank':1,'sampler_error':'0.0'}
+
+
+def test_profile_witness_resolves_repeated_hard_rows_without_double_counting():
+    row = mp.matrix([[1,0]])
+    report = hard_row_trace([('lapse',row),('duplicate',row)],row,mp.matrix([[4,0]]),mp.matrix([3,5]))
+    assert report['covector_reconstruction'] == ['0.0']
+    assert report['source_contractions'] == {'lapse':['6.0'],'duplicate':['6.0']}
+    assert report['reconstructed'] == ['12.0']
+
+
+def test_wide_working_precision_rank_uses_the_transposed_thin_factor(monkeypatch):
+    svd = mp.svd
+
+    def thin_only(value):
+        assert value.rows >= value.cols
+        return svd(value)
+
+    monkeypatch.setattr(mp,'svd',thin_only)
+    with mp.workdps(48):
+        equations = mp.zeros(2,40)
+        equations[0,1] = 1
+        equations[1,38] = mp.mpf('1e-16')
+        span,discarded,retained = row_span(equations,mp.mpf('1e-18'))
+        assert span.rows == 2 and discarded == 0
+        assert retained == mp.mpf('1e-16')
+        assert equations*span.T*span == equations
+
+
+def test_late_adm_lock_uses_only_the_remaining_profile_nullspace():
+    ident = mp.eye(3)
+    profile = ident[:1,:]
+    state = mp.matrix([2,0,1])
+    locked = ident[:2,:]
+    cutoff = mp.mpf('1e-12')
+    result,span = keep_sampled_rate(ident[2:,:],mp.matrix([4]),profile,state,locked,cutoff)
+    assert result == mp.matrix([2,0,4]) and span.rows == 3
+    assert keep_sampled_rate(profile,mp.matrix([3]),profile,state,locked,cutoff) is None
+    assert keep_sampled_rate(profile,mp.matrix([3]),profile,state,ident[1:2,:],cutoff) is None
+
+
+def test_pairing_can_be_restored_without_changing_the_fitted_profile():
+    ident = mp.eye(2)
+    locked = ident[:1,:]
+    link = SimpleNamespace(master_momentum_rows=mp.eye(1),charge_start=2)
+    frame = SimpleNamespace(link=link,push=ident,phase=ident)
+    rate = mp.matrix([[1,0]])
+    report = restore_pairing(frame,frame,ident,mp.diag([1,2]),locked,rate,mp.mpf('1e-12'))
+    assert report['pairing_error'] == report['profile_change'] == ['0.0','0.0']
+    assert report['correction'] == ['0.0','1.0']

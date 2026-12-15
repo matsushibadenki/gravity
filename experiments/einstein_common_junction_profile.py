@@ -1,0 +1,373 @@
+"""Test the full sampled master displacement rate on the common ADM junction."""
+
+import argparse
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import mpmath as mp
+import numpy as np
+
+import einstein_compact_link_precision as adm
+from einstein_common_junction_momentum import (
+    append_locked_rows, common_blocks, master_rate_probes, multiplier_model, stack_blocks,
+)
+from einstein_coupled_junction import (
+    VARIANTS, embed_junction, extend_joint_span, fit_affine_rows, momentum_covectors, prepare_gauge,
+)
+from einstein_junction_multiplier_modes import (
+    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, horizontal,
+    master_components, mul, norms, orthogonal_columns, project_off,
+)
+
+
+def locked_prefix(base, fine, embedding, cutoff, weak_cutoff):
+    """Build the affine stage-five state with the fixed data imposed first."""
+    a,old = base
+    b,new = fine
+    mapping = mul(b.pull,mul(embedding[0],a.push))
+    _,fixed,_,_ = common_blocks(a,b,old[:1],new[:1],*embedding)
+    rows,targets = stack_blocks(fixed)
+    rows = mul(rows,a.push)
+    locked = adm.row_span(rows,cutoff)[0]
+    anchor,_ = fit_affine_rows(rows,targets,locked,a.phase)
+    inherited = adm.stack(old[5].inherited,mul(new[5].inherited,mapping))
+    rhs = adm.stack(old[5].offsets,new[5].offsets)
+    response = project_off(locked,inherited.T).T
+    span,discarded,_ = adm.row_span(response,cutoff)
+    if discarded >= weak_cutoff:
+        span,_ = extend_joint_span(span,response,weak_cutoff)
+    span = orthogonal_columns(project_off(locked,span.T)).T
+    state,_ = fit_affine_rows(inherited,rhs,span,anchor)
+    return state,adm.stack(locked,span),mapping,mul(embedding[1],a.push)
+
+
+def seeded_span(rows, cutoff):
+    """Use a binary64 seed for the strong rows and measure the discarded part in MP."""
+    left,singular,_ = np.linalg.svd(adm.as_double(rows),full_matrices=False)
+    floor = 8*np.finfo(float).eps*max(rows.rows,rows.cols)*max(singular,default=0.)
+    count = np.count_nonzero(singular > max(floor,float(cutoff)))
+    if not count:
+        return mp.zeros(0,rows.cols),mp.norm(rows)
+    coefficients = adm.matrix(left[:,:count].T/singular[:count,None])
+    span = orthogonal_columns(mul(coefficients,rows).T).T
+    return span,mp.norm(project_off(span,rows.T))
+
+
+def unit_columns(values):
+    normalized = mp.zeros(values.rows,values.cols)
+    for i in range(values.cols):
+        magnitude = mp.norm(values[:,i])
+        if magnitude:
+            normalized[:,i] = values[:,i]/magnitude
+    return normalized
+
+
+def fit_sampled_rate(response, residual, rtol, *, return_span=False):
+    """Resolve the sampled response span before testing its affine right side."""
+    scale = max(1,mp.norm(response))
+    cutoff = rtol*scale
+    strong_cutoff = max(rtol,mp.mpf('1e-10'))*scale
+    span,discarded,retained = adm.row_span(response,strong_cutoff)
+    strong_rank = span.rows
+    weak_bounds = None
+    if discarded >= cutoff and strong_cutoff > cutoff:
+        if span.rows:
+            span,weak_bounds = extend_joint_span(span,response,cutoff)
+        else:
+            span,discarded,retained = adm.row_span(response,cutoff)
+    change,_ = fit_affine_rows(response,-residual,span,mp.zeros(response.cols,residual.cols))
+    leftover = residual+mul(response,change)
+    witness = unit_columns(leftover)
+    report = dict(rank=span.rows,strong_rank=strong_rank,
+                  rank_bounds=[as_report(discarded),as_report(retained)],
+                  weak_quotient_bounds=list(map(as_report,weak_bounds)) if weak_bounds else None,
+                  cutoff=as_report(cutoff),residual=norms(leftover),
+                  left_null_error=norms(mul(response.T,witness)))
+    return (change,witness,report,span) if return_span else (change,witness,report)
+
+
+def keep_sampled_rate(rows, targets, profile_rows, state, locked, cutoff):
+    """Try the added ADM rows in the tangent that already preserves the fitted profile."""
+    candidate,span,_ = append_locked_rows(rows,targets,locked,state,cutoff)
+    step = candidate-state
+    precision = 100*mp.eps**mp.mpf('.6')
+    static_error = mp.norm(mul(rows,candidate)-targets)
+    rate_error = mp.norm(mul(profile_rows,step))
+    if (static_error > precision*max(1,mp.norm(rows)*mp.norm(candidate),mp.norm(targets))
+            or rate_error > precision*max(1,mp.norm(profile_rows)*mp.norm(step))):
+        return None
+    return candidate,span
+
+
+def bulk_pairing(frame, state):
+    """Pull the bulk canonical pairing back to the four packet columns."""
+    q,p,_ = edges_of_phase(frame.link)
+    native = mul(frame.push,state)
+    pair = mul(native[:q,:].T,native[p:p+q,:])
+    return pair-pair.T
+
+
+def pairing_covectors(frame, state):
+    """Pair each supplied state with a variation in the last argument."""
+    q,p,_ = edges_of_phase(frame.link)
+    native = mul(frame.push,state)
+    rows = mp.zeros(native.cols,native.rows)
+    rows[:,:q] = -native[p:p+q,:].T
+    rows[:,p:p+q] = native[:q,:].T
+    return mul(rows,frame.push)
+
+
+def restore_pairing(a, b, mapping, state, locked, profile_rows, cutoff):
+    """Try the prepared canonical pairing on the full rate-preserving tangent."""
+    targets = bulk_pairing(a,a.phase),bulk_pairing(b,b.phase)
+    candidate = state.copy()
+    fits = []
+    for column in range(1,state.cols):
+        previous = candidate[:,:column]
+        rows = adm.stack(pairing_covectors(a,previous),
+                         mul(pairing_covectors(b,mul(mapping,previous)),mapping))
+        rhs = adm.stack(*(target[:column,column] for target in targets))
+        candidate[:,column],_,info = append_locked_rows(rows,rhs,locked,state[:,column],cutoff)
+        fits.append(info)
+    delta = candidate-state
+    pairs = bulk_pairing(a,candidate),bulk_pairing(b,mul(mapping,candidate))
+    return dict(pairing_error=[as_report(mp.norm(value-target)) for value,target in zip(pairs,targets)],
+                correction=norms(delta), previously_locked_change=norms(mul(locked,delta)),
+                profile_change=norms(mul(profile_rows,delta)), column_fits=fits)
+
+
+def rate_action(frame, model, state):
+    correction,drive,_ = model
+    drift = mul(frame.drift,state)
+    return drift-mul(correction,mul(drive,drift))
+
+
+def native_rate_terms(frame, model, reference, state, basis, witness):
+    """Contract a profile witness with the native canonical drift and multiplier terms."""
+    link = frame.link
+    q,p,_ = edges_of_phase(link)
+    native = mul(frame.push,state)
+    native_drift = mul(link.hamiltonian_drift[:q,:],native)
+    sample = link.master_field[:,:q]
+    momentum_rate = mul(link.hamiltonian_drift[:q,p:p+q],native[p:p+q,:])
+    null = link.null_velocity[:q,:]
+    seam_velocity = mul(null,mul(null.T,native_drift))
+    kinetic = project_off(null.T,momentum_rate)
+    determined = mul(frame.push[:q,:],rate_action(frame,model,state))-native_drift
+    target = mul(frame.push[:q,:],reference)
+    terms = {'lapse_projected_kinetic':kinetic, 'legendre_null_seam':seam_velocity,
+             'other_canonical_slots':native_drift-kinetic-seam_velocity,
+             'determined_multipliers':determined, 'reference':-target}
+    observed = {name:project_off(basis,mul(sample,value)) for name,value in terms.items()}
+    contractions = {name:[as_report(mp.fdot(witness[:,i],term[:,i])) for i in range(state.cols)]
+                    for name,term in observed.items()}
+    _,tangent,lapse,compact,_ = link.comparison_geometry
+    lifted = mul(tangent,kinetic)
+    return dict(witness_contractions=contractions, norms={k:norms(v) for k,v in observed.items()},
+                lapse_on_kinetic_rate=norms(mul(lapse,lifted)),
+                compact_lapse_on_kinetic_rate=norms(mul(compact,lifted)))
+
+
+def rate_covector(frame, model, basis, witness):
+    q,_,_ = edges_of_phase(frame.link)
+    sample_dual = mul(project_off(basis,witness).T,frame.link.master_field[:,:q])
+    probes = mul(sample_dual,frame.push[:q,:])
+    correction,drive,_ = model
+    return mul(probes-mul(mul(probes,correction),drive),frame.drift)
+
+
+def profile_operator(frame, model, reference):
+    """Compress the independent sample image while preserving its Euclidean norm."""
+    q,_,_ = edges_of_phase(frame.link)
+    sample = frame.link.master_field[:,:q]
+    expected = mul(sample,mul(frame.push[:q,:],reference))
+    amplitudes = orthogonal_columns(horizontal(expected[:,1],expected[:,3])).T
+    perpendicular = project_off(amplitudes,sample)
+    # Certify the span of the sampler itself, independent of the constrained state.
+    scale = max(1,mp.norm(perpendicular))
+    cutoff = max(mp.mpf('1e-30'),mp.eps**mp.mpf('.6'))*scale
+    samples = perpendicular.T
+    basis,discarded = seeded_span(samples,cutoff)
+    if discarded >= cutoff:
+        if basis.rows:
+            basis,_ = extend_joint_span(basis,samples,cutoff)
+        else:
+            basis = adm.row_span(samples,cutoff)[0]
+    basis = orthogonal_columns(project_off(amplitudes,basis.T)).T
+    compression_error = mp.norm(project_off(basis,perpendicular))
+    probes = mul(mul(basis,sample),frame.push[:q,:])
+    correction,drive,_ = model
+    rows = mul(probes-mul(mul(probes,correction),drive),frame.drift)
+    return rows,mul(basis,expected),amplitudes,basis,dict(rank=basis.rows, sampler_error=as_report(compression_error))
+
+
+def hard_row_trace(blocks, locked, gradient, delta):
+    """Lift a sampled left witness to the original groups of hard affine rows."""
+    rows = adm.stack(*(values for _,values in blocks))
+    design = mul(rows,locked.T)
+    target = mul(locked,gradient.T)
+    weights = mul(design,mul(adm.inverse(mul(design.T,design)),target))
+    reconstructed = mul(rows.T,weights)
+    shifts = mul(rows,delta)
+    contributions = {}
+    start = 0
+    for name,block in blocks:
+        stop = start+block.rows
+        contributions[name] = [as_report(mp.fdot(weights[start:stop,i],shifts[start:stop,i]))
+                               for i in range(delta.cols)]
+        start = stop
+    return dict(covector_reconstruction=norms(reconstructed-gradient.T),
+                source_contractions=contributions,
+                reconstructed=[as_report(mp.fdot(reconstructed[:,i],delta[:,i])) for i in range(delta.cols)])
+
+
+def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,7), match_pairing=False):
+    """Test compatibility after each of stages five, six, and seven."""
+    a,old = base
+    b,new = fine
+    state,locked,mapping,common_normals = prefix
+    chart_models = (multiplier_model(a,old[6]),multiplier_model(b,new[6]))
+    coarse_rows,coarse_rhs,ref_a = master_rate_probes(a,old[6],model=chart_models[0])
+    fine_rows,fine_rhs,ref_b = master_rate_probes(b,new[6],model=chart_models[1])
+    rates = adm.stack(coarse_rows,mul(fine_rows,mapping))
+    rate_rhs = adm.stack(coarse_rhs,fine_rhs)
+    state,locked,rate_lock = append_locked_rows(rates,rate_rhs,locked,state,cutoff)
+    print(f'  weak rate rank {rate_lock["added_rank"]}, compressing both profile samplers',flush=True)
+    op_a,target_a,basis_a,compression_a,operator_a = profile_operator(a,chart_models[0],ref_a)
+    op_b,target_b,basis_b,compression_b,operator_b = profile_operator(b,chart_models[1],ref_b)
+    profile_rows = adm.stack(op_a,mul(op_b,mapping))
+    profile_targets = adm.stack(target_a,target_b)
+    print(f'  sample ranks {op_a.rows}/{op_b.rows}',flush=True)
+    initial_q,momentum_targets = master_components(a.link,mul(a.push,a.phase))
+    q_basis = orthogonal_columns(horizontal(initial_q[:,0],initial_q[:,2])).T
+    q,_,_ = edges_of_phase(a.link)
+    positions = mul(mul(q_basis,a.link.master_field[:,:q]),a.push[:q,:])
+    blocks = [
+        ('common_lapse',common_normals),
+        ('endpoints',adm.stack(a.endpoint_rows,mul(b.endpoint_rows,mapping))),
+        ('initial_displacement_amplitudes',positions),
+        ('initial_momentum_moments',adm.stack(mul(momentum_covectors(a.link),a.push),
+                                              mul(momentum_covectors(b.link),mul(b.push,mapping)))),
+        ('primary',adm.stack(old[0].inherited,mul(new[0].inherited,mapping))),
+        ('weak_rates',rates),
+    ]
+    for i in range(5):
+        blocks.append((f'stage_{i+1}',adm.stack(old[i].new,mul(new[i].new,mapping))))
+    checkpoints = {}
+    profile_solution = None
+    for number in (5,6,7):
+        static = None
+        continued = None
+        if number > 5:
+            old_row,new_row = old[number-1],new[number-1]
+            rows = adm.stack(old_row.new,mul(new_row.new,mapping))
+            targets = adm.stack(old_row.new_offsets,new_row.new_offsets)
+            state,locked,static = append_locked_rows(rows,targets,locked,state,cutoff)
+            blocks.append((f'stage_{number}',rows))
+            if profile_solution is not None:
+                continued = keep_sampled_rate(rows,targets,profile_rows,*profile_solution,cutoff)
+        if number not in profile_stages:
+            profile_solution = continued
+            continue
+        print(f'  stage {number}: {locked.rows} locked directions',flush=True)
+        fine_state = mul(mapping,state)
+        if continued is None:
+            response = project_off(locked,profile_rows.T).T
+            error = mul(profile_rows,state)-profile_targets
+            change,witness,rank,span = fit_sampled_rate(response,error,rank_rtol,return_span=True)
+            delta = project_off(locked,change)
+            corrected = state+delta
+            span = orthogonal_columns(project_off(locked,span.T)).T
+            profile_solution = corrected,adm.stack(locked,span)
+            rank['method'] = 'sampled_response_factorization'
+        else:
+            corrected,span = profile_solution = continued
+            delta = corrected-state
+            error = mul(profile_rows,corrected)-profile_targets
+            witness = unit_columns(error)
+            rank = dict(rank=span.rows-locked.rows,method='continued_in_profile_nullspace',
+                        residual=norms(error),
+                        left_null_error=norms(project_off(locked,mul(profile_rows.T,witness))))
+        checkpoint = dict(tangent_dimension=locked.cols-locked.rows, static_residual_after=norms(mul(locked,delta)),
+                          correction=norms(delta), weak_rate_residual_after=norms(mul(rates,corrected)-rate_rhs),
+                          added_static_lock=static,
+                          **rank)
+        left_a,left_b = mul(compression_a.T,witness[:op_a.rows,:]),mul(compression_b.T,witness[op_a.rows:,:])
+        chart_data = (
+            ('baseline',a,old[number-1],chart_models[0],ref_a,basis_a,compression_a,state,corrected,left_a),
+            ('refined',b,new[number-1],chart_models[1],ref_b,basis_b,compression_b,fine_state,
+             mul(mapping,corrected),left_b),
+        )
+        for name,frame,stage,model,reference,basis,compression,initial,final,left in chart_data:
+            derivatives = rate_action(frame,model,horizontal(initial,final))-horizontal(reference,reference)
+            qerr,perr = master_components(frame.link,mul(frame.push,derivatives))
+            initial_error = project_off(basis,qerr[:,:state.cols])
+            final_error = qerr[:,state.cols:]
+            missed = project_off(compression,project_off(basis,final_error))
+            _,momentum = master_components(frame.link,mul(frame.push,final))
+            preservation = adm.stack(mul(stage.inherited,final)-stage.offsets,
+                                     mul(stage.new,final)-stage.new_offsets)
+            checkpoint[name] = dict(initial_profile_error=norms(initial_error), full_rate_error=norms(final_error),
+                                    profile_compression_error=norms(missed),
+                                    momentum_rate_error=norms(perr[:,state.cols:]),
+                                    momentum_error=norms(momentum-momentum_targets),
+                                    endpoint_error=norms(mul(frame.endpoint_rows,final)-frame.endpoint_values),
+                                    preservation_error=norms(preservation),
+                                    pairing_change=as_report(mp.norm(bulk_pairing(frame,final)-bulk_pairing(frame,initial))),
+                                    pairing_change_from_prepared=as_report(mp.norm(bulk_pairing(frame,final)
+                                                                                  -bulk_pairing(frame,frame.phase))),
+                                    trace=native_rate_terms(frame,model,reference,final,basis,left))
+            if number == 7:
+                checkpoint[name]['initial_trace'] = native_rate_terms(frame,model,reference,initial,basis,
+                                                                      unit_columns(initial_error))
+        checkpoints[str(number)] = checkpoint
+        print(f'  stage {number}: profile rank {rank["rank"]}, residual {rank["residual"]}',flush=True)
+        if number == 7:
+            gradient = rate_covector(a,chart_models[0],basis_a,left_a)
+            gradient += mul(rate_covector(b,chart_models[1],basis_b,left_b),mapping)
+            checkpoint['hard_row_witness'] = hard_row_trace(blocks,locked,gradient,corrected-a.phase)
+            if match_pairing:
+                checkpoint['pairing_attempt'] = restore_pairing(a,b,mapping,*profile_solution,profile_rows,cutoff)
+    return dict(rate_lock=rate_lock, sample_operators=dict(baseline=operator_a,refined=operator_b), stages=checkpoints)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--panels',type=int,required=True)
+    parser.add_argument('--order',type=int,default=28)
+    parser.add_argument('--digits',type=int,default=52)
+    parser.add_argument('--gauge',choices=GAUGES,nargs='+',default=GAUGES)
+    parser.add_argument('--rank-rtol',default='1e-18')
+    parser.add_argument('--match-pairing',action='store_true')
+    parser.add_argument('--output',type=Path,required=True)
+    args = parser.parse_args()
+    reference = json.loads(REFERENCE.read_text())
+    reference.update(panels=args.panels,order=args.order)
+    with mp.workdps(args.digits):
+        rank_rtol = mp.mpf(args.rank_rtol)
+        if not 0 < rank_rtol < 1:
+            parser.error('The relative rank tolerance must be between zero and one')
+        cutoff = mp.mpf(reference['cutoffs']['primary'])
+        weak_cutoff = mp.mpf('1e-18')
+        base,_ = assemble_fixed_link(reference,None,args.digits,shared_subdivisions=4)
+        variant,pieces,matched = VARIANTS['paired4']
+        fine,_ = assemble_fixed_link(reference,variant,args.digits,subdivisions=pieces,
+                                     shared_subdivisions=4,matched_tests=matched)
+        embed,normals,geometry = embed_junction(base,fine,cutoff)
+        data = {k:reference[k] for k in ('panels','boundary_panels','order','collar_half_width','charge_reference','cutoffs')}
+        data.update(digits=args.digits,phase_columns=PHASE_COLUMNS,geometry=geometry,
+                    rate_rank_rtol=args.rank_rtol,match_pairing=args.match_pairing,gauges={})
+        for gauge in args.gauge:
+            print(f'{gauge}: preparing common ADM profile',flush=True)
+            a,b = (prepare_gauge(link,gauge,reference['cutoffs'],steps=7) for link in (base,fine))
+            prefix = locked_prefix(a,b,(embed,normals),cutoff,weak_cutoff)
+            data['gauges'][gauge] = audit_profile(a,b,prefix,weak_cutoff,rank_rtol,match_pairing=args.match_pairing)
+            with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as checkpoint:
+                json.dump(data,checkpoint,indent=2)
+                checkpoint.write('\n')
+            Path(checkpoint.name).replace(args.output)
+
+
+if __name__ == '__main__':
+    main()
