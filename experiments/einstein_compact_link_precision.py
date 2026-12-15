@@ -1240,6 +1240,8 @@ def stage6_primary_trace(parent_coeff, stages, equations, groups, primary, drift
     span_defect = mp.norm(product(pullback,equations)-primary)
     stringify = lambda x: mp.nstr(x,16)
     by_origin = mp.zeros(len(groups),2)
+    apply_drift = multiply_right(drift.T)
+    apply_equations = multiply_right(equations.T)
 
     def descend(coeff, values, levels):
         if levels:
@@ -1247,10 +1249,10 @@ def stage6_primary_trace(parent_coeff, stages, equations, groups, primary, drift
             stop = previous.rows
             descend(coeff[:,:stop],values,levels[:-1])
             tangent = values-product(previous.T,product(previous,values))
-            descend(product(coeff[:,stop:],lift),product(drift,tangent),levels[:-1])
+            descend(product(coeff[:,stop:],lift),apply_drift(tangent.T).T,levels[:-1])
             return
         raw_coeff = product(coeff,pullback)
-        values = product(equations,values)
+        values = apply_equations(values.T).T
         start = 0
         for i,(_,size) in enumerate(groups):
             end = start+size

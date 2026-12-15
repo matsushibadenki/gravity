@@ -1501,6 +1501,50 @@ The separate 32-panel replays add a row at each of stages 7 and 8. On the paired
 The [checkpoint summary](../../experiments/checkpoints/adm-common-junction-momentum-summary.json) records the original run settings and principal measurements. The [regenerated checkpoint](../../experiments/checkpoints/adm-common-junction-momentum.json) contains the rank sweeps and preservation replays for five comparisons in both frames, along with the source traces for the paired 16-panel trial. For a new report, set the output path in a persistent directory. The driver saves the results after each frame and supports the 32-panel check through stage 8 with `--panels 32 --preservation-stages 8`.
 
 
+##### Stage-seven test on the endpoint-locked common state
+
+Use the four-piece matched junction with proper half-width $1/8$, the same six initial boundary charges, and the smooth and even master packets. Pull the refined constraint rows back to the baseline canonical chart. First solve through stage 5 while holding the endpoints, the two displacement amplitudes and all eight weak momentum moments in each chart. Then add the stage-six rows of both charts on the orthogonal complement of the locked span. Test stage 7 on this state before attempting to impose it on the same locked data. Keep the added rank, the unfulfilled affine right sides and any change in the earlier locks as separate measurements.
+
+For inherited orthonormal rows $R x=d$, let $D$ be the Hamiltonian drift, $F$ the multiplier flow and $P$ the projector on the range of $RF$. The next preservation residual before row normalization is
+
+$$
+(I-P)RD\bigl[x-R^\top(Rx-d)\bigr].
+$$
+
+The lift of the normalized stage-seven row projects this expression onto its parent equation. Recursively substituting the preceding parent rows expresses that contraction in terms of the original dressed ADM equations, with separate inner and outer corner areas and radial and tangential fluxes. The independent analytic master rates apply to the prepared packets. The rate comparison with the corrected packets records the full sampled displacement and weak momentum errors and the remaining multiplier flow. It also measures the antisymmetrized bulk canonical pairing before and after the added conditions.
+
+Choose the determined multipliers in $(\ker RF)^\perp$. For a master observable with linear map $M$, the Frobenius norm of $MF\Pi_{\ker RF}$ bounds the change in its rate per unit norm of the remaining multiplier coefficients. Record this norm for the displacement profile and the weak momentum moments separately. The parent decomposition uses a minimum-norm lift to the dressed primary equations, so the signed total is the reconstruction check for the individual group contributions.
+
+At Gauss order 28 and 52 decimal digits, stages 6 and 7 each add two independent rows in the joint chart. The table gives the normalized stage-seven momentum residuals on the stage-six common state, before imposing stage 7. Both frames reproduce the values shown at the recorded precision. The two frames also give the same displacement-rate errors and canonical pairing changes at each interior resolution.
+
+| Interior panels | Tensor chart | Smooth packet | Even packet |
+| ---: | --- | ---: | ---: |
+| 16 | Baseline | $1.94\times10^{-7}$ | $2.95\times10^{-8}$ |
+| 16 | Four-piece matched | $5.53\times10^{-11}$ | $6.74\times10^{-11}$ |
+| 32 | Baseline | $1.58\times10^{-8}$ | $2.57\times10^{-8}$ |
+| 32 | Four-piece matched | $1.95\times10^{-11}$ | $4.16\times10^{-11}$ |
+
+The oriented corner-area terms give the largest individual contractions in the ADM parent reconstruction and partly cancel. Energy matching and radial flux matching contribute to the remaining contraction. The stage-seven correction reduces the normalized defects below $1.4\times10^{-57}$ on both grids in both frames. The weak momentum moments and the endpoints differ from their locked values by less than $10^{-48}$ through stage 6.
+
+On the 16- and 32-panel grids, the bulk pairing changes by $3.75\times10^{-21}$ and $1.38\times10^{-21}$ when stage 6 is added. The pairing differences from the originally prepared packets are $1.65\times10^{-8}$ and $9.91\times10^{-8}$, respectively. Adding stage 7 changes the pairing by a further $4.28\times10^{-10}$ and $1.88\times10^{-9}$. These changes test the effect of using the static constraint fit as an initial-state map.
+
+The corrected smooth and even momentum packets have sampled displacement-rate errors of $(0.636,0.360)$ at 16 panels and $(0.00948,0.0214)$ at 32 panels. The reference rates have norms $0.0302$ and $0.0638$ on both grids. Even at 32 panels the differences are about $31\%$ and $34\%$ of the respective reference rates. The prepared baseline packets have errors below $6.24\times10^{-14}$ and the prepared matched packets have errors below $4.10\times10^{-18}$ with the same determined-multiplier prescription. The stage-six update changes the rate by at most $4.38\times10^{-5}$ in these comparisons. The corrected rate defect therefore already occurs through stage 5. The free-multiplier displacement-rate norm is below $3\times10^{-37}$ per unit coefficient in the average frame.
+
+At 16 panels, independent reassemblies at Gauss order 24 and 52 digits and at order 28 and 60 digits reproduce the joint ranks, the stage-seven momentum residuals, the displacement-rate errors of the momentum packets and the pairing changes at the recorded precision in both frames. The two interior resolutions establish a grid dependence of the corrected state. A continuum scaling requires further interior refinement.
+
+The rate-lock control pulls the two independent displacement-rate amplitudes and the eight weak momentum rates back to linear functions of the initial state using the determined multiplier solution. Add them in the stage-six tangent, then test stage 7 on the resulting tangent. Record any incompatible right sides, the needed state correction and the error in the entire sampled displacement rate. This last measurement tests components orthogonal to the two locked amplitudes.
+
+On the 16-panel average-frame trial, the rate probes from the two charts add 16 independent rows. The two stage-seven rows are still independent on the rate-locked tangent. After both updates, the rate probe residuals are below $2.0\times10^{-44}$ and the momentum-rate errors are below $9.0\times10^{-52}$. The full displacement-rate errors remain $0.621$ and $0.348$ in each chart. The discrepancy is concentrated in the complement of the two displacement-rate amplitudes. A further test must constrain or resolve that complement before using this state in a composition calculation.
+
+The [numerical checkpoint](../../experiments/checkpoints/adm-common-stage-seven.json) records the finite-grid comparisons, the prepared-packet rate control, the independent 16-panel check that imposes the endpoint and master data before the inherited constraint rows, and the trial with rate probes.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_momentum.py --variant paired4 \
+  --panels 16 --order 28 --digits 52 --preservation-stages 8 \
+  --common-stage-seven --output ADM_COMMON_STAGE_SEVEN.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

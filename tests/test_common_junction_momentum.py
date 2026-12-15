@@ -1,6 +1,10 @@
+from types import SimpleNamespace
+
 import mpmath as mp
 
-from einstein_common_junction_momentum import preserve_in_order, rank_sweep
+from einstein_common_junction_momentum import (
+    append_locked_rows, master_rate_probes, multiplier_velocity, preserve_in_order, rank_sweep,
+)
 
 
 def test_sweep_distinguishes_weak_rank_from_incompatible_affine_data():
@@ -35,3 +39,47 @@ def test_ordered_fit_identifies_the_first_incompatible_new_source():
         assert report['stage_1']['added'] == 0
         assert mp.mpf(report['stage_1']['residual'][0]) < mp.mpf('1e-36')
         assert report['stage_2']['groups']['second_copy'] == ['1.0']
+
+
+def test_adding_a_preservation_row_keeps_the_previously_locked_data():
+    with mp.workdps(45):
+        locked = mp.matrix([[1,0,0]])
+        state = mp.matrix([3,0,7])
+        tiny = mp.mpf('4e-16')
+        equations = mp.matrix([[1,tiny,0],[1,tiny,0]])
+        targets = mp.matrix([3+tiny,3+2*tiny])
+        result,span,report = append_locked_rows(equations,targets,locked,state,mp.mpf('1e-18'))
+        assert result[0] == state[0] and result[2] == state[2]
+        assert abs(result[1]-mp.mpf('1.5')) < mp.mpf('1e-28')
+        assert span.rows == 2 and report['added_rank'] == 1
+        assert abs(mp.mpf(report['residual'][0])-tiny/mp.sqrt(2)) < mp.mpf('1e-30')
+
+
+def test_multiplier_velocity_leaves_only_the_unresolved_equations_driven():
+    rows = mp.eye(3)[:2,:]
+    frame = SimpleNamespace(drift=mp.eye(3),flow=mp.matrix([[1,0],[0,0],[0,1]]))
+    stage = SimpleNamespace(inherited=rows,mapping=rows*frame.flow,resolved=mp.matrix([[1,0]]))
+    velocity,free = multiplier_velocity(frame,stage,mp.matrix([3,4,5]))
+    assert velocity == mp.matrix([0,4,5])
+    assert free == mp.matrix([[0,0],[0,0],[0,1]])
+    assert rows*free == mp.zeros(2,2)
+    batch,batch_free = multiplier_velocity(frame,stage,mp.matrix([[3,8],[4,9],[5,10]]))
+    assert batch == mp.matrix([[0,0],[4,9],[5,10]])
+    assert batch_free == free
+
+
+def test_rate_covectors_reproduce_the_master_observables_of_the_solved_flow():
+    identity = mp.eye(16)
+    link = SimpleNamespace(identity=identity,charge_start=10,master_field=identity[:2,:],
+                           master_momentum_rows=mp.eye(2))
+    reference = mp.zeros(16,4)
+    reference[0,0] = reference[1,2] = 1
+    flow = identity[:,0:1]+identity[:,8:9]
+    frame = SimpleNamespace(link=link,push=identity,reference=reference,flow=flow,drift=2*identity)
+    inherited = identity[:1,:]
+    stage = SimpleNamespace(inherited=inherited,mapping=inherited*flow,resolved=mp.eye(1))
+    rows,targets,_ = master_rate_probes(frame,stage)
+    state = mp.matrix(list(range(1,17)))
+    velocity,_ = multiplier_velocity(frame,stage,state)
+    assert rows*state == mp.matrix([velocity[i] for i in (0,1,8,9)])
+    assert targets[0,1] == targets[1,3] == 1

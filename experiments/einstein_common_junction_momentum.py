@@ -9,11 +9,12 @@ import mpmath as mp
 
 import einstein_compact_link_precision as adm
 from einstein_coupled_junction import (
-    VARIANTS, embed_junction, extend_joint_span, fit_affine_rows, momentum_covectors, prepare_gauge,
+    VARIANTS, common_inherited, embed_junction, extend_joint_span, fit_affine_rows,
+    momentum_covectors, prepare_gauge,
 )
 from einstein_junction_multiplier_modes import (
-    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, horizontal, master_components,
-    mul, norms, orthogonal_columns, packet_tangency, project_off, replay_report,
+    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, horizontal,
+    master_components, mul, norms, orthogonal_columns, packet_tangency, project_off, replay_report,
 )
 
 
@@ -202,9 +203,10 @@ def crossed_grid_report(base, fine, embedding, cutoffs):
     return report
 
 
-def prepared_momentum_origin(frame, stages, number):
-    """Pull a prepared momentum residual back through the original ADM rows."""
+def prepared_momentum_origin(frame, stages, number, *, state=None):
+    """Pull the momentum residual of the supplied state through the original ADM rows."""
     stage = stages[number-1]
+    state = frame.phase if state is None else state
     history = [(s.inherited,s.offsets,s.new,s.lift) for s in stages[:number-1]]
     result = {}
     for label,column in zip(('smooth','even'),(1,3)):
@@ -212,13 +214,147 @@ def prepared_momentum_origin(frame, stages, number):
         for i in range(stage.new.rows):
             trace = adm.stage6_primary_trace(stage.lift[i:i+1,:],history,frame.equations,
                                              frame.groups,frame.rows,frame.drift,
-                                             frame.phase[:,column],stage.offsets[:,column],
+                                             state[:,column],stage.offsets[:,column],
                                              frame.reference[:,column-1])
             traces.append(trace)
         result[label] = traces
     if stage.new.rows == 1:
         result['raw_row_scale'] = as_report(1/mp.norm(stage.lift))
     return result
+
+
+def append_locked_rows(rows, targets, locked, state, cutoff):
+    """Fit only on the tangent to all previously locked linear observables."""
+    projected = project_off(locked,rows.T).T
+    extension,discarded,retained = adm.row_span(projected,cutoff)
+    if extension.rows:
+        extension = orthogonal_columns(project_off(locked,extension.T)).T
+    candidate,residual = fit_affine_rows(rows,targets,extension,state)
+    info = dict(added_rank=extension.rows, bounds=[as_report(discarded),as_report(retained)],
+                correction=norms(candidate-state), residual=norms(residual),
+                previous_row_change=norms(mul(locked,candidate-state)))
+    return candidate,adm.stack(locked,extension),info
+
+
+def multiplier_model(frame, stage):
+    """Factor the determined multiplier correction and the remaining free flow."""
+    retained = orthogonal_columns(mul(stage.mapping.T,stage.resolved.T))
+    accessible = mul(frame.flow,retained)
+    system = mul(stage.resolved,mul(stage.mapping,retained))
+    correction = mul(accessible,adm.inverse(system)) if retained.cols else accessible
+    return correction,mul(stage.resolved,stage.inherited),frame.flow-mul(accessible,retained.T)
+
+
+def multiplier_velocity(frame, stage, state):
+    """Return the velocity with the determined multipliers and the remaining free flow."""
+    correction,drive,free = multiplier_model(frame,stage)
+    drift = mul(frame.drift,state)
+    drift -= mul(correction,mul(drive,drift))
+    return drift,free
+
+
+def master_rate_probes(frame, stage):
+    """Pull the two displacement-rate amplitudes and eight momentum rates back to the state."""
+    reference = horizontal(*(frame.reference[:,i] for i in (1,0,3,2)))
+    reference_q,_ = master_components(frame.link,mul(frame.push,reference))
+    basis = orthogonal_columns(horizontal(reference_q[:,1],reference_q[:,3]))
+    positions = mul(basis.T,frame.link.master_field)
+    probes = mul(adm.stack(positions,momentum_covectors(frame.link)),frame.push)
+    correction,drive,_ = multiplier_model(frame,stage)
+    rows = mul(probes-mul(mul(probes,correction),drive),frame.drift)
+    return rows,mul(probes,reference),reference
+
+
+def try_master_rate_lock(base, fine, mapping, state, locked, cutoff):
+    """Add rate probes on the stage-six tangent and check the entire sampled response."""
+    a,old = base
+    b,new = fine
+    coarse_rows,coarse_targets,coarse_ref = master_rate_probes(a,old[6])
+    fine_rows,fine_targets,fine_ref = master_rate_probes(b,new[6])
+    rows = adm.stack(coarse_rows,mul(fine_rows,mapping))
+    targets = adm.stack(coarse_targets,fine_targets)
+    fitted,span,rate_info = append_locked_rows(rows,targets,locked,state,cutoff)
+    seven = adm.stack(old[6].new,mul(new[6].new,mapping))
+    seven_targets = adm.stack(old[6].new_offsets,new[6].new_offsets)
+    final,_,seven_info = append_locked_rows(seven,seven_targets,span,fitted,cutoff)
+    rates = {}
+    for name,frame,stage,reference,packet in (
+        ('baseline',a,old[6],coarse_ref,final),
+        ('refined',b,new[6],fine_ref,mul(mapping,final)),
+    ):
+        velocity,_ = multiplier_velocity(frame,stage,packet)
+        qerr,perr = master_components(frame.link,mul(frame.push,velocity-reference))
+        rates[name] = dict(displacement=norms(qerr),momentum=norms(perr))
+    return dict(rate_conditions=rate_info,stage_seven=seven_info,full_rate_error=rates,
+                final_probe_error=norms(mul(rows,final)-targets),
+                total_correction=norms(final-state))
+
+
+def stage_seven_observables(frame, stages, through_five, through_six, attempted_seven):
+    stage = stages[6]
+    native = [mul(frame.push,phase) for phase in (frame.phase,through_five,through_six,attempted_seven)]
+    q,p,_ = edges_of_phase(frame.link)
+    observables = [master_components(frame.link,value) for value in native]
+    pairings = []
+    for value in native:
+        pair = mul(value[:q,:].T,value[p:p+q,:])
+        pairings.append(pair-pair.T)
+    velocity5,_ = multiplier_velocity(frame,stages[5],through_five)
+    velocities,free = multiplier_velocity(frame,stage,horizontal(frame.phase,through_five,through_six))
+    prepared_velocity,common_velocity,velocity6 = (velocities[:,i:i+4] for i in (0,4,8))
+    reference = horizontal(*(frame.reference[:,i] for i in (1,0,3,2)))
+
+    def master_norms(phase):
+        displacement,momentum = master_components(frame.link,mul(frame.push,phase))
+        return dict(displacement=norms(displacement),momentum=norms(momentum))
+
+    free_q,free_p = master_components(frame.link,mul(frame.push,free))
+    prior = mul(stage.inherited,velocity6)
+    resolved = mul(stage.resolved,prior)
+    parent = mul(stage.lift,stage.inherited)
+    return dict(
+        displacement_shift=norms(observables[2][0]-observables[0][0]),
+        momentum_shift=norms(observables[2][1]-observables[0][1]),
+        endpoint_error=norms(mul(frame.endpoint_rows,through_six)-frame.endpoint_values),
+        inherited_error=norms(mul(stage.inherited,through_six)-stage.offsets),
+        pairing_change_from_packet=as_report(mp.norm(pairings[2]-pairings[0])),
+        pairing_change_at_six=as_report(mp.norm(pairings[2]-pairings[1])),
+        pairing_change_at_seven=as_report(mp.norm(pairings[3]-pairings[2])),
+        velocity_change=master_norms(velocity6-velocity5),
+        master_reference=master_norms(reference),
+        prepared_rate_error=master_norms(prepared_velocity-reference),
+        rate_change_in_common_fit=master_norms(common_velocity-prepared_velocity),
+        rate_change_at_six_with_fixed_multiplier_space=master_norms(velocity6-common_velocity),
+        master_rate_error=master_norms(velocity6-reference),
+        free_multiplier_master_norm=[as_report(mp.norm(v)) for v in (free_q,free_p)],
+        resolved_velocity_error=norms(resolved),
+        next_row_velocity=norms(mul(parent,velocity6)),
+        stage_seven_before=norms(mul(stage.new,through_five)-stage.new_offsets),
+        stage_seven_residual=norms(mul(stage.new,through_six)-stage.new_offsets),
+        stage_seven_after=norms(mul(stage.new,attempted_seven)-stage.new_offsets),
+        momentum_origin=prepared_momentum_origin(frame,stages,7,state=through_six),
+    )
+
+
+def common_stage_seven(base, fine, embedding, cutoff):
+    """Audit stage seven on the same corrected endpoint data in both tensor charts."""
+    a,old = base
+    b,new = fine
+    fit,state,mapping,locked,joint_cutoff = common_inherited(
+        a,b,old[5],new[5],*embedding,cutoff,return_state=True)
+    candidates = [state]
+    spans = [locked]
+    steps = {}
+    for i in (5,6):
+        rows = adm.stack(old[i].new,mul(new[i].new,mapping))
+        targets = adm.stack(old[i].new_offsets,new[i].new_offsets)
+        state,locked,steps[f'stage_{i+1}'] = append_locked_rows(rows,targets,spans[-1],candidates[-1],joint_cutoff)
+        candidates.append(state)
+        spans.append(locked)
+    return dict(through_five=fit['all_weak_momentum'], steps=steps,
+                baseline=stage_seven_observables(a,old,*candidates),
+                refined=stage_seven_observables(b,new,*(mul(mapping,x) for x in candidates)),
+                master_rate_lock=try_master_rate_lock(base,fine,mapping,candidates[1],spans[1],joint_cutoff))
 
 
 def main():
@@ -231,6 +367,7 @@ def main():
     parser.add_argument('--preservation-stages',type=int,choices=(6,8),default=6)
     parser.add_argument('--trace-stage',type=int)
     parser.add_argument('--trace-primary',action='store_true')
+    parser.add_argument('--common-stage-seven',action='store_true')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     reference = json.loads(REFERENCE.read_text())
@@ -241,6 +378,8 @@ def main():
         parser.error('Interior panels, working precision and Gauss order must be positive')
     if args.trace_stage is not None and not 1 <= args.trace_stage <= args.preservation_stages:
         parser.error('The traced stage must be in the preservation replay')
+    if args.common_stage_seven and args.preservation_stages < 7:
+        parser.error('The common stage-seven audit requires --preservation-stages 8')
     with mp.workdps(args.digits):
         base,_ = assemble_fixed_link(reference,None,args.digits,shared_subdivisions=4)
         variant,subdivisions,matched = VARIANTS[args.variant]
@@ -254,8 +393,13 @@ def main():
         data.update(digits=args.digits,variant=args.variant,phase_columns=PHASE_COLUMNS,
                     geometry=geometry,gauges={})
         for gauge in args.gauge:
+            print(f'{gauge}: rebuilding {args.preservation_stages} preservation stages',flush=True)
             old,new = (prepare_gauge(link,gauge,cutoff,steps=args.preservation_stages) for link in (base,fine))
-            report = crossed_grid_report(old,new,(embed,normals),cutoffs)
+            if args.common_stage_seven:
+                print(f'{gauge}: auditing the endpoint-locked stage-seven state',flush=True)
+                report = common_stage_seven(old,new,(embed,normals),cutoffs[0])
+            else:
+                report = crossed_grid_report(old,new,(embed,normals),cutoffs)
             if args.trace_primary:
                 report['primary_source_trace'] = primary_source_trace(old,new,(embed,normals),cutoff=cutoffs[0])
             if args.trace_stage is not None:

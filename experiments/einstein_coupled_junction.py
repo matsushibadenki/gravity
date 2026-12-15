@@ -128,8 +128,8 @@ def extend_joint_span(span, equations, cutoff):
     return span,(discarded,retained)
 
 
-def common_inherited(base, fine, old, new, embed, normals, cutoff):
-    """Evaluate both new row sets on one affine stage-five tangent at fixed endpoints."""
+def common_inherited(base, fine, old, new, embed, normals, cutoff, *, return_state=False):
+    """Evaluate both new row sets on one affine tangent at fixed endpoints."""
     mapping = mul(fine.pull,mul(embed,base.push))
     old_native = mul(base.push,base.phase)
     q0,p0 = master_components(base.link,old_native)
@@ -176,7 +176,7 @@ def common_inherited(base, fine, old, new, embed, normals, cutoff):
     matched,_ = fit_affine_rows(inherited,inherited_targets,joint_span,anchored)
     refined_matched = mul(mapping,matched)
     q2,p2 = master_components(fine.link,mul(fine.push,refined_matched))
-    return dict(
+    report = dict(
         affine_defect=as_report(defect),
         inherited_rank=tangent.rows,
         accessible_master_rank=physical_rank,
@@ -200,6 +200,9 @@ def common_inherited(base, fine, old, new, embed, normals, cutoff):
             refined=norms(mul(new.new,refined_matched)-new.new_offsets),
         ),
     )
+    if return_state:
+        return report,matched,mapping,adm.stack(locked,joint_span),joint_cutoff
+    return report
 
 
 def prepare_gauge(link, gauge, cutoffs, *, steps=6):
