@@ -64,6 +64,14 @@ The trace vanishes identically. In signature $(-,+,+,+)$, choose $k^\mu=(1,0,0,1
 
    Independently derive the cubic action and first correction to the gauge transformation from the candidate. Check $\delta_0 S_3+\delta_1 S_2=0$ including the specified boundary terms, and trace any defect to a vertex or a boundary variation. This tests the first nonlinear consistency condition. If asymptotic scattering is unavailable, keep the soft comparison open. [Deser on gravitational self-interaction](https://arxiv.org/abs/gr-qc/0411023)
 
+### Internal energy, inertia and gravity
+
+🔴 [Later] Test whether the same generator accounts for the inertia and passive gravitational response of stored energy. First add the four-momenta of two massless excitations with opening angle \(\alpha\). Check \(M^2c^4=2E_1E_2(1-\cos\alpha)\) under boosts, including parallel rays and equal counterpropagating rays. The latter give \(M=2E/c^2\) for the pair. A claim of a stable composite also requires a spectral or lifetime test against the free two-particle continuum. [Spectral controls](#composite-spin-two-tests)
+
+Compare two stationary internal states of one isolated cavity in its rest frame. Include the radiation, wall stresses and interaction energy in the conserved total stress tensor. Account for energy exchanged during preparation. Measure the total rest-energy difference \(\Delta E_0\), then infer each inertial mass from the curvature of its energy at zero total momentum, \(M_{\rm in}^{-1}=\partial_P^2 E|_{P=0}\) along a chosen axis. Independently infer the passive mass from the force \(F_x=-M_{\rm grav}\partial_x\Phi\) in a weak, slowly varying external potential calibrated with a reference probe. Derive the coupling from the candidate action before testing the force. [Cavity energy accounting](https://arxiv.org/abs/1108.2250) · [Clock and release control](#clock-redshift-free-fall-and-tides)
+
+Require \(\Delta M_{\rm in}=\Delta M_{\rm grav}=\Delta E_0/c^2\) within controlled errors as the field gradient and tidal corrections are reduced. Vary the orientation and the fraction of energy in the walls at matched total rest energy. A residual dependence on energy partition calls for a stress-conservation check before inferring a failure of universal coupling. [Coupled propagation](07_relational_position.md#coupled-propagation-and-a-mass-gap)
+
 ### Bekenstein-Hawking entropy
 
 🔴 [Later] Test whether a candidate that passes the joint response checks reproduces the leading entropy of a stationary black-hole horizon in its four-dimensional Einstein regime. Take $A_H$ from the induced metric on the horizon and $G_{\mathrm N}$ from the independent long-distance static response. The area law fixes the target normalization. [Gibbons and Hawking, gravitational partition functions](https://doi.org/10.1103/PhysRevD.15.2752)
