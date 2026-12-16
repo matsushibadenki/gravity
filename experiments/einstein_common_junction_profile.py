@@ -1,6 +1,7 @@
 """Test the full sampled master displacement rate on the common ADM junction."""
 
 import argparse
+from itertools import combinations
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -118,9 +119,10 @@ def pairing_covectors(frame, state):
     return mul(rows,frame.push)
 
 
-def restore_pairing(a, b, mapping, state, locked, profile_rows, cutoff, *, return_state=False):
+def restore_pairing(a, b, mapping, state, locked, profile_rows, cutoff, *, return_state=False, targets=None):
     """Try the prepared canonical pairing on the full rate-preserving tangent."""
-    targets = bulk_pairing(a,a.phase),bulk_pairing(b,b.phase)
+    if targets is None:
+        targets = bulk_pairing(a,a.phase),bulk_pairing(b,b.phase)
     candidate = state.copy()
     fits = []
     for column in range(1,state.cols):
@@ -136,6 +138,45 @@ def restore_pairing(a, b, mapping, state, locked, profile_rows, cutoff, *, retur
                   correction=norms(delta), previously_locked_change=norms(mul(locked,delta)),
                   profile_change=norms(mul(profile_rows,delta)), column_fits=fits)
     return (candidate,report) if return_state else report
+
+
+def restore_pairing_together(a, b, mapping, state, locked, targets, cutoff, *, iterations_limit=6):
+    """Correct every column with the minimum-norm solution of the linearized pairing."""
+    pairs = tuple(combinations(range(state.cols),2))
+    candidate = state.copy()
+    iterations = []
+
+    def residuals(trial):
+        defects = (targets[0]-bulk_pairing(a,trial),targets[1]-bulk_pairing(b,mul(mapping,trial)))
+        return mp.matrix([defect[i,j] for defect in defects for i,j in pairs])
+
+    remaining = residuals(candidate)
+    tolerance = mp.eps**mp.mpf('.85')*max(1,*(mp.norm(target) for target in targets))
+    for _ in range(iterations_limit):
+        error = mp.norm(remaining)
+        if error <= tolerance:
+            break
+        covectors = (pairing_covectors(a,candidate),mul(pairing_covectors(b,mul(mapping,candidate)),mapping))
+        jacobian = mp.matrix(len(remaining),state.rows*state.cols)
+        for group,rows in enumerate(covectors):
+            tangent = project_off(locked,rows.T).T
+            for index,(i,j) in enumerate(pairs,start=group*len(pairs)):
+                jacobian[index,i*state.rows:(i+1)*state.rows] = -tangent[j,:]
+                jacobian[index,j*state.rows:(j+1)*state.rows] = tangent[i,:]
+        span,discarded,retained = adm.row_span(jacobian,cutoff)
+        change,leftover = fit_affine_rows(jacobian,remaining,span,mp.zeros(jacobian.cols,1))
+        delta = horizontal(*(change[i*state.rows:(i+1)*state.rows,:] for i in range(state.cols)))
+        trial = candidate+project_off(locked,delta)
+        after = residuals(trial)
+        accepted = mp.norm(after) < error
+        iterations.append(dict(rank=span.rows,bounds=list(map(as_report,(discarded,retained))),
+                               before=as_report(error),after=as_report(mp.norm(after)),
+                               linear_residual=as_report(mp.norm(leftover)),accepted=accepted))
+        if not accepted:
+            break
+        candidate,remaining = trial,after
+    return candidate,dict(iterations=iterations,target_reached=mp.norm(remaining)<=tolerance,
+                          tolerance=as_report(tolerance))
 
 
 def rate_action(frame, model, state):
@@ -156,7 +197,8 @@ def physical_rate_errors(frame, stage, model, reference, state):
                 bulk_pairing=as_report(mp.norm(bulk_pairing(frame,state)-bulk_pairing(frame,frame.phase))))
 
 
-def audit_stage_eight(a, b, stages, mapping, profile_solution, profile_rows, models, references, cutoff):
+def audit_stage_eight(a, b, stages, mapping, profile_solution, profile_rows, models, references, cutoff,
+                      *, return_state=False):
     """Continue the paired state and compare the two actual multiplier prescriptions."""
     first,locked = profile_solution
     paired_seven,pairing = restore_pairing(a,b,mapping,first,locked,profile_rows,cutoff,return_state=True)
@@ -186,7 +228,115 @@ def audit_stage_eight(a, b, stages, mapping, profile_solution, profile_rows, mod
             stage_eight_updated_multiplier=physical_rate_errors(frame,stage,next_model,reference,after),
             initial_momentum_error=norms(final_momentum-initial_momentum),
             determined_multiplier_ranks=[model[0].cols,next_model[0].cols])
+    return (result,paired_eight,extended) if return_state else result
+
+
+def fixed_configuration(a,b,mapping,locked,cutoff):
+    """Keep the existing bulk configuration while redistributing the pairing update."""
+    q_a,_,_ = edges_of_phase(a.link)
+    q_b,_,_ = edges_of_phase(b.link)
+    rows = adm.stack(a.push[:q_a,:],mul(b.push[:q_b,:],mapping))
+    tangent = project_off(locked,rows.T).T
+    span,discarded = seeded_span(tangent,cutoff)
+    strong_rank = span.rows
+    weak_bounds = None
+    if discarded >= cutoff:
+        if span.rows:
+            span,weak_bounds = extend_joint_span(span,tangent,cutoff)
+        else:
+            span = adm.row_span(tangent,cutoff)[0]
+    span = orthogonal_columns(project_off(locked,span.T)).T
+    return adm.stack(locked,span),dict(
+        added_rank=span.rows,strong_rank=strong_rank,
+        projection_residual=as_report(mp.norm(project_off(span,tangent.T))),
+        weak_bounds=list(map(as_report,weak_bounds)) if weak_bounds is not None else None)
+
+
+def fixed_master_displacement(a,b,mapping,locked,configuration,cutoff):
+    """Restrict only the sampled master displacement, in the smaller configuration row space."""
+    basis = configuration[locked.rows:,:]
+    directions = (basis.T,mul(mapping,basis.T))
+    samples = []
+    for frame,variation in zip((a,b),directions):
+        q,_,_ = edges_of_phase(frame.link)
+        samples.append(mul(frame.link.master_field[:,:q],mul(frame.push[:q,:],variation)))
+    response = adm.stack(*samples)
+    span,discarded = seeded_span(response,cutoff)
+    if discarded >= cutoff:
+        if span.rows:
+            span,_ = extend_joint_span(span,response,cutoff)
+        else:
+            span = adm.row_span(response,cutoff)[0]
+    extension = mul(span,basis)
+    return adm.stack(locked,extension),dict(
+        added_rank=span.rows,projection_residual=as_report(mp.norm(project_off(span,response.T))))
+
+
+def stage_nine_diagnostics(a,b,stages,mapping,anchor,locked,references,candidate,pairing_targets,static,models):
+    """Use native samplers and the updated multiplier model to verify one update."""
+    report = dict(correction=norms(candidate-anchor), correction_norm=as_report(mp.norm(candidate-anchor)),
+                  after_linear_fit=norms(candidate-static),
+                  locked_change=norms(mul(locked,candidate-anchor)),charts={})
+    for index,(name,frame,state,start) in enumerate((
+            ('baseline',a,candidate,anchor),('refined',b,mul(mapping,candidate),mul(mapping,anchor)))):
+        checks = physical_rate_errors(frame,stages[index],models[index],references[index],state)
+        change = mul(frame.push,state-start)
+        displacement,momentum = master_components(frame.link,change)
+        checks.update(phase_change=norms(change), displacement_change=norms(displacement),
+                      momentum_change=norms(momentum),
+                      pairing_change=as_report(mp.norm(bulk_pairing(frame,state)-pairing_targets[index])))
+        report['charts'][name] = checks
+    return report
+
+
+def audit_stage_nine(a, b, stages, mapping, anchor, locked, profile_rows, references, cutoff, *, sample_lock=False):
+    """Compare ordered and simultaneous updates from the same paired stage-eight state."""
+    rows = adm.stack(stages[0].new,mul(stages[1].new,mapping))
+    rhs = adm.stack(*(stage.new_offsets for stage in stages))
+    static,extended,fit = append_locked_rows(rows,rhs,locked,anchor,cutoff)
+    pairing_targets = (bulk_pairing(a,anchor),bulk_pairing(b,mul(mapping,anchor)))
+    ordered,ordered_report = restore_pairing(a,b,mapping,static,extended,profile_rows,cutoff,
+                                             return_state=True,targets=pairing_targets)
+    joint,joint_report = restore_pairing_together(a,b,mapping,static,extended,pairing_targets,cutoff)
+    models = tuple(multiplier_model(frame,stage) for frame,stage in zip((a,b),stages))
+    result = dict(added_rows=[stage.new.rows for stage in stages],linear_fit=fit,
+                  anchor_residual=norms(mul(rows,anchor)-rhs),
+                  determined_multiplier_ranks=[model[0].cols for model in models],
+                  ordered=ordered_report,simultaneous=joint_report)
+    for label,candidate in (('linear',static),('ordered',ordered),('simultaneous',joint)):
+        result.setdefault(label,{}).update(stage_nine_diagnostics(
+            a,b,stages,mapping,anchor,locked,references,candidate,pairing_targets,static,models))
+    configuration = fixed_configuration(a,b,mapping,extended,cutoff)
+    result['fixed_configuration'] = audit_fixed_configuration(
+        a,b,stages,mapping,anchor,locked,references,cutoff,static=static,extended=extended,
+        models=models,configuration=configuration)
+    if sample_lock:
+        result['fixed_master_displacement'] = audit_fixed_configuration(
+            a,b,stages,mapping,anchor,locked,references,cutoff,static=static,extended=extended,
+            models=models,configuration=configuration,sample_only=True)
     return result
+
+
+def audit_fixed_configuration(a,b,stages,mapping,anchor,locked,references,cutoff,
+                              *,static=None,extended=None,models=None,configuration=None,sample_only=False):
+    """Compare updates that also fix the bulk configuration or its master displacement."""
+    if static is None:
+        rows = adm.stack(stages[0].new,mul(stages[1].new,mapping))
+        rhs = adm.stack(*(stage.new_offsets for stage in stages))
+        static,extended,_ = append_locked_rows(rows,rhs,locked,anchor,cutoff)
+    if models is None:
+        models = tuple(multiplier_model(frame,stage) for frame,stage in zip((a,b),stages))
+    if configuration is None:
+        configuration = fixed_configuration(a,b,mapping,extended,cutoff)
+    configuration,lock_report = configuration
+    if sample_only:
+        configuration,lock_report = fixed_master_displacement(a,b,mapping,extended,configuration,cutoff)
+    targets = (bulk_pairing(a,anchor),bulk_pairing(b,mul(mapping,anchor)))
+    # At fixed configuration the remaining canonical pairing is affine in the momenta.
+    joint,info = restore_pairing_together(a,b,mapping,static,configuration,targets,cutoff,
+                                         iterations_limit=6 if sample_only else 1)
+    return dict(configuration_lock=lock_report,**info,**stage_nine_diagnostics(
+        a,b,stages,mapping,anchor,locked,references,joint,targets,static,models))
 
 
 def native_rate_terms(frame, model, reference, state, basis, witness):
@@ -269,7 +419,7 @@ def hard_row_trace(blocks, locked, gradient, delta):
 
 
 def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,7), match_pairing=False,
-                  stage_eight=False):
+                  stage_eight=False,stage_nine=False,sample_lock=False):
     """Test compatibility after each of stages five, six, and seven."""
     a,old = base
     b,new = fine
@@ -340,6 +490,9 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
                           correction=norms(delta), weak_rate_residual_after=norms(mul(rates,corrected)-rate_rhs),
                           added_static_lock=static,
                           **rank)
+        if stage_nine and not match_pairing:
+            checkpoints[str(number)] = checkpoint
+            continue
         left_a,left_b = mul(compression_a.T,witness[:op_a.rows,:]),mul(compression_b.T,witness[op_a.rows:,:])
         chart_data = (
             ('baseline',a,old[number-1],chart_models[0],ref_a,basis_a,compression_a,state,corrected,left_a),
@@ -377,10 +530,17 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
             if match_pairing:
                 checkpoint['pairing_attempt'] = restore_pairing(a,b,mapping,*profile_solution,profile_rows,cutoff)
     report = dict(rate_lock=rate_lock, sample_operators=dict(baseline=operator_a,refined=operator_b), stages=checkpoints)
-    if stage_eight:
+    if stage_eight or stage_nine:
         print('  stage 8: continuing the paired state',flush=True)
-        report['stage_eight'] = audit_stage_eight(a,b,(old[7],new[7]),mapping,profile_solution,profile_rows,
-                                                 chart_models,(ref_a,ref_b),cutoff)
+        stage_eight_result = audit_stage_eight(a,b,(old[7],new[7]),mapping,profile_solution,profile_rows,
+                                               chart_models,(ref_a,ref_b),cutoff,return_state=stage_nine)
+        if stage_nine:
+            report['stage_eight'],anchor,locked = stage_eight_result
+            print('  stage 9: comparing the paired corrections',flush=True)
+            report['stage_nine'] = audit_stage_nine(a,b,(old[8],new[8]),mapping,anchor,locked,profile_rows,
+                                                   (ref_a,ref_b),cutoff,sample_lock=sample_lock)
+        else:
+            report['stage_eight'] = stage_eight_result
     return report
 
 
@@ -393,8 +553,12 @@ def main():
     parser.add_argument('--rank-rtol',default='1e-18')
     parser.add_argument('--match-pairing',action='store_true')
     parser.add_argument('--stage-eight',action='store_true')
+    parser.add_argument('--stage-nine',action='store_true')
+    parser.add_argument('--sample-lock',action='store_true',help='Also hold the sampled initial master displacement')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
+    if args.sample_lock and not args.stage_nine:
+        parser.error('--sample-lock requires --stage-nine')
     reference = json.loads(REFERENCE.read_text())
     reference.update(panels=args.panels,order=args.order)
     with mp.workdps(args.digits):
@@ -413,11 +577,13 @@ def main():
                     rate_rank_rtol=args.rank_rtol,match_pairing=args.match_pairing,gauges={})
         for gauge in args.gauge:
             print(f'{gauge}: preparing common ADM profile',flush=True)
-            a,b = (prepare_gauge(link,gauge,reference['cutoffs'],steps=8 if args.stage_eight else 7)
+            steps = 9 if args.stage_nine else 8 if args.stage_eight else 7
+            a,b = (prepare_gauge(link,gauge,reference['cutoffs'],steps=steps)
                    for link in (base,fine))
             prefix = locked_prefix(a,b,(embed,normals),cutoff,weak_cutoff)
             data['gauges'][gauge] = audit_profile(a,b,prefix,weak_cutoff,rank_rtol,
-                                                 match_pairing=args.match_pairing,stage_eight=args.stage_eight)
+                                                 match_pairing=args.match_pairing,stage_eight=args.stage_eight,
+                                                 stage_nine=args.stage_nine,sample_lock=args.sample_lock)
             with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as checkpoint:
                 json.dump(data,checkpoint,indent=2)
                 checkpoint.write('\n')

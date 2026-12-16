@@ -1617,6 +1617,31 @@ python3 -B experiments/einstein_common_junction_profile.py \
 
 Run with `--panels 32` for the interior refinement and with `--order 24 --gauge average` on 16 panels for the quadrature comparison.
 
+##### Simultaneous pairing correction at the ninth preservation stage
+
+Start both corrections from the same paired stage-eight packet matrix \(X_8\). Use the original charge and endpoint data and the sampled master rate in the common radial space. Project the stage-nine equations onto the tangent to the earlier constraints and master data, then solve their affine system for all four columns. This first correction is orthogonal to the variations that also satisfy the new equations. Check the measured residual of the new rows and the velocity residual on the inherited rows using the stage-nine determined multipliers.
+
+Both methods use the bilinear pairing of \(X_8\) as the target in each chart. The ordered method holds the first packet fixed and restores the pairings of each successive packet in turn. The simultaneous method forms the six upper-triangular variations of \(X^\mathsf{T} J X\) in each chart and solves for the minimum-norm linearized correction across all four columns. Project each variation onto the tangent to the locked affine data and measure the exact bilinear error after the step. Update the linearization if the error is resolved and decreases. Compare the correction norms measured from \(X_8\), the separate changes after the affine solve, and the sampled master displacement and momentum of each packet. The linearized norm minimization tests a local update.
+
+The norm of the packet matrix and the norm of the sampled master displacement are separate observables. Include two extra fits. First hold the full bulk configuration after the affine fit. The pairing is then affine in the momenta. Next hold only the sampled master displacement. For this fit, restrict the two master samplers to the resolved configuration row space, find their joint row span, and add it to the hard rows. The direct sampler checks bound the effect of the numerical row cutoffs.
+
+Use the half-width \(1/8\), the original face charges, order 28 and 52 decimal digits. The ninth step adds one row per chart and the two rows are independent on the remaining tangent for both interior resolutions and both frames. The determined multiplier rank remains 11 in each chart. Without the displacement lock, the simultaneous fit reduces the Frobenius norm of the correction but increases the change in the sampled displacement. At 16 panels the latter grows from \(1.40\times10^{-15}\) with the ordered fit to \(2.71\times10^{-6}\). At 32 panels it grows from \(2.39\times10^{-15}\) to \(1.09\times10^{-8}\).
+
+Locking the full bulk configuration leaves five resolved pairing directions at cutoff \(10^{-18}\) in both frames. The trial increases the phase correction norm to \(6.61\times10^{-5}\) at 16 panels and \(6.47\times10^{-5}\) at 32 panels. Its pairing defect is at most \(3.36\times10^{-31}\) and \(1.42\times10^{-28}\), respectively. These defects exceed the matching tolerance. Restricting only the master displacement preserves more of the configuration tangent.
+
+| Interior panels | Ordered correction norm | Simultaneous norm with the master displacement locked | Largest sampled displacement change | Largest pairing change from stage 8 |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | \(5.61209\times10^{-5}\) | \(3.62138\times10^{-5}\) | \(1.56\times10^{-37}\) | \(1.15\times10^{-55}\) |
+| 32 | \(5.56772\times10^{-5}\) | \(3.85466\times10^{-5}\) | \(1.18\times10^{-35}\) | \(1.33\times10^{-55}\) |
+
+The table combines the two frames and both charts. The sampled displacement lock adds rank 199 at 16 panels and 231 at 32 panels. The pairing Jacobian retains six directions in all four runs. The corrected packets satisfy the new rows within \(1.30\times10^{-57}\). The time derivative residual of the inherited rows, including the stage-eight rows, stays below \(8.72\times10^{-41}\), and the largest full master displacement-rate error is below \(1.04\times10^{-38}\). These checks cover the stated finite grids at one quadrature order and precision. The starting stage-nine residual grows from \(9.74\times10^{-7}\) to \(1.09\times10^{-6}\) under the tested refinement. Check the further preservation stages and the limit separately. See the [stage-nine checkpoint](../../experiments/checkpoints/adm-common-master-stage-nine.json) for the packet and rank diagnostics.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 16 --order 28 --digits 52 --stage-nine --sample-lock --output ADM_COMMON_STAGE_NINE.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

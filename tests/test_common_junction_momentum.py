@@ -7,7 +7,9 @@ from einstein_common_junction_momentum import (
     append_locked_rows, master_rate_probes, multiplier_velocity, preserve_in_order, rank_sweep,
 )
 from einstein_common_junction_profile import (
-    fit_sampled_rate, hard_row_trace, keep_sampled_rate, physical_rate_errors, profile_operator, restore_pairing,
+    bulk_pairing, fit_sampled_rate, fixed_configuration, fixed_master_displacement, hard_row_trace,
+    keep_sampled_rate, physical_rate_errors, profile_operator,
+    restore_pairing, restore_pairing_together,
 )
 
 
@@ -164,6 +166,40 @@ def test_pairing_can_be_restored_without_changing_the_fitted_profile():
     assert state == ident
     assert report['pairing_error'] == report['profile_change'] == ['0.0','0.0']
     assert report['correction'] == ['0.0','1.0']
+
+
+def test_simultaneous_pairing_spreads_the_update_over_conjugate_packets():
+    with mp.workdps(52):
+        identity = mp.eye(8)
+        link = SimpleNamespace(master_momentum_rows=mp.eye(4),master_field=identity[:2,:],charge_start=8)
+        frame = SimpleNamespace(link=link,push=identity)
+        anchor = mp.matrix([[identity[i,j] for j in (0,4,1,5)] for i in range(8)])
+        state = anchor.copy()
+        state[1,2] += mp.mpf('0.001')
+        locked = identity[:1,:]
+        cutoff = mp.mpf('1e-18')
+        target = bulk_pairing(frame,anchor)
+        ordered,_ = restore_pairing(frame,frame,identity,state,locked,locked,cutoff,
+                                    return_state=True,targets=(target,target))
+        simultaneous,report = restore_pairing_together(frame,frame,identity,state,locked,(target,target),cutoff)
+        assert report['target_reached']
+        assert report['iterations'][0]['rank'] == 6
+        assert locked*(simultaneous-state) == mp.zeros(1,4)
+        assert mp.norm(bulk_pairing(frame,simultaneous)-target) < mp.mpf('1e-43')
+        assert mp.norm(simultaneous-state) < mp.mpf('0.72')*mp.norm(ordered-state)
+        assert simultaneous[1,2] != state[1,2] and simultaneous[5,3] != state[5,3]
+
+        fixed,info = fixed_configuration(frame,frame,identity,locked,cutoff)
+        assert info['added_rank'] == 3
+        fixed_result,report = restore_pairing_together(frame,frame,identity,state,fixed,(target,target),cutoff)
+        assert report['target_reached']
+        assert fixed_result[:4,:] == state[:4,:]
+        assert mp.norm(bulk_pairing(frame,fixed_result)-target) < mp.mpf('1e-43')
+        sampled,info = fixed_master_displacement(frame,frame,identity,locked,fixed,cutoff)
+        assert info['added_rank'] == 1
+        sampled_result,report = restore_pairing_together(frame,frame,identity,state,sampled,(target,target),cutoff)
+        assert report['target_reached']
+        assert sampled_result[:2,:] == state[:2,:]
 
 
 def test_updated_multiplier_can_change_the_rate_on_a_static_constraint_surface():

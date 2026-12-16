@@ -126,10 +126,13 @@ class Stage:
     row_bounds: tuple
 
 
-def replay(frame, cutoff, row_cutoff, blocked=None, steps=6):
-    """Rebuild the same preservation chain, with optional multiplier directions withheld."""
+def replay(frame, cutoff, row_cutoff, blocked=None, steps=6, *, previous=None):
+    """Rebuild the preservation chain or extend a stage computed with the same flow."""
     flow = frame.flow if blocked is None else mul(frame.flow,adm.complement(blocked.T))
     rows,offsets = frame.rows,frame.offsets
+    if previous is not None:
+        rows = adm.stack(previous.inherited,previous.new)
+        offsets = adm.stack(previous.offsets,previous.new_offsets)
     derivative = adm.multiply_right(frame.drift)
     apply_flow = adm.multiply_right(flow)
     derivatives,mapping = derivative(rows),apply_flow(rows)
