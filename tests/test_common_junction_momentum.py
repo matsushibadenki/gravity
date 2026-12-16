@@ -7,7 +7,7 @@ from einstein_common_junction_momentum import (
     append_locked_rows, master_rate_probes, multiplier_velocity, preserve_in_order, rank_sweep,
 )
 from einstein_common_junction_profile import (
-    fit_sampled_rate, hard_row_trace, keep_sampled_rate, profile_operator, restore_pairing,
+    fit_sampled_rate, hard_row_trace, keep_sampled_rate, physical_rate_errors, profile_operator, restore_pairing,
 )
 
 
@@ -159,6 +159,30 @@ def test_pairing_can_be_restored_without_changing_the_fitted_profile():
     link = SimpleNamespace(master_momentum_rows=mp.eye(1),charge_start=2)
     frame = SimpleNamespace(link=link,push=ident,phase=ident)
     rate = mp.matrix([[1,0]])
-    report = restore_pairing(frame,frame,ident,mp.diag([1,2]),locked,rate,mp.mpf('1e-12'))
+    state,report = restore_pairing(frame,frame,ident,mp.diag([1,2]),locked,rate,mp.mpf('1e-12'),
+                                   return_state=True)
+    assert state == ident
     assert report['pairing_error'] == report['profile_change'] == ['0.0','0.0']
     assert report['correction'] == ['0.0','1.0']
+
+
+def test_updated_multiplier_can_change_the_rate_on_a_static_constraint_surface():
+    identity = mp.eye(4)
+    link = SimpleNamespace(master_field=identity[:2,:],master_momentum_rows=mp.eye(2),charge_start=4)
+    state = identity[:,2:3]
+    frame = SimpleNamespace(link=link,push=identity,phase=state,
+                            drift=identity[:,0:1]*state.T,endpoint_rows=identity[3:4,:],
+                            endpoint_values=mp.zeros(1,1))
+    # The extra inherited row holds on the packet, and its time derivative
+    # requires a multiplier which also changes the physical displacement rate.
+    inherited = identity[:1,:]
+    stage = SimpleNamespace(inherited=inherited,offsets=mp.zeros(1,1),
+                            new=identity[1:2,:],new_offsets=mp.zeros(1,1))
+    previous = (mp.zeros(4,0),mp.zeros(0,4),mp.zeros(4,0))
+    updated = (identity[:,0:1],inherited,mp.zeros(4,0))
+    uncorrected = physical_rate_errors(frame,stage,previous,mp.zeros(4,1),state)
+    corrected = physical_rate_errors(frame,stage,updated,mp.zeros(4,1),state)
+    assert uncorrected['inherited_rows'] == corrected['inherited_rows'] == ['0.0']
+    assert uncorrected['added_rows'] == corrected['added_rows'] == ['0.0']
+    assert uncorrected['time_preservation'] == uncorrected['full_displacement_rate'] == ['1.0']
+    assert corrected['time_preservation'] == corrected['full_displacement_rate'] == ['0.0']

@@ -118,7 +118,7 @@ def pairing_covectors(frame, state):
     return mul(rows,frame.push)
 
 
-def restore_pairing(a, b, mapping, state, locked, profile_rows, cutoff):
+def restore_pairing(a, b, mapping, state, locked, profile_rows, cutoff, *, return_state=False):
     """Try the prepared canonical pairing on the full rate-preserving tangent."""
     targets = bulk_pairing(a,a.phase),bulk_pairing(b,b.phase)
     candidate = state.copy()
@@ -132,15 +132,61 @@ def restore_pairing(a, b, mapping, state, locked, profile_rows, cutoff):
         fits.append(info)
     delta = candidate-state
     pairs = bulk_pairing(a,candidate),bulk_pairing(b,mul(mapping,candidate))
-    return dict(pairing_error=[as_report(mp.norm(value-target)) for value,target in zip(pairs,targets)],
-                correction=norms(delta), previously_locked_change=norms(mul(locked,delta)),
-                profile_change=norms(mul(profile_rows,delta)), column_fits=fits)
+    report = dict(pairing_error=[as_report(mp.norm(value-target)) for value,target in zip(pairs,targets)],
+                  correction=norms(delta), previously_locked_change=norms(mul(locked,delta)),
+                  profile_change=norms(mul(profile_rows,delta)), column_fits=fits)
+    return (candidate,report) if return_state else report
 
 
 def rate_action(frame, model, state):
     correction,drive,_ = model
     drift = mul(frame.drift,state)
     return drift-mul(correction,mul(drive,drift))
+
+
+def physical_rate_errors(frame, stage, model, reference, state):
+    """Sample the full master rate and check static and time-preservation equations."""
+    velocity = rate_action(frame,model,state)
+    displacement,momentum = master_components(frame.link,mul(frame.push,velocity-reference))
+    return dict(full_displacement_rate=norms(displacement), weak_momentum_rate=norms(momentum),
+                endpoints=norms(mul(frame.endpoint_rows,state)-frame.endpoint_values),
+                inherited_rows=norms(mul(stage.inherited,state)-stage.offsets),
+                added_rows=norms(mul(stage.new,state)-stage.new_offsets),
+                time_preservation=norms(mul(stage.inherited,velocity)),
+                bulk_pairing=as_report(mp.norm(bulk_pairing(frame,state)-bulk_pairing(frame,frame.phase))))
+
+
+def audit_stage_eight(a, b, stages, mapping, profile_solution, profile_rows, models, references, cutoff):
+    """Continue the paired state and compare the two actual multiplier prescriptions."""
+    first,locked = profile_solution
+    paired_seven,pairing = restore_pairing(a,b,mapping,first,locked,profile_rows,cutoff,return_state=True)
+    rows = adm.stack(stages[0].new,mul(stages[1].new,mapping))
+    targets = adm.stack(*(stage.new_offsets for stage in stages))
+    static,extended,fit = append_locked_rows(rows,targets,locked,paired_seven,cutoff)
+    paired_eight,updated_pairing = restore_pairing(
+        a,b,mapping,static,extended,profile_rows,cutoff,return_state=True)
+    result = dict(stage_seven_pairing=pairing, stage_eight_rows=[stage.new.rows for stage in stages],
+                  stage_eight_initial_residual=norms(mul(rows,paired_seven)-targets),
+                  stage_eight_fit=fit, stage_eight_pairing=updated_pairing, charts={})
+    chart_inputs = (
+        ('baseline',a,stages[0],models[0],references[0],first,paired_seven,paired_eight),
+        ('refined',b,stages[1],models[1],references[1],mul(mapping,first),
+         mul(mapping,paired_seven),mul(mapping,paired_eight)),
+    )
+    for name,frame,stage,model,reference,unpaired,before,after in chart_inputs:
+        next_model = multiplier_model(frame,stage)
+        rate_change = rate_action(frame,model,before-unpaired)
+        displacement,_ = master_components(frame.link,mul(frame.push,rate_change))
+        _,initial_momentum = master_components(frame.link,mul(frame.push,frame.phase))
+        _,final_momentum = master_components(frame.link,mul(frame.push,after))
+        result['charts'][name] = dict(
+            stage_seven_pairing_full_rate_change=norms(displacement),
+            stage_seven_paired=physical_rate_errors(frame,stage,model,reference,before),
+            stage_eight_previous_multiplier=physical_rate_errors(frame,stage,model,reference,after),
+            stage_eight_updated_multiplier=physical_rate_errors(frame,stage,next_model,reference,after),
+            initial_momentum_error=norms(final_momentum-initial_momentum),
+            determined_multiplier_ranks=[model[0].cols,next_model[0].cols])
+    return result
 
 
 def native_rate_terms(frame, model, reference, state, basis, witness):
@@ -222,7 +268,8 @@ def hard_row_trace(blocks, locked, gradient, delta):
                 reconstructed=[as_report(mp.fdot(reconstructed[:,i],delta[:,i])) for i in range(delta.cols)])
 
 
-def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,7), match_pairing=False):
+def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,7), match_pairing=False,
+                  stage_eight=False):
     """Test compatibility after each of stages five, six, and seven."""
     a,old = base
     b,new = fine
@@ -329,7 +376,12 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
             checkpoint['hard_row_witness'] = hard_row_trace(blocks,locked,gradient,corrected-a.phase)
             if match_pairing:
                 checkpoint['pairing_attempt'] = restore_pairing(a,b,mapping,*profile_solution,profile_rows,cutoff)
-    return dict(rate_lock=rate_lock, sample_operators=dict(baseline=operator_a,refined=operator_b), stages=checkpoints)
+    report = dict(rate_lock=rate_lock, sample_operators=dict(baseline=operator_a,refined=operator_b), stages=checkpoints)
+    if stage_eight:
+        print('  stage 8: continuing the paired state',flush=True)
+        report['stage_eight'] = audit_stage_eight(a,b,(old[7],new[7]),mapping,profile_solution,profile_rows,
+                                                 chart_models,(ref_a,ref_b),cutoff)
+    return report
 
 
 def main():
@@ -340,6 +392,7 @@ def main():
     parser.add_argument('--gauge',choices=GAUGES,nargs='+',default=GAUGES)
     parser.add_argument('--rank-rtol',default='1e-18')
     parser.add_argument('--match-pairing',action='store_true')
+    parser.add_argument('--stage-eight',action='store_true')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     reference = json.loads(REFERENCE.read_text())
@@ -360,9 +413,11 @@ def main():
                     rate_rank_rtol=args.rank_rtol,match_pairing=args.match_pairing,gauges={})
         for gauge in args.gauge:
             print(f'{gauge}: preparing common ADM profile',flush=True)
-            a,b = (prepare_gauge(link,gauge,reference['cutoffs'],steps=7) for link in (base,fine))
+            a,b = (prepare_gauge(link,gauge,reference['cutoffs'],steps=8 if args.stage_eight else 7)
+                   for link in (base,fine))
             prefix = locked_prefix(a,b,(embed,normals),cutoff,weak_cutoff)
-            data['gauges'][gauge] = audit_profile(a,b,prefix,weak_cutoff,rank_rtol,match_pairing=args.match_pairing)
+            data['gauges'][gauge] = audit_profile(a,b,prefix,weak_cutoff,rank_rtol,
+                                                 match_pairing=args.match_pairing,stage_eight=args.stage_eight)
             with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as checkpoint:
                 json.dump(data,checkpoint,indent=2)
                 checkpoint.write('\n')

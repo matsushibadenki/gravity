@@ -1582,6 +1582,41 @@ python3 -B experiments/einstein_common_junction_profile.py \
   --panels 16 --order 28 --digits 52 --output ADM_COMMON_PROFILE.json
 ```
 
+##### Paired state at the eighth preservation stage
+
+Start with the four packet columns fitted through stage 7. Restore the prepared bulk canonical pairing in both charts and resample the displacement rate without compression. Let $X_7$ be the resulting common state and $L$ the orthonormal rows that lock the earlier constraints, endpoint data, master moments and sampled rates. For the two charts stack the new stage-eight rows in common coordinates as $C_8$ with affine targets $b_8$. Fit their residual through $C_8(I-L^\mathsf{T}L)$, then restore the pairing in the tangent that also preserves the retained stage-eight rows. Keep the affine residual in the report even when the projected fit cannot remove all of it.
+
+Recompute the determined multipliers using the rows inherited by stage 8. Evaluate the derivatives of those inherited constraints and compare the full sampled displacement rate and eight weak momentum rates with the independent master evolution. Evaluate the previous multiplier prescription on the same packet as a control. The stage-eight rows constrain the chosen state. Checking their time derivatives in turn requires the next stage.
+
+Run the comparison in the average and inner frames with 52 decimal digits, a collar half-width of $1/8$ and the original six face charges. Keep the four-piece paired junction space and the common hard-row cutoff of $10^{-18}$. Use independent initial packets in the displacement and momentum slots.
+
+At Gauss order 28, each chart contributes one new row at stage 8. The joint increment has rank two on the tangent to the previously locked data in both frames and at both interior resolutions. The determined multiplier rank is 11 at stages 7 and 8. Using the updated multipliers reproduces the independent master rates. The table reports the largest errors across packet columns and both charts and frames.
+
+| Interior panels | New row residual before the stage-eight fit | New row residual after pairing | Full displacement-rate error | Weak momentum-rate error | Bulk pairing error |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | $1.46\times10^{-15}$ | $1.50\times10^{-55}$ | $6.21\times10^{-39}$ | $1.30\times10^{-48}$ | $2.08\times10^{-47}$ |
+| 32 | $1.45\times10^{-14}$ | $5.89\times10^{-55}$ | $1.04\times10^{-38}$ | $6.67\times10^{-49}$ | $2.39\times10^{-47}$ |
+
+The largest derivative residual among the inherited rows is below $8.73\times10^{-41}$. Restoring the stage-seven pairing changes the directly sampled displacement rate by less than $7.60\times10^{-42}$. The raw stage-eight residual of the paired stage-seven input increases with the tested interior refinement. The corrected result establishes compatibility for these finite grids and leaves the subsequent preservation chain and continuum limit open.
+
+Rebuilding the 16-panel average-frame calculation at Gauss order 24 gives the same joint rank and reproduces the largest pre-fit new-row residual and the pairing correction norms to the reported precision. The retained singular-value lower bounds exceed $5.0\times10^{-5}$ in all five runs. The full displacement-rate error is $1.07\times10^{-32}$ at order 24 and $6.21\times10^{-39}$ at order 28. The corresponding pairing errors are $2.45\times10^{-41}$ and $2.08\times10^{-47}$. The order comparison covers 16 panels in the average frame.
+
+The ordered pairing adjustment can move a packet further than the linear constraint fit. This comparison reports those corrections separately and rechecks the full sampled rates after restoring the pairing. At the next stage, test a simultaneous correction of the four packet columns using
+
+$$
+\delta(X^\mathsf{T}JX)=(\delta X)^\mathsf{T}JX+X^\mathsf{T}J\,\delta X
+$$
+
+alongside the new preservation equations. Check the exact bilinear pairing after the joint correction and compare the correction norm with the ordered solution. At order 28 the largest stage-eight linear correction is $7.56\times10^{-14}$, and the largest subsequent pairing correction is $1.13\times10^{-5}$. The [stage-eight checkpoint](../../experiments/checkpoints/adm-common-master-stage-eight.json) records both sizes.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 16 --order 28 --digits 52 --stage-eight --output ADM_COMMON_STAGE_EIGHT.json
+```
+
+Run with `--panels 32` for the interior refinement and with `--order 24 --gauge average` on 16 panels for the quadrature comparison.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
