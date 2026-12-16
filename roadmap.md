@@ -1,6 +1,6 @@
 # Quantum Information Emergent Gravity (QIEG) Research Roadmap
 
-Updated 15 December 2026
+Updated 16 December 2026
 
 ## Current research decision
 
@@ -53,6 +53,7 @@ The clock and rod chain tests reference dependence separately. Its finite Rényi
 
 ## Deferred and blocked studies
 
+- 🔴 [Later] Test whether a pair of vector modes produces a propagating massless spin-two particle. Distinguish a pole from a two-particle continuum, check the stress tensor assumptions and compare coupling to different matter species and to the tensor itself. [Composite spin-two tests](docs/roadmap/05_joint_response.md#composite-spin-two-tests)
 - 🔴 [Later] In the companion clock chain, tighten the source-step dependence of the entropy error. Two finite-step responses are negative at $a=1/32$, while the finer-grid and continuum signs remain open. [Clock-chain results](docs/roadmap/04_benchmarks_and_open_problems.md)
 - 🔴 [Later] Match the radial gravitational boundary action and the microscopic determinant before using the moving collar to decide the fixed-generalized-volume $r^4$ residual. [Collar and entropy response](docs/roadmap/03_collar_and_entropy_response.md#proper-distance-collar-and-the-moving-vacuum-contribution)
 - 🔴 [Later] Extend the projected regulator to the unreduced radiative lattice. Match the extrinsic tilted-joint terms and the metric and oblique-ghost corner coefficients in the same cutoff before the all-mode determinant comparison. [Constrained continuum comparison](docs/roadmap/06_review_priorities.md#constraint-first-measure-and-tilted-joint-controls)

@@ -44,6 +44,26 @@ Check the candidate's vacuum, self-adjoint generator, clock convention, and pres
 
 Use the [relational position benchmarks](07_relational_position.md) when a candidate reconstructs the observer, center, or region from internal reference systems or quantum correlations. These checks calibrate the observables used in the entropy and causal comparisons.
 
+### Composite spin-two tests
+
+🔴 [Later] Apply the following tests to a microscopic candidate for the radiative sector of the [joint response checks](#joint-response-checks). Keep the current vacuum ADM calculation as an independent calibration. A candidate can fail early. Passing these tests still leaves the fixed-volume entropy comparison open.
+
+**Start with the proposed operator.** For two vector fields in four spacetime dimensions, take
+
+$$
+H_{\mu\nu}=A_\mu B_\nu+A_\nu B_\mu-\tfrac12\eta_{\mu\nu} A\cdot B .
+$$
+
+The trace vanishes identically. In signature $(-,+,+,+)$, choose $k^\mu=(1,0,0,1)$ and equal transverse polarizations $A^\mu=B^\mu=(0,1,0,0)$. Then $k^\mu H_{\mu\nu}=-k_\nu/2$. This example shows why tracelessness alone cannot establish transversality. It leaves the physical spectrum undecided. If the vectors carry gauge redundancy, construct a physical probe or verify invariance of its matrix elements under both gauge transformations.
+
+1. **Resolve the spectrum before projecting.** Specify the Hamiltonian, physical constraints, vacuum and operator normalization. If the model uses periodic internal phases, specify how they generate the vector operators. Measure the connected two-point function across scalar, vector and tensor channels at several nonzero momenta. Compare independent free vectors with a free massless transverse-traceless (TT) field. At fixed physical momentum take the large-box and continuum limits before shrinking the spectral window around the proposed pole. Require nonzero positive delta-function weight in both helicities $+2,-2$ and test the dispersion against matter as momentum decreases. Track extra physical polarizations before any TT projection. A finite-box peak alone is inconclusive. A resolved continuum with no pole rules out this operator as evidence for a graviton. [Existing polarization and dispersion controls](01_theory_foundations.md#local-constraint-and-dispersion-test)
+
+2. **Check the total energy carrier.** Identify the generator of translations, including boundary contributions. Determine whether a conserved total stress tensor has Lorentz-covariant physical matrix elements and supplies that generator in the continuum. Check its forward matrix element on the proposed massless states. If all [Weinberg–Witten hypotheses](https://www.sciencedirect.com/science/article/pii/0370269380902129) hold, an energy-carrying massless helicity-two state contradicts them. Document which assumption fails and how the energy is recovered. Lattice Lorentz breaking alone cannot settle this continuum question.
+
+3. **Measure universal coupling and self-interaction.** In a Lorentz-invariant scattering regime with the required soft poles, extract each leading soft coupling $g_a$ independently with the tensor normalization fixed by its pole. Use mixed-species processes with nonzero momentum transfer and include hard tensor legs. Test decoupling of a pure-gauge soft polarization through $\sum_i s_i g_{a_i}p_i^\nu=0$, with $s_i=+1$ for outgoing and $-1$ for incoming hard legs in the soft limit. For elastic $a+b\to a+b$ this reduces to $(g_a-g_b)\Delta p_a^\nu=0$. Include deliberately unequal couplings as a failure control. Require a common nonzero coupling consistent with the independent static $G_{\mathrm N}$ in the same convention. [Weinberg on soft emission](https://doi.org/10.1103/PhysRev.135.B1049)
+
+   Independently derive the cubic action and first correction to the gauge transformation from the candidate. Check $\delta_0 S_3+\delta_1 S_2=0$ including the specified boundary terms, and trace any defect to a vertex or a boundary variation. This tests the first nonlinear consistency condition. If asymptotic scattering is unavailable, keep the soft comparison open. [Deser on gravitational self-interaction](https://arxiv.org/abs/gr-qc/0411023)
+
 ### Bekenstein-Hawking entropy
 
 🔴 [Later] Test whether a candidate that passes the joint response checks reproduces the leading entropy of a stationary black-hole horizon in its four-dimensional Einstein regime. Take $A_H$ from the induced metric on the horizon and $G_{\mathrm N}$ from the independent long-distance static response. The area law fixes the target normalization. [Gibbons and Hawking, gravitational partition functions](https://doi.org/10.1103/PhysRevD.15.2752)
