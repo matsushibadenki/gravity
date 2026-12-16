@@ -594,6 +594,26 @@ On the positive branch near zero momentum the continuum targets are \(E^2=c^2p^2
 2. **Control for a medium.** Send a narrow packet through a stationary, transparent dispersive slab. Measure frequency, reflected and transmitted flux, delay inside the slab and the outgoing packet speed in vacuum. Vary the path length and frequency. Use the measured dispersion to predict the delay and check for a preferred rest frame. A delay alone leaves the mass gap undetermined.
 3. **Test a microscopic candidate.** Derive the mixing from its generator. Use one physical clock and ruler to measure the zero-momentum excitation energy, then predict speeds at held-out momenta and in boosted frames. Require the same invariant \(E^2-c^2p^2\) and a common limiting cone across species within independent lattice, volume and packet errors. A persistent frame dependence or a species-dependent cone rejects the relativistic interpretation. Compare the resulting rest energy with the inertial and gravitational responses of the same system. [Internal energy and gravity](05_joint_response.md#internal-energy-inertia-and-gravity)
 
+#### Emergence of an internal clock
+
+🔴 [Later] Test the hypothesis that the coupling which turns two lightlike propagation modes into a timelike excitation also gives that excitation an observable internal clock. In flat spacetime an inertial timelike trajectory satisfies \(d\tau/dt=\sqrt{1-v^2/c^2}\) relative to an inertial observer. The rate tends to zero as \(|v|\to c\). A null trajectory has zero proper interval and has no rest frame. Calibrate \(c\) from the signal front and measure \(v\) for the center of a narrow packet. [MIT relativity notes](https://ocw.mit.edu/courses/8-033-introduction-to-relativity-and-spacetime-physics-fall-2024/mit8_033_f24_lec_full.pdf#page=32)
+
+1. **Calibrate a clock readout.** Use a pair of coherent positive-energy sectors of the walk with rest energies \(\Delta_\pm=\Delta\pm\varepsilon/2>0\). Prepare the sectors with the same narrow momentum distribution centered at \(p\), calibrate the rest beat frequency \(\varepsilon/\hbar\), and read out the relative phase and visibility with Ramsey pulses. In the continuum, the fixed-momentum reference is
+
+   $$
+   \frac{\dot\phi(p)}{\dot\phi(0)}
+   =\frac{E_+(p)-E_-(p)}{\varepsilon}
+   =\frac{2\Delta}{E_+(p)+E_-(p)}
+   \xrightarrow{\varepsilon\to0}
+   \frac{\Delta}{\sqrt{c^2p^2+\Delta^2}}
+   =\sqrt{1-v_g^2/c^2},
+   \qquad E_\pm(p)=\sqrt{c^2p^2+\Delta_\pm^2}.
+   $$
+
+   Vary packet bandwidth and level splitting independently and monitor overlap as the two packet centers separate. Check the clock rate from the phase and the packet speed from the centroid. At \(c=\hbar=1\), \(\Delta=3\), \(p=4\), and \(\varepsilon=0.01\), the eigenphase calculation gives a beat ratio of \(0.597429\) at \(\delta t=1/32\) and \(0.599960\) at \(\delta t=1/256\), with a finite-splitting continuum target of \(0.599999808\). The two sectors and their splitting are inputs in this calibration. [Interferometric internal clocks](https://arxiv.org/abs/1105.4531)
+2. **Test whether the coupling creates a clock.** Specify a candidate with independently defined microscopic dynamics. Derive the rest gap, a coherent transition and its readout from that dynamics. Switch off the proposed mixing and track the spectrum, the unnormalized phase rate and visibility. Where the rest transition closes, the normalized rate is undefined. Include a single occupied band as a control for subluminal propagation without the candidate's clock readout. Compare both momentum signs, held-out speeds and boosted preparations. Remove the lattice cutoff at fixed physical momentum before taking the ultrarelativistic limit. Require a resolvable rest transition at nonzero coupling and agreement between the measured clock-rate ratio and proper time across the controlled kinematic range.
+3. **Test the relational interpretation.** Use an independently calibrated reference clock to compare the same two events and their readouts across observer frames. If the proposal also attributes the origin of time itself to the mixing, derive the clock correlations from the physical constraint or update rule and check their dependence on the choice of reference clock. A walk with a prescribed step time calibrates the emergence of an operational clock on the excitation. [Relational clock and rod](#dynamical-rod-on-a-nonuniform-clock-slice) · [Gravitational clock and release control](05_joint_response.md#clock-redshift-free-fall-and-tides)
+
 ## Oriented faces and spatial dimension
 
 🔴 [Later] Give abstract oriented faces the same finite local Hilbert space, with oriented edge incidence specifying their possible couplings. Use a periodic square complex and the square faces of a periodic cubic complex as controls. Both have two-dimensional faces and can carry identical local qubits. For scalar diffusion, form a graph whose vertices are the faces and whose edges join faces sharing an edge, with the same rate per graph edge in both controls. Check the expected diffusion windows \(d_s\to 2\) and \(d_s\to3\) as the periodic lengths grow. Separate mixing-time saturation from the diffusion window. This compares spatial scaling at fixed local state-space dimension. The two real parameters of a pure qubit ray and the three components of its Bloch vector describe the state space.
