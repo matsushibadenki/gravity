@@ -16,6 +16,7 @@ REFERENCE = Path(__file__).with_name('checkpoints')/'adm-stage-six-multiplier-re
 PACKETS = ('smooth','even')
 GAUGES = ('average','inner')
 PHASE_COLUMNS = tuple(f'{packet}_{slot}' for packet in PACKETS for slot in ('q','p'))
+FIXED_LINK_EDGES = tuple(Fraction(r) for r in ('0','1/3','1/2','2/3','5/6','1'))
 mul = adm.product
 
 
@@ -443,7 +444,7 @@ def main():
 
 def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_subdivisions=0,
                         matched_tests=False):
-    edges = [Fraction(r) for r in ('0','1/3','1/2','2/3','5/6','1')]
+    edges = list(FIXED_LINK_EDGES)
     coefficients = [float.fromhex(s) for s in reference['momentum_hex']]
     args = SimpleNamespace(
         boundary_panels=reference['boundary_panels'], chart_cutoff=reference['cutoffs']['chart'],

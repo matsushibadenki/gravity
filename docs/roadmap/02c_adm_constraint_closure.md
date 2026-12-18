@@ -1741,6 +1741,67 @@ python3 -B experiments/einstein_common_junction_profile.py \
   --panels 64 --order 28 --digits 52 --stage-twelve --output ADM_COMMON_STAGE_TWELVE.json
 ```
 
+##### Shared radial norm and stage-thirteen preservation
+
+Measure the affine increment at stage 10, before the simultaneous pairing step. Pull the four packet columns through each frame into the native phase coordinates and lift the two tensor slots through the lapse tangent. For the two faces use the same positive background norm for the metric amplitudes and, separately, for the momentum tensor represented in the dual of the orthonormal tensor chart,
+
+\[
+ \|u\|_{J}^{2}=\frac45\int_J r^2
+ \left(|u_h|^2+12|u_b|^2+2|u_c|^2+12|u_d|^2\right)\,dr.
+\]
+
+The angular weights are those of the ADM tensor Gram matrix. Use the background areal radius, which is the proper radial distance on the flat slice. Integrate the bulk outside \([7/8,9/8]\) and the junction collar inside it. Also resolve the two collar cells immediately adjoining \(r=1\). Record the discrete corner, embedding, charge and auxiliary coordinates separately. The radial norm compares the two tensor slots in a common background representation. The independent invariant master displacement is checked with its own sampler.
+
+Use the union of the rational 16-, 32- and 64-panel breakpoints, including the collar subdivisions and the compact packet breaks. Transfer the four harmonic amplitudes on each source panel by undoing the native tensor weights, interpolating within that panel from its Gauss nodes, and applying the common weights at the target nodes. The method is exact for polynomial amplitudes of degree below the source quadrature order. The compact analytic lifts are checked by comparing the transferred integrals to the native integrals and by varying the source quadrature order. Reintegrate the same transferred test columns at comparison orders 24 and 32 to check sensitivity to the target rule. Each interpolation remains on its own face.
+
+The stage-ten affine increment of each displacement column is dominated by the metric slot. The table gives the metric norms, which agree between the two frames, the two trial charts, and the two target quadratures to the reported digits. The common total reproduces the native tensor norm.
+
+| Interior panels | Packet column | Total | Bulk | Collar | Cells adjoining the seam |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 16 | Smooth displacement | \(9.28461\times10^{-10}\) | \(1.52014\times10^{-10}\) | \(9.15932\times10^{-10}\) | \(2.89983\times10^{-11}\) |
+| 32 | Smooth displacement | \(1.64433\times10^{-9}\) | \(1.80025\times10^{-10}\) | \(1.63444\times10^{-9}\) | \(7.84531\times10^{-11}\) |
+| 64 | Smooth displacement | \(3.51371\times10^{-9}\) | \(2.83244\times10^{-10}\) | \(3.50227\times10^{-9}\) | \(1.38146\times10^{-10}\) |
+| 16 | Even displacement | \(4.66158\times10^{-10}\) | \(7.63634\times10^{-11}\) | \(4.59861\times10^{-10}\) | \(1.45702\times10^{-11}\) |
+| 32 | Even displacement | \(8.43475\times10^{-10}\) | \(9.61840\times10^{-11}\) | \(8.37973\times10^{-10}\) | \(4.09459\times10^{-11}\) |
+| 64 | Even displacement | \(1.74536\times10^{-9}\) | \(1.38743\times10^{-10}\) | \(1.73983\times10^{-9}\) | \(6.74233\times10^{-11}\) |
+
+The collar accounts for 99.3–99.6% of the increase in squared norm across the two refinements. At every resolution the two cells next to the seam account for less than 0.24% of the squared norm. In the common norm the smooth-column difference grows from \(2.04873\times10^{-9}\) to \(5.10293\times10^{-9}\) between adjacent grids, and the even-column difference grows from \(1.03034\times10^{-9}\) to \(2.54889\times10^{-9}\). The increase is mainly in the collar in both cases. The sampled master displacement remains locked within \(5.61\times10^{-48}\). The metric correction therefore exhibits grid sensitivity on these three grids even with the sampled master displacement held fixed.
+
+For the 64-panel control use the nominal Gauss order 28 at 52 decimal digits, Gauss order 32 at 52 digits, and Gauss order 28 at 60 digits. The latter two runs rebuild the native ADM action, chart and preservation chain from the same rational mesh and frozen charge targets. Refit the four columns at stage 13 within the inherited linear tangent and restore the stage-twelve pairing jointly. Evaluate the actual stage-twelve row derivatives with the stage-thirteen multiplier model in all three states, before fitting, after the affine fit, and after pairing.
+
+The 64-panel displacement-column norms and regional split at stage 10 agree to the reported digits with each independent control in the average frame. The four pairing increments also agree at that precision. The affine momentum-column norms in the average frame are sensitive to the working precision.
+
+| Native Gauss order | Decimal digits | Smooth momentum | Even momentum |
+| ---: | ---: | ---: | ---: |
+| 28 | 52 | \(4.18757\times10^{-28}\) | \(4.02668\times10^{-21}\) |
+| 32 | 52 | \(9.67044\times10^{-28}\) | \(9.29794\times10^{-21}\) |
+| 28 | 60 | \(3.88304\times10^{-35}\) | \(3.20326\times10^{-28}\) |
+
+Adding eight decimal digits reduces the two tiny entries by factors of \(1.08\times10^7\) and \(1.26\times10^7\). Their recorded sizes are dominated by numerical precision in these runs. The increase of the displacement-column norms under radial refinement survives both controls.
+
+At the nominal setting prepare the paired stage-twelve states independently in both frames. For the precision and quadrature controls use the prepared average-frame state as the common physical input and map it into the independently assembled inner-frame equations. Let \(P_A\) and \(P_B\) be the push maps from the inner coordinates to the native coordinates in the two trial charts. For the average-frame states \(X_A\) and \(M X_A\), use \(P_A^{-1}X_A\) and \(P_B^{-1}M X_A\) as the inner coordinates, with map \(P_B^{-1} M P_A\). The shear only acts on the relative frame coordinates. These coordinates are locked, so the locked tangent is the same through the transformation. Direct checks at the two control settings give native phase differences below \(10^{-109}\), identical bulk pairings to the reported precision and inherited residuals below \(1.73\times10^{-43}\) on the inner side before applying stage 13.
+
+The separate nominal preparations differ by up to \(4.46\times10^{-22}\) in sampled master displacement. The controlled comparison therefore also repeats the nominal inner-frame fit from the transported average-frame state. Its native input matches within \(1.34\times10^{-110}\), and its largest stage-twelve row derivative after the fit is \(1.39519\times10^{-42}\). The independently prepared inner-frame fit gives the same value to the reported digits.
+
+All settings and both frames give joint rank two at stage 13, determined multiplier rank 11 per chart and pairing Jacobian rank six. The correction norm agrees at \(6.66528763656339\times10^{-5}\). The table shows the largest time derivative over the two frames, both charts and all four packet columns.
+
+| Native Gauss order | Decimal digits | Before stage 13 | After pairing |
+| ---: | ---: | ---: | ---: |
+| 28 | 52 | \(7.78842\times10^{-5}\) | \(1.39519\times10^{-42}\) |
+| 32 | 52 | \(7.78842\times10^{-5}\) | \(4.76367\times10^{-43}\) |
+| 28 | 60 | \(7.78842\times10^{-5}\) | \(2.86554\times10^{-43}\) |
+
+Across the three settings, the stage-thirteen update changes the sampled displacement by less than \(2.65\times10^{-44}\) and the bulk pairing by less than \(6.47\times10^{-55}\). This establishes stage-twelve time preservation on the 64-panel grid. The constraint chain beyond stage 13 and the continuum behavior of the collar correction remain open. The [stage-thirteen checkpoint](../../experiments/checkpoints/adm-common-master-stage-thirteen.json) records both frames, the separately prepared and transported nominal inputs, the common radial norms and the adjacent-grid differences.
+
+To prepare both frames independently, use the following command. For the control runs change only `--order` or only `--digits`.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 64 --order 28 --digits 52 --gauge average inner \
+  --stage-thirteen --radial-norm --output ADM_COMMON_STAGE_THIRTEEN.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

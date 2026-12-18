@@ -28,6 +28,7 @@ except ImportError:
 
 
 HALF_WIDTH = Fraction(1, 8)
+TENSOR_ANGULAR_WEIGHTS = (1,12,2,12)
 
 
 def scalar(value):
@@ -331,6 +332,25 @@ def junction_cell_edges(collar_panels, subdivisions, inner):
     return sorted(1-i*step for i in range(subdivisions+1))
 
 
+def face_radial_breakpoints(metric_edges, packet_edges, *, junction_node=None, shared_subdivisions=0,
+                            boundary_panels=0, smooth_initial=False):
+    """Keep all spline and compact-profile breaks in the face quadrature."""
+    inner = metric_edges[0] == 0
+    cuts = {*metric_edges,*packet_edges,
+            *(Fraction(i,3) for i in range(7) if metric_edges[0] < Fraction(i,3) < metric_edges[-1])}
+    if junction_node is not None:
+        cuts.add(junction_node)
+    if shared_subdivisions:
+        cuts.update(junction_cell_edges(boundary_panels,shared_subdivisions,inner))
+    if inner and smooth_initial:
+        lower,upper = Fraction(1,4),Fraction(3,4)
+        distances = [Fraction(1,2**power) for power in range(6,13)]
+        cuts.update(Fraction(i,32) for i in range(8,25))
+        cuts.update(lower+d for d in distances)
+        cuts.update(upper-d for d in distances)
+    return sorted(cuts)
+
+
 def junction_smearings(collar_panels, subdivisions):
     """Proper quartic lapse and vector tests on both halves of the same local mesh."""
     edges = [junction_cell_edges(collar_panels,subdivisions,inner) for inner in (True,False)]
@@ -368,6 +388,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     metric_knots = spline_knots(metric_edges, 4, 0)
     base_count = 4*(len(metric_knots)-5)
     packet_start = base_count+4*bool(junction_flux_trial)
+    junction_node = None
     if junction_flux_trial or shared_junction_rule:
         orientation = 1 if inner else -1
         junction_node = 1-orientation*HALF_WIDTH/(2*boundary_panels)
@@ -418,22 +439,13 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         return np.concatenate((base,displacement,spatial,lapse,shift_columns(s,*shift_jets(s,smooth)),
                                kinetic,*momenta,*extra),axis=1)
 
-    cuts = sorted({*metric_edges,*packet_edges,
-                   *(Fraction(i, 3) for i in range(7) if edges[0] < Fraction(i,3) < edges[-1])})
-    if junction_flux_trial or shared_junction_rule:
-        cuts = sorted({*cuts,junction_node})
-    if shared_junction_subdivisions:
-        cuts = sorted(set(cuts)|set(junction_cell_edges(boundary_panels,shared_junction_subdivisions,inner)))
-    if inner and smooth_initial:
-        # The high analytic jets are localized near the zero-extension points.
-        lower,upper = Fraction(1,4),Fraction(3,4)
-        distances = [Fraction(1,2**power) for power in range(6,13)]
-        cuts = sorted({*cuts,*(Fraction(i,32) for i in range(8,25)),
-                       *(lower+d for d in distances),*(upper-d for d in distances)})
+    cuts = face_radial_breakpoints(metric_edges,packet_edges,junction_node=junction_node,
+                                   shared_subdivisions=shared_junction_subdivisions,
+                                   boundary_panels=boundary_panels,smooth_initial=smooth_initial)
     quadrature = radial_rule(cuts, nodes, weights)
     radius = np.array([r for r, _ in quadrature], dtype=object)
     radial_weight = np.array([w for _, w in quadrature], dtype=object)
-    angular = np.array([1, 12, 2, 12], dtype=object)
+    angular = np.array(TENSOR_ANGULAR_WEIGHTS, dtype=object)
     weight = mp.mpf('.8')*angular[:, None]*(radius**2*radial_weight)
     raw_sample = np.stack([raw(r*r) for r in radius], axis=1)
     size = raw_sample.shape[-1]
