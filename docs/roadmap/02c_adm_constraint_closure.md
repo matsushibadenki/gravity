@@ -1666,6 +1666,36 @@ python3 -B experiments/einstein_common_junction_profile.py \
   --panels 16 --order 28 --digits 52 --stage-ten --output ADM_COMMON_STAGE_TEN.json
 ```
 
+##### Radial refinement through the eleventh stage
+
+Compare 16 and 32 interior panels at Gauss order 28 and 52 decimal digits in the average and inner frames. Hold the collar, face charges, test-space construction and numerical cutoffs fixed. Recompute stage 10 on the finer grid before carrying the paired states forward. The correction at stage 11 acts on the joint tangent to the inherited affine equations, the sampled master displacement and rates, and the endpoint and momentum data. Restore the exact bulk pairing of the stage-ten input with a simultaneous correction of the four packet columns.
+
+Stage 10 retains joint rank two, multiplier rank 11 per chart and pairing Jacobian rank six on both grids and in both frames. The lower bound on the retained projected singular values changes from \(3.73738\times10^{-9}\) to \(3.73750\times10^{-9}\). The 32-panel correction norm is 1.90 times the 16-panel value. Its starting affine residual grows from \(1.05\times10^{-11}\) to \(2.05\times10^{-11}\), and the pairing contribution to the correction norm grows from \(8.34\times10^{-12}\) to \(6.92\times10^{-10}\). The correction size is sensitive to radial refinement despite the stable rank at this step.
+
+| Interior panels | Stage-ten correction norm | Peak \(\lVert C_9\dot X\rVert\) before correction | Peak \(\lVert C_9\dot X\rVert\) after pairing | Peak sampled displacement change |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | \(1.03895\times10^{-9}\) | \(4.08\times10^{-8}\) | \(1.07\times10^{-43}\) | \(4.36\times10^{-49}\) |
+| 32 | \(1.97318\times10^{-9}\) | \(7.96\times10^{-8}\) | \(5.08\times10^{-44}\) | \(6.07\times10^{-48}\) |
+
+Evaluate \(C_{10}\dot X\) before the correction, after the affine solve and after recovering the pairing. Here \(C_{10}\) denotes the actual rows introduced at stage 10 in each chart. Use the stage-eleven multiplier model to evaluate the derivatives in all three states. Compare the projected row rank, the rank of the pairing Jacobian and the norms of the separate packet corrections when doubling the number of panels.
+
+Both frames reproduce joint rank two for the new rows, multiplier rank 11 per chart and pairing Jacobian rank six. The lower bound on the retained projected singular values changes from \(6.11409\times10^{-7}\) to \(6.11242\times10^{-7}\). The stage-eleven correction norms agree between the frames to the recorded digits. The total norm changes by \(1.26\%\) across the grids. Individual column norms have different refinement trends.
+
+| Interior panels | Stage-eleven correction norm | Peak \(\lVert C_{10}\dot X\rVert\) before correction | Peak \(\lVert C_{10}\dot X\rVert\) after pairing | Peak sampled displacement change |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | \(6.35862\times10^{-5}\) | \(7.66\times10^{-5}\) | \(1.50\times10^{-42}\) | \(3.73\times10^{-45}\) |
+| 32 | \(6.43892\times10^{-5}\) | \(7.64\times10^{-5}\) | \(2.04\times10^{-42}\) | \(3.02\times10^{-45}\) |
+
+The maximum change in bulk pairing from the stage-ten input is below \(1.18\times10^{-55}\). The stage-eleven affine residual is below \(8.80\times10^{-58}\). These measurements establish the time-preservation test on the two finite grids at this quadrature order and precision. A third radial resolution can test whether the column-wise differences persist. The [stage-eleven checkpoint](../../experiments/checkpoints/adm-common-master-stage-eleven.json) includes both stages in both frames.
+
+In stage 11 the affine fit acts mainly on the two \(p\)-labeled columns. The correction norms of the two \(q\)-labeled columns fall by factors of about 838 and 836. The corresponding \(p\)-column norms change by \(+9.84\%\) and \(-0.41\%\). In the average frame, the pairing defect immediately after the affine fit falls from \(2.99\times10^{-10}\) to \(3.08\times10^{-13}\), while the first pairing Jacobian's retained singular-value lower bound changes from \(1.23\times10^{-6}\) to \(1.04\times10^{-6}\). The smaller \(q\)-column correction accompanies a smaller pairing defect at stable rank. Here \(q\) and \(p\) label the input columns. The change in the sampled master field is measured directly by the sampler.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 32 --order 28 --digits 52 --stage-eleven --output ADM_COMMON_STAGE_ELEVEN.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

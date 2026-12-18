@@ -341,8 +341,9 @@ def audit_fixed_configuration(a,b,stages,mapping,anchor,locked,references,cutoff
     return (report,joint,configuration) if return_state else report
 
 
-def audit_stage_ten(a,b,previous,stages,mapping,anchor,locked,references,cutoff):
-    """Continue the displacement-preserving state and test the ninth rows' actual velocity."""
+def audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cutoff,
+                       *,previous_stage,return_state=False):
+    """Continue the displacement-preserving state and test the previous rows' velocity."""
     rows = adm.stack(stages[0].new,mul(stages[1].new,mapping))
     targets = adm.stack(*(stage.new_offsets for stage in stages))
     static,extended,fit = append_locked_rows(rows,targets,locked,anchor,cutoff)
@@ -360,14 +361,29 @@ def audit_stage_ten(a,b,previous,stages,mapping,anchor,locked,references,cutoff)
             ('baseline','refined'),(a,b),previous,stages,models,chart_states):
         old_model = multiplier_model(frame,prior)
         checks = report['charts'][name]
-        checks.update(
-            stage_nine_rows=norms(mul(prior.new,final)-prior.new_offsets),
-            stage_nine_derivative_at_anchor=norms(mul(prior.new,rate_action(frame,model,start))),
-            stage_nine_derivative_after_linear_fit=norms(mul(prior.new,rate_action(frame,model,affine))),
-            stage_nine_derivative_after_pairing=norms(mul(prior.new,rate_action(frame,model,final))),
-            stage_nine_derivative_with_previous_multipliers=norms(mul(prior.new,rate_action(frame,old_model,final))),
-            added_row_rank_bounds=list(map(as_report,stage.row_bounds)))
-    return report
+        velocity = rate_action(frame,model,horizontal(start,affine,final))
+        derivative = mul(prior.new,velocity)
+        width = final.cols
+        checks.update({
+            f'{previous_stage}_rows':norms(mul(prior.new,final)-prior.new_offsets),
+            f'{previous_stage}_derivative_at_anchor':norms(derivative[:,:width]),
+            f'{previous_stage}_derivative_after_linear_fit':norms(derivative[:,width:2*width]),
+            f'{previous_stage}_derivative_after_pairing':norms(derivative[:,2*width:]),
+            f'{previous_stage}_derivative_with_previous_multipliers':norms(
+                mul(prior.new,rate_action(frame,old_model,final))),
+            'added_row_rank_bounds':list(map(as_report,stage.row_bounds)),
+        })
+    return (report,candidate,extended) if return_state else report
+
+
+def audit_stage_ten(a,b,previous,stages,mapping,anchor,locked,references,cutoff,*,return_state=False):
+    return audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cutoff,
+                              previous_stage='stage_nine',return_state=return_state)
+
+
+def audit_stage_eleven(a,b,previous,stages,mapping,anchor,locked,references,cutoff,*,return_state=False):
+    return audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cutoff,
+                              previous_stage='stage_ten',return_state=return_state)
 
 
 def native_rate_terms(frame, model, reference, state, basis, witness):
@@ -450,7 +466,7 @@ def hard_row_trace(blocks, locked, gradient, delta):
 
 
 def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,7), match_pairing=False,
-                  stage_eight=False,stage_nine=False,sample_lock=False,stage_ten=False):
+                  stage_eight=False,stage_nine=False,sample_lock=False,stage_ten=False,stage_eleven=False):
     """Test compatibility after each of stages five, six, and seven."""
     a,old = base
     b,new = fine
@@ -521,7 +537,7 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
                           correction=norms(delta), weak_rate_residual_after=norms(mul(rates,corrected)-rate_rhs),
                           added_static_lock=static,
                           **rank)
-        if (stage_nine or stage_ten) and not match_pairing:
+        if (stage_nine or stage_ten or stage_eleven) and not match_pairing:
             checkpoints[str(number)] = checkpoint
             continue
         left_a,left_b = mul(compression_a.T,witness[:op_a.rows,:]),mul(compression_b.T,witness[op_a.rows:,:])
@@ -561,11 +577,12 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
             if match_pairing:
                 checkpoint['pairing_attempt'] = restore_pairing(a,b,mapping,*profile_solution,profile_rows,cutoff)
     report = dict(rate_lock=rate_lock, sample_operators=dict(baseline=operator_a,refined=operator_b), stages=checkpoints)
-    if stage_eight or stage_nine or stage_ten:
+    if stage_eight or stage_nine or stage_ten or stage_eleven:
         print('  stage 8: continuing the paired state',flush=True)
         stage_eight_result = audit_stage_eight(a,b,(old[7],new[7]),mapping,profile_solution,profile_rows,
-                                               chart_models,(ref_a,ref_b),cutoff,return_state=stage_nine or stage_ten)
-        if stage_ten:
+                                               chart_models,(ref_a,ref_b),cutoff,
+                                               return_state=stage_nine or stage_ten or stage_eleven)
+        if stage_ten or stage_eleven:
             report['stage_eight'],anchor,locked = stage_eight_result
             prior = old[8],new[8]
             print('  stage 9: reconstructing the displacement-preserving state',flush=True)
@@ -574,8 +591,20 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
             report['stage_nine'] = dict(fixed_master_displacement=sampled)
             if sampled['target_reached']:
                 print('  stage 10: continuing the paired state',flush=True)
-                report['stage_ten'] = audit_stage_ten(
-                    a,b,prior,(old[9],new[9]),mapping,anchor,locked,(ref_a,ref_b),cutoff)
+                tenth = old[9],new[9]
+                report['stage_ten'],anchor,locked = audit_stage_ten(
+                    a,b,prior,tenth,mapping,anchor,locked,(ref_a,ref_b),cutoff,return_state=True)
+                if stage_eleven:
+                    stage_ten_report = report['stage_ten']
+                    row_residuals = (mp.mpf(value) for chart in stage_ten_report['charts'].values()
+                                     for value in chart['added_rows'])
+                    if (stage_ten_report['pairing']['target_reached']
+                            and max(row_residuals,default=0) < cutoff):
+                        print('  stage 11: continuing the paired state',flush=True)
+                        report['stage_eleven'] = audit_stage_eleven(
+                            a,b,tenth,(old[10],new[10]),mapping,anchor,locked,(ref_a,ref_b),cutoff)
+                    else:
+                        report['stage_eleven_blocked'] = 'The stage-ten state did not meet the affine and pairing targets'
         elif stage_nine:
             report['stage_eight'],anchor,locked = stage_eight_result
             print('  stage 9: comparing the paired corrections',flush=True)
@@ -597,11 +626,13 @@ def main():
     parser.add_argument('--stage-eight',action='store_true')
     parser.add_argument('--stage-nine',action='store_true')
     parser.add_argument('--stage-ten',action='store_true',help='Continue the displacement-preserving fit through stage ten')
+    parser.add_argument('--stage-eleven',action='store_true',
+                        help='Continue the displacement-preserving fit through stage eleven')
     parser.add_argument('--sample-lock',action='store_true',help='Also hold the sampled initial master displacement')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
-    if args.sample_lock and not (args.stage_nine or args.stage_ten):
-        parser.error('--sample-lock requires --stage-nine or --stage-ten')
+    if args.sample_lock and not (args.stage_nine or args.stage_ten or args.stage_eleven):
+        parser.error('--sample-lock requires --stage-nine, --stage-ten or --stage-eleven')
     reference = json.loads(REFERENCE.read_text())
     reference.update(panels=args.panels,order=args.order)
     with mp.workdps(args.digits):
@@ -620,14 +651,16 @@ def main():
                     rate_rank_rtol=args.rank_rtol,match_pairing=args.match_pairing,gauges={})
         for gauge in args.gauge:
             print(f'{gauge}: preparing common ADM profile',flush=True)
-            steps = 10 if args.stage_ten else 9 if args.stage_nine else 8 if args.stage_eight else 7
+            steps = max(number for number,requested in (
+                (7,True),(8,args.stage_eight),(9,args.stage_nine),(10,args.stage_ten),(11,args.stage_eleven))
+                        if requested)
             a,b = (prepare_gauge(link,gauge,reference['cutoffs'],steps=steps)
                    for link in (base,fine))
             prefix = locked_prefix(a,b,(embed,normals),cutoff,weak_cutoff)
             data['gauges'][gauge] = audit_profile(a,b,prefix,weak_cutoff,rank_rtol,
                                                  match_pairing=args.match_pairing,stage_eight=args.stage_eight,
                                                  stage_nine=args.stage_nine,sample_lock=args.sample_lock,
-                                                 stage_ten=args.stage_ten)
+                                                 stage_ten=args.stage_ten,stage_eleven=args.stage_eleven)
             with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as checkpoint:
                 json.dump(data,checkpoint,indent=2)
                 checkpoint.write('\n')

@@ -2,40 +2,58 @@ from types import SimpleNamespace
 
 import mpmath as mp
 
-from einstein_compact_link_precision import row_span
+from einstein_compact_link_precision import row_span, stack
 from einstein_common_junction_momentum import (
     append_locked_rows, master_rate_probes, multiplier_velocity, preserve_in_order, rank_sweep,
 )
 from einstein_common_junction_profile import (
-    audit_stage_ten, bulk_pairing, fit_sampled_rate, fixed_configuration, fixed_master_displacement, hard_row_trace,
+    audit_stage_eleven, audit_stage_ten, bulk_pairing, fit_sampled_rate, fixed_configuration,
+    fixed_master_displacement, hard_row_trace,
     keep_sampled_rate, physical_rate_errors, profile_operator,
     restore_pairing, restore_pairing_together,
 )
 
 
-def test_stage_ten_checks_the_previous_row_derivative_on_the_paired_state():
+def test_paired_continuation_checks_the_previous_row_derivative_at_each_stage():
     with mp.workdps(52):
         identity = mp.eye(8)
         q_row,p_row = identity[3:4,:],identity[7:8,:]
+        next_p_row = identity[6:7,:]
         anchor = mp.matrix([[identity[i,j] for j in (0,4,1,5)] for i in range(8)])
         anchor[7,0] = mp.mpf('0.25')
+        anchor[6,2] = mp.mpf('0.5')
         zero_rows = mp.zeros(1,4)
         frame = SimpleNamespace(
             link=SimpleNamespace(master_momentum_rows=mp.eye(4),master_field=identity[:4,:],charge_start=8),
-            push=identity,phase=anchor,drift=q_row.T*p_row,flow=mp.zeros(8,0),
+            push=identity,phase=anchor,drift=q_row.T*p_row+p_row.T*next_p_row,flow=mp.zeros(8,0),
             endpoint_rows=q_row,endpoint_values=zero_rows)
         ninth = SimpleNamespace(inherited=mp.zeros(0,8),mapping=mp.zeros(0,0),resolved=mp.zeros(0,0),
                                 new=q_row,new_offsets=zero_rows)
         tenth = SimpleNamespace(inherited=q_row,offsets=zero_rows,mapping=mp.zeros(1,0),resolved=mp.zeros(0,1),
                                new=p_row,new_offsets=zero_rows,row_bounds=(0,1))
-        report = audit_stage_ten(frame,frame,(ninth,ninth),(tenth,tenth),identity,anchor,identity[:4,:],
-                                 (mp.zeros(8,4),mp.zeros(8,4)),mp.mpf('1e-18'))
+        references = (mp.zeros(8,4),mp.zeros(8,4))
+        cutoff = mp.mpf('1e-18')
+        report,paired,locked = audit_stage_ten(frame,frame,(ninth,ninth),(tenth,tenth),identity,anchor,
+                                               identity[:4,:],references,cutoff,return_state=True)
         assert report['linear_fit']['added_rank'] == 1
         assert report['pairing']['target_reached']
         assert report['correction'] == ['0.25','0.0','0.0','0.0']
         for chart in report['charts'].values():
             assert chart['stage_nine_derivative_at_anchor'] == ['0.25','0.0','0.0','0.0']
             assert chart['stage_nine_derivative_after_pairing'] == ['0.0']*4
+            assert chart['displacement_change'] == ['0.0']*4
+            assert chart['pairing_change'] == '0.0'
+        eleventh = SimpleNamespace(inherited=stack(q_row,p_row),offsets=mp.zeros(2,4),mapping=mp.zeros(2,0),
+                                   resolved=mp.zeros(0,2),new=next_p_row,new_offsets=zero_rows,row_bounds=(0,1))
+        report = audit_stage_eleven(frame,frame,(tenth,tenth),(eleventh,eleventh),identity,paired,locked,
+                                    references,cutoff)
+        assert report['linear_fit']['added_rank'] == 1
+        assert report['pairing']['target_reached']
+        assert report['correction'] == ['0.0','0.0','0.5','0.0']
+        for chart in report['charts'].values():
+            assert chart['stage_ten_rows'] == ['0.0']*4
+            assert chart['stage_ten_derivative_at_anchor'] == ['0.0','0.0','0.5','0.0']
+            assert chart['stage_ten_derivative_after_pairing'] == ['0.0']*4
             assert chart['displacement_change'] == ['0.0']*4
             assert chart['pairing_change'] == '0.0'
 
