@@ -1642,6 +1642,30 @@ python3 -B experiments/einstein_common_junction_profile.py \
   --panels 16 --order 28 --digits 52 --stage-nine --sample-lock --output ADM_COMMON_STAGE_NINE.json
 ```
 
+##### Time preservation of the ninth rows
+
+Start from the four stage-nine columns obtained with the sampled master displacement locked. Carry forward their endpoint data, weak momentum moments, sampled displacement and fitted rates. Impose the two charts' new stage-ten affine equations on the remaining tangent, then restore the stage-nine bulk pairing with a simultaneous update of the four columns. Use the resulting packet and the updated determined multipliers to evaluate \(C_9\dot X\) directly in each chart, where \(C_9\) denotes the rows introduced at stage 9. The affine offsets are time independent. Measure \(C_9\dot X\) before the fit, after the affine fit and after restoring the pairing. Also check the original affine equations and resample the master data on the final packet.
+
+Use 16 interior panels with the original collar and charge targets. Rebuild both radial charts and both frames at Gauss order 24 and 52 decimal digits, and at order 28 and 60 digits. Compare with the order-28, 52-digit reference. Keep the multiplier and row cutoffs fixed. Track the ranks of the projected stage-ten rows and pairing Jacobian, along with the correction norm for each of the four packet columns.
+
+The reference calculation reproduces the displacement-preserving stage-nine correction in both frames. One row enters at stage 10 in each chart, and the two rows have joint rank two on the locked tangent. The retained singular-value lower bound is \(3.74\times10^{-9}\). The determined multiplier rank is 11 in each chart, and the pairing Jacobian resolves six independent directions. The four-component correction norm is \(1.038947870676718\times10^{-9}\) in both frames.
+
+Both independent controls reproduce these ranks, the reported singular-value bound and the reported correction norm in both frames. The largest recorded relative change in any individual column's correction norm is below \(1.08\times10^{-15}\). The table reports maxima across the two frames, the two charts and all packet columns. The pairing change is measured against the stage-nine input in each chart.
+
+| Gauss order | Decimal digits | \(\lVert C_9\dot X\rVert\) before correction | \(\lVert C_9\dot X\rVert\) after pairing | Change in sampled displacement | Change in pairing |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 | 52 | \(4.08\times10^{-8}\) | \(2.11\times10^{-38}\) | \(1.31\times10^{-43}\) | \(4.33\times10^{-56}\) |
+| 28 | 52 | \(4.08\times10^{-8}\) | \(1.07\times10^{-43}\) | \(4.36\times10^{-49}\) | \(6.77\times10^{-56}\) |
+| 28 | 60 | \(4.08\times10^{-8}\) | \(1.07\times10^{-43}\) | \(4.36\times10^{-49}\) | \(6.97\times10^{-64}\) |
+
+The affine fit removes the resolved time derivative, and the pairing update keeps the derivative at the same residual scale. Increasing the working precision at order 28 reduces the pairing and new-row errors. The residual in the derivative changes much more when the quadrature order changes. This comparison uses one interior resolution. Check the stage-ten row derivatives and radial refinement in the next preservation test. The [stage-ten checkpoint](../../experiments/checkpoints/adm-common-master-stage-ten.json) records the six runs and the separate linear and pairing corrections.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 16 --order 28 --digits 52 --stage-ten --output ADM_COMMON_STAGE_TEN.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
