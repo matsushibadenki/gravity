@@ -1802,6 +1802,53 @@ python3 -B experiments/einstein_common_junction_profile.py \
   --stage-thirteen --radial-norm --output ADM_COMMON_STAGE_THIRTEEN.json
 ```
 
+##### Origin of the collar correction and stage-fourteen preservation
+
+At stage 10 form the prescribed row stack \(C\) from the baseline row and the refined row pulled into the baseline phase chart. If \(Z\) is the orthonormal stack of previously locked observables, the affine equation for the update is
+
+\[
+B\,\delta X=b-CX,\qquad B=C(I-Z^\mathsf{T}Z).
+\]
+
+Record the singular values of \(B\), the forcing along each left singular vector, and the corresponding update along its right singular vector. Reconstruct the signed contribution from each original ADM row family before dividing by the response. At preservation stage \(j\), write the inherited constraints as \(C_j X=b_j\), the gauge-coordinate drift as \(D\) and the resolved parent lift as \(L_j\). The new row is \(N_j=L_j C_j D-(L_j C_j D C_j^\mathsf{T})C_j\). Carry each primary family through this recurrence using common drift iterates. At the final step project the anchor onto the inherited affine surface and compare the reconstructed parent contraction with the direct residual \(N_jX-b_{N_j}\). Combine the oppositely oriented corner-area terms before propagation as a cancellation check. In the native coordinates also compare the refined correction with the bulk and compact lapse tests.
+
+For the nominal 16-, 32- and 64-panel runs, the two singular values remain close to \(1.37\times10^{-2}\) and \(3.74\times10^{-9}\). The table gives the absolute drive along the more responsive direction. For each packet this drive increases by a factor of about 4.9 while the singular value varies by less than 0.07% across the three meshes.
+
+| Interior panels | More responsive singular value | Smooth displacement drive | Even displacement drive |
+| ---: | ---: | ---: | ---: |
+| 16 | \(1.37229\times10^{-2}\) | \(9.40104\times10^{-12}\) | \(4.71604\times10^{-12}\) |
+| 32 | \(1.37258\times10^{-2}\) | \(1.83559\times10^{-11}\) | \(9.15574\times10^{-12}\) |
+| 64 | \(1.37171\times10^{-2}\) | \(4.59130\times10^{-11}\) | \(2.29743\times10^{-11}\) |
+
+The weak direction still contributes on every grid. On 64 panels the more responsive direction carries 90.7% and 92.1% of the squared affine norm of the smooth and even displacement columns. The individual inner and outer corner-area contractions are large and cancel to high accuracy. Grouping the oriented area rows leaves a small net projection on the correction. The signed projection associated with radial-flux matching rises to 95.0% and 93.4% of the total squared correction on 64 panels. These projections are evaluated by applying the same inverse response to each primary contribution and taking its inner product with the full correction. Opposing terms can give negative projections or values above unity.
+
+The primary rows are redundant, so repeat the pullback after normalizing each row by its native phase norm before the least-squares solve. On both 64-panel frames this reweights the energy-matching contribution. The radial-flux and combined corner-area projections agree with the unscaled pullback to the reported digits.
+
+Trace the primary contractions again before eliminating the active Legendre-null velocity and save the induced dressing separately. For the 64-panel baseline chart and smooth displacement column, the raw inner tangential charge gives \(2.51562\times10^{-6}\) in the average frame. Its dressing contributes \(-2.51562\times10^{-6}\), leaving a signed sum of \(-2.12\times10^{-12}\). The radial-flux term is \(-4.22523\times10^{-11}\) and its dressing is below \(3.0\times10^{-53}\). Both frames reproduce the cancellation and the radial-flux contribution. The total lapse-test residual of the affine correction is below \(4.51\times10^{-60}\) over the two tensor slots on these grids. The signed reconstruction of the two displacement corrections agrees with the direct solve within \(9\times10^{-46}\).
+
+At fixed interior resolution and four subdivisions, distinguish tensor enrichment from the matched proper lapse and shift tests. The two versions use the same tensor basis. In the average frame, the tensor-only control requires displacement-column affine corrections of \((4.93852,1.56529)\times10^{-12}\) at 16 panels and \((10.4037,6.33776)\times10^{-12}\) at 32 panels. The matched four-subdivision controls require \((9.28461,4.66158)\times10^{-10}\) and \((16.4433,8.43475)\times10^{-10}\), respectively. The tensor-only correction increases in both columns under interior refinement, and the additional constraint tests amplify the fitted correction at each resolution. The difference motivates isolating the proper lapse and shift families at fixed tensor resolution.
+
+| Interior panels | Junction tests | Smooth displacement correction | Even displacement correction |
+| ---: | --- | ---: | ---: |
+| 16 | Four subdivisions, shift only | \(4.93884\times10^{-12}\) | \(1.56471\times10^{-12}\) |
+| 16 | Four subdivisions, lapse only | \(7.16852\times10^{-10}\) | \(3.56749\times10^{-10}\) |
+| 16 | Two subdivisions, matched lapse and shift | \(5.94960\times10^{-12}\) | \(2.52432\times10^{-12}\) |
+| 32 | Two subdivisions, matched lapse and shift | \(1.45529\times10^{-11}\) | \(8.90060\times10^{-12}\) |
+
+Adding only the shift tests changes each 16-panel tensor-only norm by less than 0.04%. Adding only the lapse tests gives 77.2% and 76.5% of the respective fully matched four-subdivision norms. The two-subdivision matched trials keep the corrections smaller on both tested interior grids. Their corrections still increase with interior refinement. All six collar controls retain joint stage-ten rank two and meet the affine and pairing targets. The collar controls use independently fitted stage-nine inputs. Where the checkpoint compares these inputs with the matched four-subdivision reference, the largest sampled displacement difference is \(2.03\times10^{-12}\). Compare the lapse refinements on an explicitly shared initial master profile to determine how much of the response difference survives with identical input.
+
+At stage 14 feed the paired stage-thirteen average-frame state into both independently replayed gauges. Transport the same physical input as in the preceding stage and check the inherited rows and endpoint data before the fit. Both gauges retain joint rank two, determined multiplier rank 11 per chart and pairing Jacobian rank six. The joint correction norm is \(5.53104\times10^{-9}\) in both gauges. The peak time derivative of the actual stage-thirteen rows drops from \(1.13978\times10^{-8}\) to below \(4.67\times10^{-44}\). The sampled master displacement changes by less than \(1.58\times10^{-48}\) and the bulk canonical pairing by less than \(1.56\times10^{-55}\). This establishes time preservation through stage 14 on the tested 64-panel grid.
+
+The [stage-fourteen and collar ancestry checkpoint](../../experiments/checkpoints/adm-stage-fourteen-collar-ancestry.json) contains the signed reconstruction, the normalized primary-row controls, the six collar variants and the two stage-fourteen fits.
+
+Use `--trace-stage-ten` to reproduce the primary and response analysis. The collar controls share the same half-width and quadrature. With `--variant tensor4`, refine the tensor space alone. Use `--variant lapse4` and `--variant shift4` to select one proper multiplier family on the same tensor grid. With `--variant paired2` or `--variant paired4`, refine the tensor space and its accompanying lapse and shift test spaces together. Launch the stage-fourteen test on the nominal grid as follows.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 64 --order 28 --digits 52 --gauge average inner \
+  --stage-fourteen --trace-stage-ten --output ADM_COMMON_STAGE_FOURTEEN.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

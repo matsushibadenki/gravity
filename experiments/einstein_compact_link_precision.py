@@ -351,19 +351,24 @@ def face_radial_breakpoints(metric_edges, packet_edges, *, junction_node=None, s
     return sorted(cuts)
 
 
-def junction_smearings(collar_panels, subdivisions):
+def junction_smearings(collar_panels, subdivisions, *, families=('lapse','shift')):
     """Proper quartic lapse and vector tests on both halves of the same local mesh."""
     edges = [junction_cell_edges(collar_panels,subdivisions,inner) for inner in (True,False)]
     lapse_knots = [spline_knots(side,4,2) for side in edges]
     shift_knots = [spline_knots(side,4,1) for side in edges]
-    lapse_count = 2*(len(lapse_knots[0])-11)
-    vector_count = 2*(len(shift_knots[0])-9)
+    lapse_count = 2*(len(lapse_knots[0])-11) if 'lapse' in families else 0
+    vector_count = 2*(len(shift_knots[0])-9) if 'shift' in families else 0
 
     def evaluate(s, *, left=False):
-        lapse = tuple(np.concatenate([jets[3:-3] for jets in pair])
-                      for pair in zip(*(spline_jet(knots,s,4,2,left=left) for knots in lapse_knots)))
-        values,derivatives = [np.concatenate([jets[2:-2] for jets in pair])
-                              for pair in zip(*(spline_jet(knots,s,4,1,left=left) for knots in shift_knots))]
+        blank = np.zeros(0,dtype=object)
+        lapse = (blank,)*3
+        if lapse_count:
+            jets = [spline_jet(knots,s,4,2,left=left) for knots in lapse_knots]
+            lapse = tuple(np.concatenate([side[3:-3] for side in pair]) for pair in zip(*jets))
+        values,derivatives = blank,blank
+        if vector_count:
+            jets = [spline_jet(knots,s,4,1,left=left) for knots in shift_knots]
+            values,derivatives = (np.concatenate([side[2:-2] for side in pair]) for pair in zip(*jets))
         zero = np.zeros(vector_count,dtype=object)
         shift = tuple(np.concatenate(pair) for pair in
                       ((values,zero),(derivatives,zero),(zero,values),(zero,derivatives)))
@@ -516,6 +521,8 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                 ('lapse',local_tests.lapse_count,lapse_tensor_samples,lapse.T),
                 ('shift',local_tests.shift_count,shift_tensor_samples,shift),
             ):
+                if count == 0:
+                    continue
                 local = targets[:,targets.cols-count:]
                 weighted_targets = matrix(np.asarray(local.tolist(),dtype=object)*roots[:,None])
                 represented = coefficients[:,coefficients.cols-count:]
@@ -1942,7 +1949,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
         shift_count = tests.shift_count+sum(len(spline_knots(edges[:-1], degree, continuity))-degree-1-drop
                                            for degree,continuity,drop in ((5,1,2),(4,0,1)))
         shift_count += analytic_shift_count
-        local_tests = junction_smearings(boundary_panels,subdivisions) if coupled else None
+        families = ('lapse','shift') if coupled is True else coupled
+        local_tests = junction_smearings(boundary_panels,subdivisions,families=families) if families else None
         if local_tests is not None:
             shift_count += local_tests.shift_count
         shell_edges = [2-r for r in reversed(edges)]

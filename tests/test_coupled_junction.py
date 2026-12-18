@@ -33,6 +33,24 @@ def test_junction_smearings_keep_endpoint_and_junction_jets_fixed():
                 assert tensor.shape == (4,tests.lapse_count)
 
 
+def test_junction_lapse_and_shift_controls_keep_the_original_test_columns():
+    with mp.workdps(42):
+        coupled = junction_smearings(8,4)
+        lapse_only = junction_smearings(8,4,families=('lapse',))
+        shift_only = junction_smearings(8,4,families=('shift',))
+        assert (lapse_only.lapse_count,lapse_only.shift_count) == (coupled.lapse_count,0)
+        assert (shift_only.lapse_count,shift_only.shift_count) == (0,coupled.shift_count)
+        for inner in (True,False):
+            left,right,*_ = junction_cell_edges(8,4,inner)
+            s = scalar(((left+right)/2)**2)
+            full_lapse,full_shift = coupled(s)
+            isolated_lapse,empty_shift = lapse_only(s)
+            empty_lapse,isolated_shift = shift_only(s)
+            assert all(not jet.size for jet in (*empty_lapse,*empty_shift))
+            assert all(list(full)==list(isolated) for full,isolated in zip(full_lapse,isolated_lapse))
+            assert all(list(full)==list(isolated) for full,isolated in zip(full_shift,isolated_shift))
+
+
 def test_common_lapse_tangent_embeds_canonical_slots_and_old_shifts():
     with mp.workdps(42):
         faces = (mp.eye(1),mp.eye(1))

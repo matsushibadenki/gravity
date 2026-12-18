@@ -19,6 +19,8 @@ VARIANTS = {
     'radial': ('radial', 0, False),
     'tensor2': (None, 2, False),
     'tensor4': (None, 4, False),
+    'lapse4': (None, 4, ('lapse',)),
+    'shift4': (None, 4, ('shift',)),
     'paired2': (None, 2, True),
     'paired4': (None, 4, True),
 }

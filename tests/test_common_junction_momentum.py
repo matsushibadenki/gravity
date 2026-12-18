@@ -7,7 +7,8 @@ from einstein_common_junction_momentum import (
     append_locked_rows, master_rate_probes, multiplier_velocity, preserve_in_order, rank_sweep,
 )
 from einstein_common_junction_profile import (
-    audit_stage_eleven, audit_stage_ten, audit_stage_thirteen, audit_stage_twelve, bulk_pairing, fit_sampled_rate,
+    audit_stage_eleven, audit_stage_fourteen, audit_stage_ten, audit_stage_thirteen, audit_stage_twelve, bulk_pairing,
+    fit_sampled_rate,
     fixed_configuration,
     fixed_master_displacement, hard_row_trace,
     keep_sampled_rate, physical_rate_errors, profile_operator,
@@ -17,28 +18,30 @@ from einstein_common_junction_profile import (
 
 def test_paired_continuation_checks_the_previous_row_derivative_at_each_stage():
     with mp.workdps(52):
-        identity = mp.eye(12)
-        q_row,p_row,next_p_row,last_p_row,final_p_row = (identity[i:i+1,:] for i in (5,11,10,9,8))
-        anchor = mp.matrix([[identity[i,j] for j in (0,6,1,7)] for i in range(12)])
-        anchor[11,0] = mp.mpf('0.25')
-        anchor[10,2] = mp.mpf('0.5')
-        anchor[9,3] = mp.mpf('0.125')
-        anchor[8,1] = mp.mpf('0.0625')
+        identity = mp.eye(14)
+        q_row,p_row,next_p_row,last_p_row,final_p_row,extra_p_row = (identity[i:i+1,:] for i in (6,13,12,11,10,9))
+        anchor = mp.matrix([[identity[i,j] for j in (0,7,1,8)] for i in range(14)])
+        anchor[13,0] = mp.mpf('0.25')
+        anchor[12,2] = mp.mpf('0.5')
+        anchor[11,3] = mp.mpf('0.125')
+        anchor[10,1] = mp.mpf('0.0625')
+        anchor[9,0] = mp.mpf('0.03125')
         zero_rows = mp.zeros(1,4)
         frame = SimpleNamespace(
-            link=SimpleNamespace(master_momentum_rows=mp.eye(6),master_field=identity[:6,:],charge_start=12),
+            link=SimpleNamespace(master_momentum_rows=mp.eye(7),master_field=identity[:7,:],charge_start=14),
             push=identity,phase=anchor,
-            drift=q_row.T*p_row+p_row.T*next_p_row+next_p_row.T*last_p_row+last_p_row.T*final_p_row,
-            flow=mp.zeros(12,0),
+            drift=q_row.T*p_row+p_row.T*next_p_row+next_p_row.T*last_p_row+last_p_row.T*final_p_row
+                  +final_p_row.T*extra_p_row,
+            flow=mp.zeros(14,0),
             endpoint_rows=q_row,endpoint_values=zero_rows)
-        ninth = SimpleNamespace(inherited=mp.zeros(0,12),mapping=mp.zeros(0,0),resolved=mp.zeros(0,0),
+        ninth = SimpleNamespace(inherited=mp.zeros(0,14),mapping=mp.zeros(0,0),resolved=mp.zeros(0,0),
                                 new=q_row,new_offsets=zero_rows)
         tenth = SimpleNamespace(inherited=q_row,offsets=zero_rows,mapping=mp.zeros(1,0),resolved=mp.zeros(0,1),
                                new=p_row,new_offsets=zero_rows,row_bounds=(0,1))
-        references = (mp.zeros(12,4),mp.zeros(12,4))
+        references = (mp.zeros(14,4),mp.zeros(14,4))
         cutoff = mp.mpf('1e-18')
         report,paired,locked = audit_stage_ten(frame,frame,(ninth,ninth),(tenth,tenth),identity,anchor,
-                                               identity[:6,:],references,cutoff,return_state=True)
+                                               identity[:7,:],references,cutoff,return_state=True)
         assert report['linear_fit']['added_rank'] == 1
         assert report['pairing']['target_reached']
         assert report['correction'] == ['0.25','0.0','0.0','0.0']
@@ -77,8 +80,8 @@ def test_paired_continuation_checks_the_previous_row_derivative_at_each_stage():
         thirteenth = SimpleNamespace(inherited=stack(q_row,p_row,next_p_row,last_p_row),offsets=mp.zeros(4,4),
                                      mapping=mp.zeros(4,0),resolved=mp.zeros(0,4),
                                      new=final_p_row,new_offsets=zero_rows,row_bounds=(0,1))
-        report = audit_stage_thirteen(frame,frame,(twelfth,twelfth),(thirteenth,thirteenth),identity,
-                                      paired,locked,references,cutoff)
+        report,paired,locked = audit_stage_thirteen(frame,frame,(twelfth,twelfth),(thirteenth,thirteenth),identity,
+                                                    paired,locked,references,cutoff,return_state=True)
         assert report['linear_fit']['added_rank'] == 1
         assert report['pairing']['target_reached']
         assert report['correction'] == ['0.0','0.0625','0.0','0.0']
@@ -86,6 +89,20 @@ def test_paired_continuation_checks_the_previous_row_derivative_at_each_stage():
             assert chart['stage_twelve_rows'] == ['0.0']*4
             assert chart['stage_twelve_derivative_at_anchor'] == ['0.0','0.0625','0.0','0.0']
             assert chart['stage_twelve_derivative_after_pairing'] == ['0.0']*4
+            assert chart['displacement_change'] == ['0.0']*4
+            assert chart['pairing_change'] == '0.0'
+        fourteenth = SimpleNamespace(inherited=stack(q_row,p_row,next_p_row,last_p_row,final_p_row),
+                                      offsets=mp.zeros(5,4),mapping=mp.zeros(5,0),resolved=mp.zeros(0,5),
+                                      new=extra_p_row,new_offsets=zero_rows,row_bounds=(0,1))
+        report = audit_stage_fourteen(frame,frame,(thirteenth,thirteenth),(fourteenth,fourteenth),identity,
+                                      paired,locked,references,cutoff)
+        assert report['linear_fit']['added_rank'] == 1
+        assert report['pairing']['target_reached']
+        assert report['correction'] == ['0.03125','0.0','0.0','0.0']
+        for chart in report['charts'].values():
+            assert chart['stage_thirteen_rows'] == ['0.0']*4
+            assert chart['stage_thirteen_derivative_at_anchor'] == ['0.03125','0.0','0.0','0.0']
+            assert chart['stage_thirteen_derivative_after_pairing'] == ['0.0']*4
             assert chart['displacement_change'] == ['0.0']*4
             assert chart['pairing_change'] == '0.0'
 
