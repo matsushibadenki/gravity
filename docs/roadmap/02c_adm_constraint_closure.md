@@ -1696,6 +1696,51 @@ python3 -B experiments/einstein_common_junction_profile.py \
   --panels 32 --order 28 --digits 52 --stage-eleven --output ADM_COMMON_STAGE_ELEVEN.json
 ```
 
+##### Three radial grids and stage-twelve preservation
+
+Use 16, 32 and 64 interior panels in the average and inner frames at Gauss order 28 and 52 decimal digits. Keep the collar, charge targets, radial test-space construction and rank cutoffs fixed. Rebuild both radial charts and the common embedding on the 64-panel grid. For each of the four input packet columns, record separately the norm of the affine correction \(X_{\rm affine}-X_{\rm in}\) and the norm of the subsequent simultaneous pairing correction \(X_{\rm paired}-X_{\rm affine}\). Compare the changes between successive grids at stages 10 and 11. These are phase-space column norms. Changes in the sampled master displacement are measured in a separate calculation.
+
+The existing 16-panel stage-ten controls resolve the affine \(q\)-column norm and all four pairing corrections at the displayed scale. At fixed Gauss order 28, increasing the working precision from 52 to 60 digits reduces the affine \(p\)-column norms by roughly four orders of magnitude. Keep those small entries in the record and leave their physical scale open.
+
+The phase-space columns are \(q_s,p_s\) for the first smooth packet and \(q_e,p_e\) for the even packet. A column label identifies the starting packet. The affine and pairing updates can each have components in several ADM variables. Their vector sum is the net correction, so the two norms need not add to the norm of the net correction.
+
+At 64 panels the Frobenius upper bound on the discarded part of the sampled response overlaps the strong-row cutoff. Use a full orthogonal rotation seeded from a binary64 singular-value decomposition and evaluate the rotated Gram matrix at 52 digits. If \(U\) is the square seed rotation and \(\delta=\lVert U^\mathsf{T}U-I\rVert_F\), then \(\lVert A\rVert_2^2\leq\lVert U^\mathsf{T}AA^\mathsf{T}U\rVert_\infty/(1-\delta)\). This bounds the discarded response and can also tighten the retained lower bound through the map from the original rows to the orthonormal rows. In both frames the stage-five strong cutoff is \(1.87836\times10^{-5}\), with bounds \(1.86547\times10^{-5}\) and \(3.28060\times10^{-5}\) around rank 280. The quotient of the strong row spaces is tested separately at the weak cutoff. Use the full multiprecision decomposition when the bounds fail to separate the cutoff.
+
+**Correction norms for stages 10 and 11.** The table uses the average frame. The inner-frame results reproduce the resolved entries. The checkpoint retains both frames and the values of the precision-sensitive affine entries.
+
+| Stage | Packet column | Affine, 16 | Affine, 32 | Affine, 64 | Pairing, 16 | Pairing, 32 | Pairing, 64 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | $q_s$ | \(9.28461\times10^{-10}\) | \(1.64433\times10^{-9}\) | \(3.51371\times10^{-9}\) | \(1.45687\times10^{-12}\) | \(1.14158\times10^{-10}\) | \(2.42471\times10^{-10}\) |
+| 10 | $p_s$ | \(7.63363\times10^{-28}\) | \(3.99059\times10^{-27}\) | \(4.18757\times10^{-28}\) | \(7.68170\times10^{-12}\) | \(6.09318\times10^{-10}\) | \(1.19786\times10^{-9}\) |
+| 10 | $q_e$ | \(4.66158\times10^{-10}\) | \(8.43475\times10^{-10}\) | \(1.74536\times10^{-9}\) | \(8.03044\times10^{-13}\) | \(8.34414\times10^{-11}\) | \(9.00141\times10^{-11}\) |
+| 10 | $p_e$ | \(2.99886\times10^{-21}\) | \(3.68397\times10^{-20}\) | \(4.02668\times10^{-21}\) | \(2.80292\times10^{-12}\) | \(2.94805\times10^{-10}\) | \(5.79875\times10^{-10}\) |
+| 11 | $q_s$ | \(2.04539\times10^{-28}\) | \(1.06403\times10^{-25}\) | \(2.57705\times10^{-26}\) | \(1.21241\times10^{-6}\) | \(1.44754\times10^{-9}\) | \(1.29463\times10^{-8}\) |
+| 11 | $p_s$ | \(2.53401\times10^{-5}\) | \(2.78346\times10^{-5}\) | \(2.78010\times10^{-5}\) | \(1.57966\times10^{-7}\) | \(1.05522\times10^{-10}\) | \(8.53461\times10^{-9}\) |
+| 11 | $q_e$ | \(8.61469\times10^{-29}\) | \(7.84517\times10^{-26}\) | \(9.55166\times10^{-27}\) | \(6.06206\times10^{-7}\) | \(7.25469\times10^{-10}\) | \(6.46985\times10^{-9}\) |
+| 11 | $p_e$ | \(5.83004\times10^{-5}\) | \(5.80620\times10^{-5}\) | \(5.70935\times10^{-5}\) | \(5.43689\times10^{-7}\) | \(9.87228\times10^{-11}\) | \(3.67490\times10^{-9}\) |
+
+At stage 10 the two (q)-column affine corrections keep increasing. The 32-to-64 changes are 2.61 and 2.39 times the 16-to-32 changes. The pairing increments for both (p) columns stay close to their previous increments. The total correction grows from (1.03895\times10^{-9}) to (1.97318\times10^{-9}) to (4.15095\times10^{-9}).
+
+At stage 11 the two (p)-column affine corrections dominate the total norm, which spans (6.35024\times10^{-5}) to (6.43892\times10^{-5}). The smooth (p) column changes by about (0.12\%\) from 32 to 64 panels. The even (p) column changes by about (1.67\%\). All four pairing norms rise again at 64 panels and stay below their 16-panel values. The adjacent differences shrink for each pairing column, while the 32-panel values underestimate this part of the 64-panel correction. The three grids do not establish convergence of every correction component.
+
+At stage 12 start from the paired stage-eleven state on each grid. Impose the new affine equations on the tangent to its inherited constraints, endpoint data, momentum moments and sampled master displacement and rates. Recover the bulk pairing with the simultaneous correction of the four columns. Evaluate \(C_{11}\dot X\) before the fit, after the affine solve and after pairing, using the stage-twelve multiplier model throughout. Check the actual stage-eleven affine rows and the stage-twelve equations on the final state in both charts.
+
+Stages 10–12 retain joint rank two, determined multiplier rank 11 per chart and pairing Jacobian rank six on all three grids in both frames. The table gives the common stage-twelve correction norm and the maxima across the four columns, both frames and both charts for the other quantities. Roundoff variations between the frames are retained in the checkpoint.
+
+| Interior panels | Correction norm | \(\max\lVert C_{11}\dot X_{\rm in}\rVert\) | After affine fit | After pairing | Sampled displacement change | Bulk pairing change |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | \(5.73822\times10^{-8}\) | \(1.69692\times10^{-6}\) | \(1.62886\times10^{-43}\) | \(1.62887\times10^{-43}\) | \(2.23557\times10^{-47}\) | \(6.83954\times10^{-56}\) |
+| 32 | \(1.76600\times10^{-9}\) | \(4.92561\times10^{-8}\) | \(2.98585\times10^{-44}\) | \(2.98583\times10^{-44}\) | \(2.62882\times10^{-48}\) | \(1.19773\times10^{-55}\) |
+| 64 | \(2.74913\times10^{-9}\) | \(2.07981\times10^{-7}\) | \(1.52410\times10^{-44}\) | \(1.52410\times10^{-44}\) | \(3.04217\times10^{-49}\) | \(1.44550\times10^{-55}\) |
+
+The stage-eleven affine residual stays below \(1.68\times10^{-57}\) after the stage-twelve update. The new affine residual stays below \(6.16\times10^{-55}\), and the largest sampled master displacement-rate error across the grids is below \(2.56\times10^{-38}\). These checks establish preservation at stage 12 on the three finite grids. The total correction rises by a factor of 1.56 from 32 to 64 panels after dropping by a factor of 32.5 from 16 to 32. Terminal closure and a continuum correction norm remain open. The [stage-twelve checkpoint](../../experiments/checkpoints/adm-common-master-stage-twelve.json) records the component corrections, fixed charge targets, separate frame and chart diagnostics, and ranks. The 16- and 32-panel stage-ten and stage-eleven entries come from the earlier [stage-eleven checkpoint](../../experiments/checkpoints/adm-common-master-stage-eleven.json).
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 64 --order 28 --digits 52 --stage-twelve --output ADM_COMMON_STAGE_TWELVE.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

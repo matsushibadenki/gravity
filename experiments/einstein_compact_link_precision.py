@@ -114,7 +114,20 @@ def whitener(gram):
     return change
 
 
-def row_span(value, cutoff):
+def spectral_norm_bound(value):
+    """Bound the spectral norm using a rotated Gram matrix at working precision."""
+    if value.rows > value.cols:
+        value = value.T
+    seed, _, _ = np.linalg.svd(as_double(value), full_matrices=False)
+    rotation = matrix(seed)
+    defect = mp.norm(product(rotation.T, rotation)-mp.eye(rotation.cols))
+    rotated = product(rotation.T, value)
+    gram = product(rotated, rotated.T)
+    row_sum = max(mp.fsum(abs(gram[i,j]) for j in range(gram.cols)) for i in range(gram.rows))
+    return mp.sqrt(row_sum/(1-defect))
+
+
+def row_span(value, cutoff, *, tight_bounds=False):
     """Return an MP-orthonormal row span and working-precision rank bounds."""
     u, singular, _ = np.linalg.svd(as_double(value), full_matrices=False)
     # A large block can lift exact zeros above the physical cutoff in the
@@ -133,9 +146,16 @@ def row_span(value, cutoff):
             pass
         else:
             span = product(normalizer, trial)
-            discarded = mp.norm(value-product(product(value, span.T), span))
+            remainder = value-product(product(value, span.T), span)
+            discarded = mp.norm(remainder)
             orthogonality = mp.norm(product(span,span.T)-mp.eye(span.rows))
-            retained = mp.sqrt(1-orthogonality)/mp.norm(product(normalizer, combination))
+            normal_map = product(normalizer, combination)
+            retained = mp.sqrt(1-orthogonality)/mp.norm(normal_map)
+            if tight_bounds:
+                if discarded >= cutoff:
+                    discarded = spectral_norm_bound(remainder)
+                if retained <= cutoff:
+                    retained = mp.sqrt(1-orthogonality)/spectral_norm_bound(normal_map)
             if discarded < cutoff < retained:
                 return span, discarded, retained
     if value.rows < value.cols:
