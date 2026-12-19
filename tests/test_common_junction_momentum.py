@@ -7,41 +7,44 @@ from einstein_common_junction_momentum import (
     append_locked_rows, master_rate_probes, multiplier_velocity, preserve_in_order, rank_sweep,
 )
 from einstein_common_junction_profile import (
-    audit_stage_eleven, audit_stage_fourteen, audit_stage_ten, audit_stage_thirteen, audit_stage_twelve, bulk_pairing,
+    audit_stage_eleven, audit_stage_fifteen, audit_stage_fourteen, audit_stage_ten, audit_stage_thirteen,
+    audit_stage_twelve, bulk_pairing,
     fit_sampled_rate,
     fixed_configuration,
     fixed_master_displacement, hard_row_trace,
-    keep_sampled_rate, physical_rate_errors, profile_operator,
+    keep_sampled_rate, match_master_input, physical_rate_errors, profile_operator,
     restore_pairing, restore_pairing_together,
 )
 
 
 def test_paired_continuation_checks_the_previous_row_derivative_at_each_stage():
     with mp.workdps(52):
-        identity = mp.eye(14)
-        q_row,p_row,next_p_row,last_p_row,final_p_row,extra_p_row = (identity[i:i+1,:] for i in (6,13,12,11,10,9))
-        anchor = mp.matrix([[identity[i,j] for j in (0,7,1,8)] for i in range(14)])
-        anchor[13,0] = mp.mpf('0.25')
-        anchor[12,2] = mp.mpf('0.5')
-        anchor[11,3] = mp.mpf('0.125')
-        anchor[10,1] = mp.mpf('0.0625')
-        anchor[9,0] = mp.mpf('0.03125')
+        identity = mp.eye(16)
+        q_row,p_row,next_p_row,last_p_row,final_p_row,extra_p_row,fifteenth_p_row = (
+            identity[i:i+1,:] for i in (7,15,14,13,12,11,10))
+        anchor = mp.matrix([[identity[i,j] for j in (0,8,1,9)] for i in range(16)])
+        anchor[15,0] = mp.mpf('0.25')
+        anchor[14,2] = mp.mpf('0.5')
+        anchor[13,3] = mp.mpf('0.125')
+        anchor[12,1] = mp.mpf('0.0625')
+        anchor[11,0] = mp.mpf('0.03125')
+        anchor[10,2] = mp.mpf('0.015625')
         zero_rows = mp.zeros(1,4)
         frame = SimpleNamespace(
-            link=SimpleNamespace(master_momentum_rows=mp.eye(7),master_field=identity[:7,:],charge_start=14),
+            link=SimpleNamespace(master_momentum_rows=mp.eye(8),master_field=identity[:8,:],charge_start=16),
             push=identity,phase=anchor,
             drift=q_row.T*p_row+p_row.T*next_p_row+next_p_row.T*last_p_row+last_p_row.T*final_p_row
-                  +final_p_row.T*extra_p_row,
-            flow=mp.zeros(14,0),
+                  +final_p_row.T*extra_p_row+extra_p_row.T*fifteenth_p_row,
+            flow=mp.zeros(16,0),
             endpoint_rows=q_row,endpoint_values=zero_rows)
-        ninth = SimpleNamespace(inherited=mp.zeros(0,14),mapping=mp.zeros(0,0),resolved=mp.zeros(0,0),
+        ninth = SimpleNamespace(inherited=mp.zeros(0,16),mapping=mp.zeros(0,0),resolved=mp.zeros(0,0),
                                 new=q_row,new_offsets=zero_rows)
         tenth = SimpleNamespace(inherited=q_row,offsets=zero_rows,mapping=mp.zeros(1,0),resolved=mp.zeros(0,1),
                                new=p_row,new_offsets=zero_rows,row_bounds=(0,1))
-        references = (mp.zeros(14,4),mp.zeros(14,4))
+        references = (mp.zeros(16,4),mp.zeros(16,4))
         cutoff = mp.mpf('1e-18')
         report,paired,locked = audit_stage_ten(frame,frame,(ninth,ninth),(tenth,tenth),identity,anchor,
-                                               identity[:7,:],references,cutoff,return_state=True)
+                                               identity[:8,:],references,cutoff,return_state=True)
         assert report['linear_fit']['added_rank'] == 1
         assert report['pairing']['target_reached']
         assert report['correction'] == ['0.25','0.0','0.0','0.0']
@@ -94,8 +97,8 @@ def test_paired_continuation_checks_the_previous_row_derivative_at_each_stage():
         fourteenth = SimpleNamespace(inherited=stack(q_row,p_row,next_p_row,last_p_row,final_p_row),
                                       offsets=mp.zeros(5,4),mapping=mp.zeros(5,0),resolved=mp.zeros(0,5),
                                       new=extra_p_row,new_offsets=zero_rows,row_bounds=(0,1))
-        report = audit_stage_fourteen(frame,frame,(thirteenth,thirteenth),(fourteenth,fourteenth),identity,
-                                      paired,locked,references,cutoff)
+        report,paired,locked = audit_stage_fourteen(frame,frame,(thirteenth,thirteenth),(fourteenth,fourteenth),
+                                                    identity,paired,locked,references,cutoff,return_state=True)
         assert report['linear_fit']['added_rank'] == 1
         assert report['pairing']['target_reached']
         assert report['correction'] == ['0.03125','0.0','0.0','0.0']
@@ -105,6 +108,40 @@ def test_paired_continuation_checks_the_previous_row_derivative_at_each_stage():
             assert chart['stage_thirteen_derivative_after_pairing'] == ['0.0']*4
             assert chart['displacement_change'] == ['0.0']*4
             assert chart['pairing_change'] == '0.0'
+
+        fifteenth = SimpleNamespace(inherited=stack(fourteenth.inherited,extra_p_row),offsets=mp.zeros(6,4),
+                                    mapping=mp.zeros(6,0),resolved=mp.zeros(0,6),
+                                    new=fifteenth_p_row,new_offsets=zero_rows,row_bounds=(0,1))
+        report = audit_stage_fifteen(frame,frame,(fourteenth,fourteenth),(fifteenth,fifteenth),identity,
+                                     paired,locked,references,cutoff)
+        assert report['linear_fit']['added_rank'] == 1
+        assert report['pairing']['target_reached']
+        assert report['correction'] == ['0.0','0.0','0.015625','0.0']
+        for chart in report['charts'].values():
+            assert chart['stage_fourteen_rows'] == ['0.0']*4
+            assert chart['stage_fourteen_derivative_at_anchor'] == ['0.0','0.0','0.015625','0.0']
+            assert chart['stage_fourteen_derivative_after_pairing'] == ['0.0']*4
+            assert chart['displacement_change'] == ['0.0']*4
+            assert chart['pairing_change'] == '0.0'
+
+
+def test_shared_master_target_rejects_a_mismatch_in_a_locked_sample():
+    with mp.workdps(52):
+        identity = mp.eye(4)
+        configuration = identity[:2,:]
+        locked = configuration[:1,:]
+        link = SimpleNamespace(master_field=configuration,master_momentum_rows=mp.eye(2),charge_start=4)
+        frame = SimpleNamespace(link=link,push=identity)
+        static = mp.matrix([1,2,0,0])
+        cutoff = mp.mpf('1e-18')
+        for target,expected in ((mp.matrix([1,3]),0),(mp.matrix([2,3]),mp.sqrt(2))):
+            adjusted,span,tolerance,report = match_master_input(
+                frame,frame,identity,static,locked,configuration,cutoff,target)
+            assert adjusted == mp.matrix([1,3,0,0])
+            assert span == configuration
+            assert abs(mp.mpf(report['best_linear_mismatch'][0])-expected) < mp.mpf('1e-15')*max(1,expected)
+            assert mp.mpf(report['left_null_error'][0]) < tolerance
+            assert abs(mp.mpf(report['witness_target_contraction'][0])+expected) < mp.mpf('1e-15')*max(1,expected)
 
 
 def test_rank_bounds_separate_clusters_when_frobenius_bounds_overlap(monkeypatch):

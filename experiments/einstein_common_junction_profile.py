@@ -252,8 +252,8 @@ def fixed_configuration(a,b,mapping,locked,cutoff):
         weak_bounds=list(map(as_report,weak_bounds)) if weak_bounds is not None else None)
 
 
-def fixed_master_displacement(a,b,mapping,locked,configuration,cutoff):
-    """Restrict only the sampled master displacement, in the smaller configuration row space."""
+def sampled_configuration_space(a,b,mapping,locked,configuration,cutoff):
+    """Resolve the two displacement samplers inside the configuration row space."""
     basis = configuration[locked.rows:,:]
     directions = (basis.T,mul(mapping,basis.T))
     samples = []
@@ -267,9 +267,35 @@ def fixed_master_displacement(a,b,mapping,locked,configuration,cutoff):
             span,_ = extend_joint_span(span,response,cutoff)
         else:
             span = adm.row_span(response,cutoff)[0]
-    extension = mul(span,basis)
-    return adm.stack(locked,extension),dict(
-        added_rank=span.rows,projection_residual=as_report(mp.norm(project_off(span,response.T))))
+    report = dict(added_rank=span.rows,
+                  projection_residual=as_report(mp.norm(project_off(span,response.T))))
+    return basis,response,span,report
+
+
+def fixed_master_displacement(a,b,mapping,locked,configuration,cutoff):
+    """Restrict only the sampled master displacement."""
+    basis,_,span,report = sampled_configuration_space(a,b,mapping,locked,configuration,cutoff)
+    return adm.stack(locked,mul(span,basis)),report
+
+
+def match_master_input(a,b,mapping,static,locked,configuration,cutoff,displacement):
+    """Fit prescribed sample values and lock their tangent for pairing restoration."""
+    basis,response,span,report = sampled_configuration_space(a,b,mapping,locked,configuration,cutoff)
+    current = [master_components(frame.link,mul(frame.push,state))[0]
+               for frame,state in ((a,static),(b,mul(mapping,static)))]
+    if any((sample.rows,sample.cols) != (displacement.rows,displacement.cols) for sample in current):
+        raise ValueError('The shared displacement must have the same samples and packet columns in both charts')
+    target = adm.stack(displacement,displacement)
+    difference = target-adm.stack(*current)
+    update,leftover = fit_affine_rows(response,difference,span,mp.zeros(basis.rows,static.cols))
+    adjusted = static+mul(basis.T,update)
+    tolerance = 100*mp.eps**mp.mpf('.6')*max(1,mp.norm(displacement))
+    witness = unit_columns(leftover)
+    report.update(target_tolerance=as_report(tolerance),mismatch_before=norms(difference),
+                  best_linear_mismatch=norms(leftover),left_null_error=norms(mul(response.T,witness)),
+                  witness_target_contraction=[as_report(mp.fdot(witness[:,i],difference[:,i]))
+                                              for i in range(difference.cols)])
+    return adjusted,adm.stack(locked,mul(span,basis)),tolerance,report
 
 
 def stage_nine_diagnostics(a,b,stages,mapping,anchor,locked,references,candidate,pairing_targets,static,models):
@@ -319,7 +345,7 @@ def audit_stage_nine(a, b, stages, mapping, anchor, locked, profile_rows, refere
 
 def audit_fixed_configuration(a,b,stages,mapping,anchor,locked,references,cutoff,
                               *,static=None,extended=None,models=None,configuration=None,sample_only=False,
-                              return_state=False):
+                              return_state=False,physical_target=None):
     """Compare updates that also fix the bulk configuration or its master displacement."""
     if static is None:
         rows = adm.stack(stages[0].new,mul(stages[1].new,mapping))
@@ -330,14 +356,38 @@ def audit_fixed_configuration(a,b,stages,mapping,anchor,locked,references,cutoff
     if configuration is None:
         configuration = fixed_configuration(a,b,mapping,extended,cutoff)
     configuration,lock_report = configuration
-    if sample_only:
+    if physical_target is not None:
+        displacement,pairing = physical_target
+        full_configuration = configuration
+        static,configuration,tolerance,lock_report = match_master_input(
+            a,b,mapping,static,extended,configuration,cutoff,displacement)
+        targets = pairing,pairing
+    else:
+        targets = bulk_pairing(a,anchor),bulk_pairing(b,mul(mapping,anchor))
+    if sample_only and physical_target is None:
         configuration,lock_report = fixed_master_displacement(a,b,mapping,extended,configuration,cutoff)
-    targets = (bulk_pairing(a,anchor),bulk_pairing(b,mul(mapping,anchor)))
-    # At fixed configuration the remaining canonical pairing is affine in the momenta.
     joint,info = restore_pairing_together(a,b,mapping,static,configuration,targets,cutoff,
                                          iterations_limit=6 if sample_only else 1)
+    sampled_pairing = None
+    if physical_target is not None and not info['target_reached']:
+        # Locking the remaining configuration makes the pairing affine in momentum.
+        sampled_pairing = info
+        joint,info = restore_pairing_together(a,b,mapping,joint,full_configuration,targets,cutoff,
+                                             iterations_limit=2)
     report = dict(configuration_lock=lock_report,**info,**stage_nine_diagnostics(
         a,b,stages,mapping,anchor,locked,references,joint,targets,static,models))
+    if physical_target is not None:
+        differences = {}
+        for name,frame,state in (('baseline',a,joint),('refined',b,mul(mapping,joint))):
+            sampled,_ = master_components(frame.link,mul(frame.push,state))
+            differences[name] = sampled-displacement
+        matched = max(map(mp.norm,differences.values())) <= tolerance
+        report.update(common_input_matched=matched,
+                      pairing_target_reached=report['target_reached'],
+                      common_displacement_residual={k:norms(v) for k,v in differences.items()})
+        if sampled_pairing is not None:
+            report['sampled_pairing_before_configuration_lock'] = sampled_pairing
+        report['target_reached'] = report['target_reached'] and matched
     return (report,joint,configuration) if return_state else report
 
 
@@ -349,7 +399,8 @@ def paired_stage_affine_fit(stages,mapping,anchor,locked,cutoff):
 
 
 def audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cutoff,
-                       *,previous_stage,return_state=False,radial_reference=None,origin_histories=None):
+                       *,previous_stage,return_state=False,radial_reference=None,origin_histories=None,
+                       measure_pairing_radially=False):
     """Continue the displacement-preserving state and test the previous rows' velocity."""
     static,extended,fit = paired_stage_affine_fit(stages,mapping,anchor,locked,cutoff)
     pairing_targets = bulk_pairing(a,anchor),bulk_pairing(b,mul(mapping,anchor))
@@ -362,6 +413,8 @@ def audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cuto
     if radial_reference is not None:
         from einstein_junction_radial_norm import affine_radial_report
         report['radial_affine'] = affine_radial_report(a,b,mapping,static-anchor,radial_reference)
+        if measure_pairing_radially:
+            report['radial_pairing'] = affine_radial_report(a,b,mapping,candidate-static,radial_reference)
     if origin_histories is not None:
         from einstein_junction_correction_origin import audit_correction_origin
         report['affine_origin'] = audit_correction_origin(a,b,origin_histories,mapping,anchor,locked,static-anchor,cutoff)
@@ -411,6 +464,13 @@ def audit_stage_thirteen(a,b,previous,stages,mapping,anchor,locked,references,cu
 def audit_stage_fourteen(a,b,previous,stages,mapping,anchor,locked,references,cutoff,*,return_state=False):
     return audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cutoff,
                               previous_stage='stage_thirteen',return_state=return_state)
+
+
+def audit_stage_fifteen(a,b,previous,stages,mapping,anchor,locked,references,cutoff,*,return_state=False,
+                        radial_reference=None):
+    return audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cutoff,
+                              previous_stage='stage_fourteen',return_state=return_state,
+                              radial_reference=radial_reference,measure_pairing_radially=True)
 
 
 def native_rate_terms(frame, model, reference, state, basis, witness):
@@ -495,7 +555,7 @@ def hard_row_trace(blocks, locked, gradient, delta):
 def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,7), match_pairing=False,
                   stage_eight=False,stage_nine=False,sample_lock=False,stage_ten=False,stage_eleven=False,
                   stage_twelve=False,stage_thirteen=False,stage_fourteen=False,radial_reference=None,
-                  trace_stage_ten=False):
+                  trace_stage_ten=False,stage_fifteen=False,stage_nine_target=None,save_stage_nine_input=False):
     """Test compatibility after each of stages five, six, and seven."""
     paired_stages = (
         ('stage_ten',audit_stage_ten),
@@ -503,9 +563,10 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
         ('stage_twelve',audit_stage_twelve),
         ('stage_thirteen',audit_stage_thirteen),
         ('stage_fourteen',audit_stage_fourteen),
+        ('stage_fifteen',audit_stage_fifteen),
     )
     paired_steps = max((number for number,requested in enumerate(
-        (stage_ten,stage_eleven,stage_twelve,stage_thirteen,stage_fourteen),start=1) if requested),default=0)
+        (stage_ten,stage_eleven,stage_twelve,stage_thirteen,stage_fourteen,stage_fifteen),start=1) if requested),default=0)
     a,old = base
     b,new = fine
     state,locked,mapping,common_normals = prefix
@@ -615,6 +676,9 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
             if match_pairing:
                 checkpoint['pairing_attempt'] = restore_pairing(a,b,mapping,*profile_solution,profile_rows,cutoff)
     report = dict(rate_lock=rate_lock, sample_operators=dict(baseline=operator_a,refined=operator_b), stages=checkpoints)
+    if trace_stage_ten:
+        from einstein_junction_correction_origin import lapse_flux_overlap
+        report['lapse_flux_overlap'] = lapse_flux_overlap(a,old[9],common_normals,cutoff)
     if stage_eight or stage_nine or paired_steps:
         print('  stage 8: continuing the paired state',flush=True)
         stage_eight_result = audit_stage_eight(a,b,(old[7],new[7]),mapping,profile_solution,profile_rows,
@@ -625,21 +689,33 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
             prior = old[8],new[8]
             print('  stage 9: reconstructing the displacement-preserving state',flush=True)
             sampled,anchor,locked = audit_fixed_configuration(
-                a,b,prior,mapping,anchor,locked,(ref_a,ref_b),cutoff,sample_only=True,return_state=True)
+                a,b,prior,mapping,anchor,locked,(ref_a,ref_b),cutoff,sample_only=True,return_state=True,
+                physical_target=stage_nine_target)
             report['stage_nine'] = dict(fixed_master_displacement=sampled)
+            if save_stage_nine_input and sampled['target_reached']:
+                displacement,_ = master_components(a.link,mul(a.push,anchor))
+                pairing = bulk_pairing(a,anchor)
+                report['stage_nine_input'] = {
+                    name:[[mp.nstr(value,mp.mp.dps+4) for value in row] for row in matrix.tolist()]
+                    for name,matrix in (('displacement',displacement),('pairing',pairing))
+                }
             previous_fit = sampled
             pairing = sampled
             for index,(key,audit) in enumerate(paired_stages[:paired_steps],start=9):
                 row_residuals = (mp.mpf(value) for chart in previous_fit['charts'].values()
                                  for value in chart['added_rows'])
                 if not pairing['target_reached'] or max(row_residuals,default=0) >= cutoff:
-                    report[f'{key}_blocked'] = 'The previous state did not meet the affine and pairing targets'
+                    report[f'{key}_blocked'] = (
+                        'The prescribed master displacement is incompatible with the retained tangent'
+                        if previous_fit.get('common_input_matched') is False
+                        else 'The previous state did not meet the affine and pairing targets')
                     break
                 current = old[index],new[index]
                 print(f'  stage {index+1}: continuing the paired state',flush=True)
                 options = {}
-                if index == 9:
+                if index in (9,14):
                     options['radial_reference'] = radial_reference
+                if index == 9:
                     options['origin_histories'] = (old[:10],new[:10]) if trace_stage_ten else None
                 previous_fit,anchor,locked = audit(
                     a,b,prior,current,mapping,anchor,locked,(ref_a,ref_b),cutoff,return_state=True,**options)
@@ -676,21 +752,42 @@ def main():
                         help='Continue the displacement-preserving fit through stage thirteen')
     parser.add_argument('--stage-fourteen',action='store_true',
                         help='Continue the displacement-preserving fit through stage fourteen')
+    parser.add_argument('--stage-fifteen',action='store_true',
+                        help='Continue the displacement-preserving fit through stage fifteen')
     parser.add_argument('--radial-norm',action='store_true',
-                        help='Measure the stage-ten affine correction on a common radial integration grid')
+                        help='Measure stage-ten and stage-fifteen corrections on a common radial integration grid')
     parser.add_argument('--trace-stage-ten',action='store_true',
                         help='Trace the stage-ten affine correction to the original ADM equations')
+    parser.add_argument('--stage-nine-input',type=Path,
+                        help='Use the saved average-frame displacement and pairing as common stage-nine targets')
+    parser.add_argument('--save-stage-nine-input',action='store_true',
+                        help='Save the fitted displacement samples and pairing in the output report')
     parser.add_argument('--sample-lock',action='store_true',help='Also hold the sampled initial master displacement')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
-    paired_requested = args.stage_ten or args.stage_eleven or args.stage_twelve or args.stage_thirteen or args.stage_fourteen
+    paired_requested = any((args.stage_ten,args.stage_eleven,args.stage_twelve,args.stage_thirteen,
+                            args.stage_fourteen,args.stage_fifteen))
     if args.sample_lock and not (args.stage_nine or paired_requested):
-        parser.error('--sample-lock requires a stage from nine through fourteen')
-    if (args.radial_norm or args.trace_stage_ten) and not paired_requested:
-        parser.error('Stage-ten diagnostics require a stage from ten through fourteen')
+        parser.error('--sample-lock requires a stage from nine through fifteen')
+    if any((args.radial_norm,args.trace_stage_ten,args.stage_nine_input,args.save_stage_nine_input)) and not paired_requested:
+        parser.error('Stage-ten diagnostics require a stage from ten through fifteen')
+    if args.save_stage_nine_input and 'average' not in args.gauge:
+        parser.error('--save-stage-nine-input requires the average gauge')
     reference = json.loads(REFERENCE.read_text())
     reference.update(panels=args.panels,order=args.order)
     with mp.workdps(args.digits):
+        stage_nine_target = None
+        if args.stage_nine_input:
+            saved = json.loads(args.stage_nine_input.read_text())
+            sample_keys = ('panels','order','boundary_panels','collar_half_width','charge_reference')
+            if any(saved.get(key) != reference[key] for key in sample_keys):
+                parser.error('The shared input must use the same radial quadrature, collar and charges')
+            if saved.get('phase_columns') != list(PHASE_COLUMNS):
+                parser.error('The shared input must use the same packet columns')
+            physical_input = saved.get('gauges',{}).get('average',{}).get('stage_nine_input')
+            if physical_input is None:
+                parser.error('The supplied report needs a saved average-frame stage-nine input')
+            stage_nine_target = tuple(mp.matrix(physical_input[key]) for key in ('displacement','pairing'))
         rank_rtol = mp.mpf(args.rank_rtol)
         if not 0 < rank_rtol < 1:
             parser.error('The relative rank tolerance must be between zero and one')
@@ -708,7 +805,7 @@ def main():
             print(f'{gauge}: preparing common ADM profile',flush=True)
             steps = max(number for number,requested in (
                 (7,True),(8,args.stage_eight),(9,args.stage_nine),(10,args.stage_ten),(11,args.stage_eleven),
-                (12,args.stage_twelve),(13,args.stage_thirteen),(14,args.stage_fourteen))
+                (12,args.stage_twelve),(13,args.stage_thirteen),(14,args.stage_fourteen),(15,args.stage_fifteen))
                         if requested)
             a,b = (prepare_gauge(link,gauge,reference['cutoffs'],steps=steps)
                    for link in (base,fine))
@@ -719,8 +816,10 @@ def main():
                                                  stage_ten=args.stage_ten,stage_eleven=args.stage_eleven,
                                                  stage_twelve=args.stage_twelve,stage_thirteen=args.stage_thirteen,
                                                  stage_fourteen=args.stage_fourteen,
+                                                 stage_fifteen=args.stage_fifteen,
                                                  radial_reference=reference if args.radial_norm else None,
-                                                 trace_stage_ten=args.trace_stage_ten)
+                                                 trace_stage_ten=args.trace_stage_ten,stage_nine_target=stage_nine_target,
+                                                 save_stage_nine_input=args.save_stage_nine_input)
             with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as checkpoint:
                 json.dump(data,checkpoint,indent=2)
                 checkpoint.write('\n')

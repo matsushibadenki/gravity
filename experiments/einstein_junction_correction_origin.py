@@ -123,6 +123,30 @@ def normalized_contractions(left,right):
     return results
 
 
+def lapse_flux_overlap(frame, stage, normals, cutoff):
+    """Compare the excluded lapse directions with the radial flux and its time derivative."""
+    from einstein_common_junction_momentum import multiplier_model
+
+    start = 0
+    for name,width in frame.link.primary_groups:
+        if name == 'flux_matching':
+            break
+        start += width
+    else:
+        raise ValueError('The ADM chart has no radial flux row')
+    basis = adm.row_span(normals,cutoff)[0]
+    flux = mul(frame.link.raw_primary[start:start+1,:],frame.push)
+    correction,drive,_ = multiplier_model(frame,stage)
+    rate = mul(flux-mul(mul(flux,correction),drive),frame.drift)
+    result = dict(excluded_rank=basis.rows)
+    for key,values in (('radial_flux',flux),('radial_flux_rate',rate),('preservation_row',stage.new)):
+        total = mp.norm(values)
+        removed = mp.norm(mul(values,basis.T))
+        result[key] = dict(norm=as_report(total),excluded_projection=as_report(removed),
+                           fraction=as_report(removed/total if total else 0))
+    return result
+
+
 def audit_correction_origin(base,fine,histories,mapping,anchor,locked,correction,cutoff,
                             *,normalize_primary_rows=False):
     """Compare the projected response and drive of one shared affine fit."""

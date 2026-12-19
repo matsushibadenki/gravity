@@ -1849,6 +1849,53 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_common_
   --stage-fourteen --trace-stage-ten --output ADM_COMMON_STAGE_FOURTEEN.json
 ```
 
+##### Shared master input and stage-fifteen preservation
+
+Keep the proper half-width at \(1/8\). Compare the collar lapse variants on each fixed radial grid by saving the sampled stage-nine master displacement and bulk canonical pairing of the matched four-subdivision average-frame calculation. At stage 9 retain the earlier state and rate constraints and solve the new ADM rows. Use the remaining configuration tangent to fit the saved displacement in both tensor charts. Lock its full sampled variation before restoring the saved pairing. If the affine target lies outside the retained sample image, report the residual and its projection onto the discarded left space and stop that comparison before stage 10. This keeps an incompatible target from being interpreted as a response on a common initial state.
+
+Let \(Q_{\rm lapse}\) be the orthogonal projector onto the metric and momentum normals excluded by the common lapse tangent. For the original radial-flux matching covector \(F\), measure \(\|FQ_{\rm lapse}\|/\|F\|\). Repeat for \(F(I-UV)D\), where \((I-UV)D\) gives the drift with the determined stage-ten multipliers, and for the normalized stage-ten preservation row. These projections diagnose which equations overlap with the excluded directions. The signed primary-row reconstruction tests separately which groups contribute to an actual correction.
+
+| Interior panels and junction test | Rank of excluded phase normals | Radial flux | Radial-flux rate | Stage-ten row |
+| --- | ---: | ---: | ---: | ---: |
+| 16, four-subdivision tensor only | 0 | 0% | 0% | 0% |
+| 16, four-subdivision lapse only | 20 | 38.70% | 91.56% | 24.44% |
+| 32, two-subdivision matched | 4 | 0.144% | 8.76% | 1.96% |
+
+On the 16-panel lapse-only control, the stage-nine displacement agrees with the matched four-subdivision target within \(3.33\times10^{-45}\) per column, the momentum moments within \(1.06\times10^{-56}\) and the pairing within \(1.62\times10^{-54}\). The stage-ten affine norms for the smooth and even displacement columns are \((7.16853,3.56769)\times10^{-10}\), or 77.2% and 76.5% of the matched control. This difference survives matching the measured initial data. The signed radial-flux contribution is 195.6% and 177.3% of the respective total squared correction. The other primary families contribute with opposing signs.
+
+On 32 panels, the matched two-subdivision test reaches the saved displacement within \(3.63\times10^{-47}\), the initial momentum moments within \(1.70\times10^{-55}\) and the pairing within \(3.22\times10^{-54}\). Holding the common input reduces the two stage-ten affine displacement norms to \((7.35257,4.64776)\times10^{-12}\), from \((14.5529,8.90060)\times10^{-12}\) with an independently fitted input. The two-subdivision corrections are 0.447% and 0.551% of the four-subdivision values at the shared input. Both accepted comparisons retain joint rank two at stage 10. The initial data and the multiplier test space therefore both affect this finite-grid response.
+
+For the 16-panel tensor-only control, the common displacement is reached within \(2.78\times10^{-45}\). The first simultaneous pairing step increases the pairing error from \(1.59\times10^{-20}\) to \(1.49\times10^{-15}\), so that step is rejected. The new fallback holds the full bulk configuration fixed during pairing recovery. With the metric fixed, the pairing equations are affine in the canonical momenta. Both the displacement and pairing checks remain required before advancing to stage 10.
+
+For stage 15, take the paired 64-panel stage-fourteen state at Gauss order 28 and 52 decimal digits. Map that physical state from the average frame into the inner frame and independently replay the preservation equations in each gauge. The two charts agree with the transferred input within \(2.00\times10^{-110}\) per packet column. Both gauge fits give joint rank two, determined multiplier rank eleven in each chart, and pairing Jacobian rank six. The largest time derivative of the stage-fourteen rows drops from \(5.297\times10^{-5}\) to below \(7.25\times10^{-43}\). The sampled displacement and the bulk canonical pairing change by less than \(2.91\times10^{-44}\) and \(2.03\times10^{-55}\), respectively.
+
+The stage-fifteen correction norm is \(4.05866\times10^{-5}\) in both gauges, about \(7.34\times10^3\) times the stage-fourteen norm. The native output states differ by less than \(7.52\times10^{-47}\) per column. The affine solve requires corrections of \(1.78\times10^{-5}\) and \(3.65\times10^{-5}\) in the smooth and even momentum columns. The two projected singular values are \(4.29265\times10^{-2}\) and \(2.22621\times10^{-7}\). The more responsive direction carries more than 97% of each squared affine momentum-column correction. Pairing restoration changes each packet column by at most \(1.25\times10^{-8}\). The retained master momentum moments change by less than \(5.08\times10^{-57}\). The large total correction is a finite-grid result. Its refinement, terminal closure and the vacuum composition test remain open.
+
+On the same 64-panel grid, increase the Gauss order from 28 to 32 at 52 digits, and independently increase the working precision from 52 to 60 digits at order 28. The two average-frame controls reproduce the reported stage-fifteen ranks, momentum corrections and total norm. At 60 digits the displacement-column affine norms fall from the \(10^{-24}\) scale to the \(10^{-31}\) scale. The resolved momentum correction is insensitive to these quadrature and precision changes.
+
+Integrate the metric and canonical momentum tensors with the same spatial measure on a common radial quadrature. The average-frame replays give the same physical affine norms in the baseline and refined charts. The two momentum norms change by 0.153% and 0.069% between 32 and 64 panels. More than 99.64% of each squared norm lies in the fixed-width collar on all three grids, with about 1.6% in the seam cells at 64 panels. The pairing corrections vary by larger relative amounts and remain small compared with the affine momentum corrections. The momentum norms support a persistent finite-grid correction. A comparison of the full radial profiles and terminal closure remain open.
+
+| Interior panels | Smooth affine momentum norm | Even affine momentum norm | Peak residual of the stage-fourteen row derivatives |
+| ---: | ---: | ---: | ---: |
+| 16 | \(1.63681\times10^{-5}\) | \(3.61319\times10^{-5}\) | \(6.64\times10^{-43}\) |
+| 32 | \(1.77985\times10^{-5}\) | \(3.65143\times10^{-5}\) | \(9.35\times10^{-43}\) |
+| 64 | \(1.77713\times10^{-5}\) | \(3.64890\times10^{-5}\) | \(7.25\times10^{-43}\) |
+
+The [shared-master and stage-fifteen checkpoint](../../experiments/checkpoints/adm-stage-fifteen-common-master.json) records the collar comparisons, the two gauge replays, the independent numerical controls and the radial norms.
+
+To reproduce the shared-profile comparison, save the nominal target and reuse it with an altered lapse space at the same interior resolution and quadrature.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 16 --order 28 --digits 52 --gauge average --variant paired4 \
+  --stage-ten --save-stage-nine-input --output ADM_MASTER_INPUT.json
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_common_junction_profile.py \
+  --panels 16 --order 28 --digits 52 --gauge average --variant lapse4 \
+  --stage-ten --trace-stage-ten --stage-nine-input ADM_MASTER_INPUT.json --output ADM_LAPSE_CONTROL.json
+```
+
+Use `--stage-fifteen --radial-norm` to repeat the preservation chain and separate the affine and pairing changes in the common radial norm. For the exact gauge-transfer control, apply the native-to-inner pullback to the two chart states and their reference velocities, and conjugate the embedding by the baseline and refined gauge maps. Check the inherited affine rows, endpoint data, and full sampled rate in the inner frame before advancing that same state to stage 15.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
