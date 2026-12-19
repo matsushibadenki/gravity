@@ -84,13 +84,16 @@ def affine_radial_samples(frame,delta,reference,comparison_order=COMPARISON_ORDE
     slots = mul(tangent,horizontal(native[:q,:],native[p:p+q,:]))
     rows,regions,native_norms = [],[],[]
     boundary_panels = reference['boundary_panels']
+    comparison_panels = reference.get('comparison_panels',COMPARISON_PANELS)
+    if 'comparison_panels' in reference and reference['panels'] not in comparison_panels:
+        raise ValueError('The common radial rule must include the native panel count')
     seam_width = adm.HALF_WIDTH/boundary_panels
     start = 0
     for inner,sampler in zip((True,False),samplers):
         stop = start+sampler.cols
         weighted = mul(sampler,slots[start:stop,:])
         source = face_breakpoints(reference['panels'],boundary_panels,inner)
-        target = sorted(set(source).union(*(face_breakpoints(n,boundary_panels,inner) for n in COMPARISON_PANELS)))
+        target = sorted(set(source).union(*(face_breakpoints(n,boundary_panels,inner) for n in comparison_panels)))
         rows.append(transfer_tensor_samples(weighted,source,target,reference['order'],comparison_order))
         regions.extend(['seam_cell' if abs((a+b)/2-1) < seam_width else
                         'collar_remainder' if abs((a+b)/2-1) < adm.HALF_WIDTH else 'bulk'
@@ -154,5 +157,5 @@ def affine_radial_report(a,b,mapping,delta,reference):
     for label,frame,change in (('baseline',a,delta),('refined',b,mul(mapping,delta))):
         samples,regions,other = affine_radial_samples(frame,change,reference)
         report[label] = dict(**regional_norms(samples,regions),**other)
-    return dict(common_order=COMPARISON_ORDER,common_panels=COMPARISON_PANELS,
+    return dict(common_order=COMPARISON_ORDER,common_panels=reference.get('comparison_panels',COMPARISON_PANELS),
                 slots=('metric','momentum'),**report)

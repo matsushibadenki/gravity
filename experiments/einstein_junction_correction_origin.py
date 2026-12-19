@@ -158,7 +158,8 @@ def momentum_kinetic_balance(frame,stage,state,reference):
     nodes,weights = gauss_nodes(order,mp.mp.prec)
     barycentric = [1/mp.fprod(x-y for j,y in enumerate(nodes) if i != j) for i,x in enumerate(nodes)]
     angular_factor = mp.mpf(4)/5
-    collar_total,corners_total = mp.zeros(parent.rows,state.cols),mp.zeros(parent.rows,state.cols)
+    collar_total = mp.zeros(parent.rows,state.cols)
+    exterior_total,corners_total = collar_total.copy(),collar_total.copy()
     by_face = {}
     start = 0
     for name,sampler in zip(('inner','outer'),samplers):
@@ -168,19 +169,19 @@ def momentum_kinetic_balance(frame,stage,state,reference):
         cuts = face_breakpoints(reference['panels'],reference['boundary_panels'],inner)
         rule = adm.radial_rule(cuts,nodes,weights)
         points = len(rule)
-        collar = mp.zeros(parent.rows,state.cols)
+        collar,exterior = mp.zeros(parent.rows,state.cols),mp.zeros(parent.rows,state.cols)
         for panel,(left,right) in enumerate(zip(cuts,cuts[1:])):
-            if abs((left+right)/2-1) >= adm.HALF_WIDTH:
-                continue
-            for i in range(panel*order,(panel+1)*order):
-                radius,weight = rule[i]
-                tensors = [samples[i+k*points,:]/(radius*mp.sqrt(angular_factor*weight*angular))
-                           for k,angular in enumerate(ANGULAR_WEIGHTS)]
-                trace = tensors[0]+2*tensors[2]
-                product = sum((angular*mul(tensor[:,:parent.rows].T,tensor[:,parent.rows:])
-                               for angular,tensor in zip(ANGULAR_WEIGHTS,tensors)),mp.zeros(parent.rows,state.cols))
-                product -= mul(trace[:,:parent.rows].T,trace[:,parent.rows:])
-                collar += angular_factor*radius**2*weight/32*product
+            first = panel*order
+            tensors = [samples[first+k*points:first+k*points+order,:] for k in range(len(ANGULAR_WEIGHTS))]
+            # The tensor samples already contain the radial and angular square-root weights.
+            trace = tensors[0]+mp.sqrt(2)*tensors[2]
+            contraction = sum((mul(tensor[:,:parent.rows].T,tensor[:,parent.rows:]) for tensor in tensors),
+                              mp.zeros(parent.rows,state.cols))
+            contraction = (contraction-mul(trace[:,:parent.rows].T,trace[:,parent.rows:]))/32
+            if abs((left+right)/2-1) < adm.HALF_WIDTH:
+                collar += contraction
+            else:
+                exterior += contraction
 
         endpoint,first,orientation = (1,points-order,1) if inner else (-1,0,-1)
         stencil = [value/(endpoint-node) for node,value in zip(nodes,barycentric)]
@@ -192,18 +193,20 @@ def momentum_kinetic_balance(frame,stage,state,reference):
         embedding = velocities[stop:stop+1,:]
         corner = -mp.mpf('.1')*orientation*(mul(edge[:,:parent.rows].T,embedding[:,parent.rows:])
                     +mul(embedding[:,:parent.rows].T,edge[:,parent.rows:]+4*embedding[:,parent.rows:]))
-        by_face[name] = dict(collar=matrix_report(collar),corner=matrix_report(corner))
+        by_face[name] = dict(collar=matrix_report(collar),exterior=matrix_report(exterior),corner=matrix_report(corner))
         collar_total += collar
+        exterior_total += exterior
         corners_total += corner
         start = stop+1
 
     terms = dict(collar_kinetic=collar_total,corner_kinetic=corners_total,
-                 exterior_kinetic=kinetic_total-collar_total-corners_total,
+                 exterior_kinetic=exterior_total,
                  shift_from_momentum=mul(parent[:,explicit_shift_momentum:],drift[explicit_shift_momentum:,:]),
                  null_velocity_from_momentum=mul(parent[:,:q],drift[:q,:])-kinetic_total,
                  other_phase_inputs=expected-mul(parent,drift))
     rebuilt = sum(terms.values(),mp.zeros(expected.rows,expected.cols))
     return dict(faces=by_face,terms={name:matrix_report(value) for name,value in terms.items()},
+                kinetic_reconstruction=norms(collar_total+exterior_total+corners_total-kinetic_total),
                 parent=matrix_report(expected),reconstruction=norms(rebuilt-expected))
 
 

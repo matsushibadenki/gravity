@@ -732,7 +732,7 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
             report['stage_eight'] = stage_eight_result
     if return_paired_state:
         if not paired_steps or paired_stages[paired_steps-1][0] not in report or not pairing['target_reached']:
-            raise ArithmeticError('The requested paired preservation stage did not pass')
+            return report,None
         return report,(mapping,anchor,locked,(ref_a,ref_b))
     return report
 

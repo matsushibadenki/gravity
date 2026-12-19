@@ -1,17 +1,20 @@
 """Refine the ADM junction tensor and its proper lapse and shift tests together."""
 
 import argparse
+from dataclasses import replace
 import json
 from pathlib import Path
 
 import mpmath as mp
+import numpy as np
 
 import einstein_compact_link_precision as adm
 from einstein_junction_multiplier_modes import (
-    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, gauge_frame,
+    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, fixed_charge_reference, gauge_frame,
     horizontal, increment, master_components, mode_trace, mul, norms, orthogonal_columns,
     packet_tangency, project_off, replay, replay_report,
 )
+from einstein_junction_radial_norm import ANGULAR_WEIGHTS, face_breakpoints, gauss_nodes, transfer_tensor_samples
 
 
 VARIANTS = {
@@ -24,6 +27,113 @@ VARIANTS = {
     'paired2': (None, 2, True),
     'paired4': (None, 4, True),
 }
+
+
+def project_junction_multiplier_tests(faces,reference,subdivisions):
+    """Project the proper lapse and shift tests onto the frozen collar tensors."""
+    if subdivisions < 4 or subdivisions%4:
+        raise ValueError('The local multiplier subdivision count must be a positive multiple of four')
+    boundary_panels,order = (reference[key] for key in ('boundary_panels','order'))
+    original = adm.junction_smearings(boundary_panels,4)
+    refined = adm.junction_smearings(boundary_panels,subdivisions)
+    nodes,weights = gauss_nodes(order,mp.mp.prec)
+    updated,audits = [],{}
+    for inner,face in zip((True,False),faces):
+        native = face_breakpoints(reference['panels'],boundary_panels,inner)
+        cell = adm.junction_cell_edges(boundary_panels,4,inner)
+        first,last = (native.index(end)*order for end in (cell[0],cell[-1]))
+        points = (len(native)-1)*order
+        sampler = face.tensor_samples
+        if sampler.rows != len(ANGULAR_WEIGHTS)*points:
+            raise ValueError('The frozen tensor sampler does not use the four-subdivision native rule')
+        local = adm.stack(*(sampler[k*points+first:k*points+last,:] for k in range(len(ANGULAR_WEIGHTS))))
+        outside = adm.stack(*(part for k in range(len(ANGULAR_WEIGHTS)) for part in (
+            sampler[k*points:k*points+first,:],sampler[k*points+last:(k+1)*points,:])))
+        cuts = sorted({r for r in native if cell[0] <= r <= cell[-1]}
+                      |set(adm.junction_cell_edges(boundary_panels,subdivisions,inner)))
+        source = [r for r in native if cell[0] <= r <= cell[-1]]
+        weighted = transfer_tensor_samples(local,source,cuts,order,order)
+        columns = sampler.cols
+        weighted = adm.stack(*(weighted[:,k*columns:(k+1)*columns] for k in range(len(ANGULAR_WEIGHTS))))
+        rule = adm.radial_rule(cuts,nodes,weights)
+        roots = np.array([r*mp.sqrt(mp.mpf(4)/5*angular*w) for angular in ANGULAR_WEIGHTS for r,w in rule],
+                         dtype=object)
+
+        def project(tests, *, audit_rank=False):
+            lapse,shift = [],[]
+            for r,_ in rule:
+                normals,vectors = tests(r*r)
+                lapse.append(adm.lapse_tensor(r*r,*normals))
+                shift.append(adm.shift_columns(r*r,*vectors)[:4])
+            blocks = (adm.matrix(np.stack(values,axis=1).reshape(len(roots),-1)*roots[:,None])
+                      for values in (lapse,shift))
+            result = []
+            for samples in blocks:
+                projection = mul(weighted.T,samples)
+                local_error = samples-mul(weighted,projection)
+                outside_error = mul(outside,projection)
+                relative_error = mp.sqrt(mp.norm(local_error)**2+mp.norm(outside_error)**2)/mp.norm(samples)
+                audit = dict(relative_error=as_report(relative_error))
+                if audit_rank:
+                    # The shared test list also contains zero columns supported on the other face.
+                    gram = mul(samples.T,samples)
+                    active = [i for i in range(gram.rows) if gram[i,i]]
+                    normalize = adm.whitener(mp.matrix([[gram[i,j] for j in active] for i in active]))
+                    residual = mul(local_error.T,local_error)+mul(outside_error.T,outside_error)
+                    gram = mp.matrix([[residual[i,j] for j in active] for i in active])
+                    squared = mul(normalize.T,mul(gram,normalize))
+                    cutoff = mp.mpf(reference['cutoffs']['primary'])**2
+                    values = mp.eigsy((squared+squared.T)/2,eigvals_only=True)
+                    retained = sum(value < cutoff for value in values)
+                    audit.update(representable=retained,total=len(active),
+                                 residual_cutoff=as_report(mp.sqrt(cutoff)),
+                                 retained_bound=as_report(mp.sqrt(max(0,values[retained-1]))) if retained else None,
+                                 lost_bound=as_report(mp.sqrt(values[retained])) if retained < len(active) else None)
+                result.append((projection,audit))
+            return result
+
+        (old_lapse,_),(old_shift,_) = project(original)
+        lapse_index = face.lapse.rows-original.lapse_count
+        shift_index = face.shift.cols-original.shift_count
+        errors = (mp.norm(old_lapse-face.lapse[lapse_index:,:].T),mp.norm(old_shift-face.shift[:,shift_index:]))
+        if max(errors) > 100*mp.eps**mp.mpf('.6')*max(1,mp.norm(old_lapse),mp.norm(old_shift)):
+            raise ArithmeticError('The common collar quadrature did not recover the original multiplier tests')
+        (new_lapse,lapse_audit),(new_shift,shift_audit) = project(refined,audit_rank=subdivisions>4)
+        lapse = adm.stack(face.lapse[:lapse_index,:],new_lapse.T)
+        shift = horizontal(face.shift[:,:shift_index],new_shift)
+        lapse_ward = mp.norm(mul(lapse,new_shift))
+        spatial_ward = mp.norm(mul(face.spatial,new_shift))
+        shift_norm = mp.norm(new_shift)
+        audit = dict(original_projection_errors=list(map(as_report,errors)),tensor_modes=columns,
+                     lapse_tests=new_lapse.cols,shift_tests=new_shift.cols,
+                     junction_lapse_image_leak=lapse_audit['relative_error'],
+                     junction_shift_image_leak=shift_audit['relative_error'],
+                     lapse_image_rank=lapse_audit,shift_image_rank=shift_audit,
+                     junction_shift_lapse_ward=as_report(lapse_ward),
+                     junction_shift_spatial_ward=as_report(spatial_ward),
+                     relative_shift_lapse_ward=as_report(lapse_ward/(mp.norm(lapse)*shift_norm)),
+                     relative_shift_spatial_ward=as_report(spatial_ward/(mp.norm(face.spatial)*shift_norm)))
+        name = 'inner' if inner else 'outer'
+        audit['original_tests'] = {key:face.boundary_tests[key] for key in audit if key in face.boundary_tests}
+        audits[name] = audit
+        updated.append(replace(face,lapse=lapse,shift=shift,boundary_tests={**face.boundary_tests,**audit}))
+    return updated,audits
+
+
+def refine_junction_multiplier_space(faces,reference,subdivisions):
+    """Rebuild the fixed-charge link after changing only the collar tests."""
+    updated,audits = project_junction_multiplier_tests(faces,reference,subdivisions)
+    cutoff = mp.mpf(reference['cutoffs']['primary'])
+    tests = ('junction_lapse_image_leak','junction_shift_image_leak',
+             'relative_shift_lapse_ward','relative_shift_spatial_ward')
+    report = dict(tests=audits,subdivisions=subdivisions,cutoff=as_report(cutoff))
+    if any(mp.mpf(audit[test]) > cutoff for audit in audits.values() for test in tests):
+        report['blocked'] = 'The refined tests violate the frozen tensor image or the shift Ward identities'
+        return None,report
+    link = adm.assemble_link(updated,cutoff,attach_seam=True)
+    fixed,preparation = fixed_charge_reference(link,reference)
+    report['preparation'] = preparation
+    return fixed,report
 
 
 def embed_junction(base, refined, cutoff):

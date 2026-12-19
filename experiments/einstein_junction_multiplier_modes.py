@@ -443,7 +443,7 @@ def main():
 
 
 def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_subdivisions=0,
-                        matched_tests=False, trace_collar=False):
+                        matched_tests=False, trace_collar=False, return_faces=False):
     edges = list(FIXED_LINK_EDGES)
     coefficients = [float.fromhex(s) for s in reference['momentum_hex']]
     args = SimpleNamespace(
@@ -455,10 +455,17 @@ def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_su
         junction_subdivisions=subdivisions,shared_junction_subdivisions=shared_subdivisions,
         match_junction_multipliers=matched_tests,trace_collar=trace_collar,
     )
-    _,link,_ = adm.assemble_case(edges,coefficients,reference['panels'],reference['order'],digits,args,{})
+    shell_cache = {}
+    inner,link,_ = adm.assemble_case(edges,coefficients,reference['panels'],reference['order'],digits,args,shell_cache)
+    result = fixed_charge_reference(link,reference)
+    return (*result,(inner,next(iter(shell_cache.values()))[-1])) if return_faces else result
+
+
+def fixed_charge_reference(link,reference):
+    """Install the same initial charges after any trial-space change."""
     # The reference was saved at the original charge preparation precision.
     target = mp.matrix(reference['charge_reference']['levels'])
-    cutoff = mp.mpf(args.primary_cutoff)
+    cutoff = mp.mpf(reference['cutoffs']['primary'])
     fixed,preparation = adm.fixed_charge_link(link,link,cutoff,target,True)
     return replace(fixed,charge_levels=adm.common_charge_sums()),preparation
 

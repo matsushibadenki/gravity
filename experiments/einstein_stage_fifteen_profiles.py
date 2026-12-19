@@ -9,11 +9,11 @@ from tempfile import NamedTemporaryFile
 import mpmath as mp
 
 import einstein_common_junction_profile as profile
-from einstein_coupled_junction import embed_junction, prepare_gauge
+from einstein_coupled_junction import embed_junction, prepare_gauge, refine_junction_multiplier_space
 from einstein_junction_correction_origin import momentum_kinetic_balance
 from einstein_junction_multiplier_modes import (
-    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, horizontal, mul, norms,
-    project_off,
+    GAUGES, PHASE_COLUMNS, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, horizontal,
+    master_components, mul, norms, project_off,
 )
 from einstein_junction_radial_norm import (
     COMPARISON_PANELS, momentum_update_profiles, radial_profile_difference, regional_norms,
@@ -66,6 +66,8 @@ def evaluate_stage_fifteen(charts, prepared, reference, cutoff, orders, *, trace
             samples[name,order] = momentum_update_profiles(frame,linear,restore,reference,order)
     balance = {name:momentum_kinetic_balance(frame,stage,state,reference) for name,frame,stage,state in (
         ('baseline',a,current[0],anchor),('refined',b,current[1],mul(mapping,anchor)))}
+    if max(mp.mpf(error) for check in balance.values() for error in check['kinetic_reconstruction']) > tolerance:
+        raise ArithmeticError('The independently integrated kinetic regions do not reproduce the native action')
     return dict(input_transfer=transfer,stage_fifteen=result,momentum_kinetic_balance=balance),samples
 
 
@@ -98,51 +100,120 @@ def summarize_profiles(samples):
     return result
 
 
+def evaluate_resolution(links,reference,orders,cutoff,*,coarse_input=None):
+    """Prepare one shared stage-fourteen state for the two gauge replays."""
+    primary = mp.mpf(reference['cutoffs']['primary'])
+    embed,normals,geometry = embed_junction(*links,primary)
+    report = dict(geometry=geometry,gauges={})
+    samples = {}
+    if any(link.drift_parts for link in links):
+        report['action_reconstruction'] = {}
+        for name,link in zip(('baseline','refined'),links):
+            if link.drift_parts:
+                drift = sum((part for _,part in link.drift_parts),mp.zeros(link.identity.rows))
+                report['action_reconstruction'][name] = as_report(mp.norm(drift-link.hamiltonian_drift))
+    if coarse_input is not None:
+        report['coarse_input_lapse_defect'] = norms(mul(normals,coarse_input[1]))
+        report['coarse_input_compatibility'] = {}
+    for gauge in GAUGES:
+        charts = [prepare_gauge(link,gauge,reference['cutoffs'],steps=15) for link in links]
+        if coarse_input is not None:
+            report['coarse_input_compatibility'][gauge] = collar_input_compatibility(charts,embed,coarse_input[1])
+        if gauge == 'average':
+            prefix = profile.locked_prefix(*charts,(embed,normals),primary,cutoff)
+            history,prepared = profile.audit_profile(*charts,prefix,cutoff,cutoff,stage_fourteen=True,
+                                                      return_paired_state=True)
+            if prepared is None:
+                report['blocked_preparation'] = history
+                return report,samples,None
+            if coarse_input is not None:
+                delta = prepared[1]-coarse_input[1]
+                displacement,momentum = master_components(links[0],delta)
+                report['baseline_anchor_change'] = dict(phase=norms(delta),master_displacement=norms(displacement),
+                                                        master_momentum=norms(momentum))
+        try:
+            evaluated,sampled = evaluate_stage_fifteen(charts,prepared,reference,cutoff,orders)
+        except ArithmeticError as error:
+            report['gauges'][gauge] = dict(blocked=str(error))
+            return report,samples,None
+        report['gauges'][gauge] = evaluated
+        samples.update({(gauge,*key):value for key,value in sampled.items()})
+    return report,samples,prepared
+
+
+def collar_input_compatibility(charts,embedding,native):
+    """Measure the old input's defect in the refined affine constraint equations."""
+    results = {}
+    for name,(frame,history),physical in zip(('baseline','refined'),charts,(native,mul(embedding,native))):
+        state = mul(frame.pull,physical)
+        stage = history[13]
+        results[name] = dict(inherited=norms(mul(stage.inherited,state)-stage.offsets),
+                             stage_fourteen=norms(mul(stage.new,state)-stage.new_offsets),
+                             endpoints=norms(mul(frame.endpoint_rows,state)-frame.endpoint_values))
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--panels',nargs='+',type=int,choices=COMPARISON_PANELS,default=COMPARISON_PANELS)
+    parser.add_argument('--panels',nargs='+',type=int,default=COMPARISON_PANELS)
     parser.add_argument('--orders',nargs='+',type=int,default=(24,32))
     parser.add_argument('--trace-collar',action='store_true',help='Split the final ADM derivative by action term')
+    parser.add_argument('--collar-test-subdivisions',type=int,
+                        help='Refine only the lapse and shift trial functions on the finest verified radial grid')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
-    if min(args.orders) < 1:
-        parser.error('The comparison quadrature orders must be positive')
+    if min(args.orders) < 1 or min(args.panels) < 1:
+        parser.error('The radial panel counts and comparison quadrature orders must be positive')
+    if args.collar_test_subdivisions is not None and (
+            args.collar_test_subdivisions <= 4 or args.collar_test_subdivisions%4):
+        parser.error('The collar refinement must be a multiple of four greater than four')
     reference = json.loads(REFERENCE.read_text())
     if reference['collar_half_width'] != str(profile.adm.HALF_WIDTH):
         raise ValueError('The charge reference and ADM collar must use the same proper half-width')
     digits = 52
     with mp.workdps(digits):
         cutoff = mp.mpf('1e-18')
-        primary = mp.mpf(reference['cutoffs']['primary'])
         data = {key:reference[key] for key in ('boundary_panels','collar_half_width','charge_reference','cutoffs')}
         data.update(native_order=28,digits=digits,phase_columns=PHASE_COLUMNS,panels={})
+        panels_set = sorted(set(args.panels))
         samples = {}
-        for panels in sorted(set(args.panels)):
-            reference.update(panels=panels,order=28)
-            links = [assemble_fixed_link(reference,None,digits,subdivisions=pieces,shared_subdivisions=4,
-                                         matched_tests=bool(pieces),trace_collar=args.trace_collar)[0]
-                     for pieces in (0,4)]
-            embed,normals,_ = embed_junction(*links,primary)
-            grid = data['panels'][str(panels)] = {}
-            if args.trace_collar:
-                grid['action_reconstruction'] = {}
-                for name,link in zip(('baseline','refined'),links):
-                    drift = sum((part for _,part in link.drift_parts),mp.zeros(link.identity.rows))
-                    grid['action_reconstruction'][name] = as_report(mp.norm(drift-link.hamiltonian_drift))
-            for gauge in GAUGES:
-                charts = [prepare_gauge(link,gauge,reference['cutoffs'],steps=15) for link in links]
-                if gauge == 'average':
-                    prefix = profile.locked_prefix(*charts,(embed,normals),primary,cutoff)
-                    _,prepared = profile.audit_profile(*charts,prefix,cutoff,cutoff,stage_fourteen=True,
-                                                        return_paired_state=True)
-                report,sampled = evaluate_stage_fifteen(charts,prepared,reference,cutoff,args.orders)
-                grid[gauge] = report
-                samples.update({(panels,gauge,*key):value for key,value in sampled.items()})
+        finest = None
+
+        def checkpoint():
             data['profile_comparisons'] = summarize_profiles(samples)
-            with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as checkpoint:
-                json.dump(data,checkpoint,indent=2)
-                checkpoint.write('\n')
-            Path(checkpoint.name).replace(args.output)
+            with NamedTemporaryFile(mode='w',dir=args.output.parent,delete=False,encoding='utf-8') as stream:
+                json.dump(data,stream,indent=2)
+                stream.write('\n')
+            Path(stream.name).replace(args.output)
+
+        for panels in panels_set:
+            reference.update(panels=panels,order=28,comparison_panels=panels_set)
+            models = [assemble_fixed_link(reference,None,digits,subdivisions=pieces,shared_subdivisions=4,
+                                          matched_tests=bool(pieces),trace_collar=args.trace_collar,
+                                          return_faces=bool(pieces and args.collar_test_subdivisions))
+                      for pieces in (0,4)]
+            links = tuple(model[0] for model in models)
+            grid,sampled,prepared = evaluate_resolution(links,reference,args.orders,cutoff)
+            grid.update(grid.pop('gauges'))
+            data['panels'][str(panels)] = grid
+            samples.update({(panels,*key):value for key,value in sampled.items()})
+            if prepared is not None and args.collar_test_subdivisions:
+                finest = panels,links[0],models[1][2],prepared,sampled
+            checkpoint()
+
+        if finest is not None:
+            panels,baseline,faces,coarse_input,coarse_samples = finest
+            reference['panels'] = panels
+            tested,projection = refine_junction_multiplier_space(faces,reference,args.collar_test_subdivisions)
+            control = dict(panels=panels,projection=projection)
+            if tested is not None:
+                comparison,sampled,_ = evaluate_resolution((baseline,tested),reference,args.orders,cutoff,
+                                                         coarse_input=coarse_input)
+                control.update(comparison,profile_differences={
+                    '-'.join(map(str,key)):compare_profiles(coarse_samples[key],value)
+                    for key,value in sampled.items()})
+            data['collar_test_refinement'] = control
+            checkpoint()
 
 
 if __name__ == '__main__':
