@@ -945,7 +945,43 @@
           ]
         }
       },
-      "stage_ten_blocked": "The previous state did not meet the affine and pairing targets"
+      "stage_ten_blocked": "The previous state did not meet the affine and pairing targets",
+      "pairing_retry": {
+        "fixed_configuration": {
+          "iterations": [
+            {
+              "rank": 5,
+              "bounds": [
+                "6.666052941549743e-24",
+                "1.870599898058632e-15"
+              ],
+              "before": "1.585688819553146e-20",
+              "after": "1.079521392308057e-28",
+              "linear_residual": "1.079521392308057e-28",
+              "accepted": true
+            },
+            {
+              "rank": 5,
+              "bounds": [
+                "6.666052941549743e-24",
+                "1.870599898058632e-15"
+              ],
+              "before": "1.079521392308057e-28",
+              "after": "1.079521392308057e-28",
+              "linear_residual": "1.079521392308057e-28",
+              "accepted": true
+            }
+          ],
+          "target_reached": false,
+          "tolerance": "1.666434104017459e-45"
+        },
+        "configuration_lock": {
+          "added_rank": 228,
+          "strong_rank": 228,
+          "projection_residual": "9.953105729641148e-40",
+          "weak_bounds": null
+        }
+      }
     },
     "16-lapse4-average": {
       "panels": 16,
