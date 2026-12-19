@@ -109,6 +109,17 @@ def affine_radial_samples(frame,delta,reference,comparison_order=COMPARISON_ORDE
     return adm.stack(*rows),regions,other
 
 
+def momentum_update_profiles(frame,affine,pairing,reference,order=COMPARISON_ORDER):
+    """Sample both parts of the canonical momentum correction on one radial rule."""
+    samples,regions,_ = affine_radial_samples(frame,horizontal(affine,pairing),reference,order)
+    columns = affine.cols
+    stride = 4*columns
+    components = len(ANGULAR_WEIGHTS)
+    affine_samples = horizontal(*(samples[:,i*stride+2*columns:i*stride+3*columns] for i in range(components)))
+    pairing_samples = horizontal(*(samples[:,i*stride+3*columns:(i+1)*stride] for i in range(components)))
+    return regions,dict(affine=affine_samples,pairing=pairing_samples,total=affine_samples+pairing_samples)
+
+
 def regional_norms(samples,regions):
     """Integrate tensor components in each phase slot on the common sample grid."""
     width = samples.cols//len(ANGULAR_WEIGHTS)
@@ -122,6 +133,20 @@ def regional_norms(samples,regions):
     total = [a+b for a,b in zip(bulk,collar)]
     return {key:[as_report(mp.sqrt(value)) for value in values] for key,values in (
         ('total',total),('bulk',bulk),('collar',collar),('seam_cell',seam))}
+
+
+def radial_profile_difference(left,right,regions):
+    """Subtract all tensor components before integrating with the common weights."""
+    if (left.rows,right.rows) != (len(regions),len(regions)) or left.cols != right.cols:
+        raise ValueError('Both profiles must be sampled on the same physical radial rule')
+    if left.cols == 0 or left.cols%len(ANGULAR_WEIGHTS):
+        raise ValueError('The profiles must include every angular tensor component')
+    difference = regional_norms(left-right,regions)
+    scales = [max(mp.mpf(a),mp.mpf(b)) for a,b in zip(regional_norms(left,regions)['total'],
+                                                    regional_norms(right,regions)['total'])]
+    return dict(absolute=difference,relative_to_full_norm={name:[as_report(mp.mpf(value)/scale) if scale else '0.0'
+                                                                 for value,scale in zip(values,scales)]
+                                                           for name,values in difference.items()})
 
 
 def affine_radial_report(a,b,mapping,delta,reference):

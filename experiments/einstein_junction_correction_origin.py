@@ -10,6 +10,10 @@ def matrix_report(value):
     return [list(map(as_report,row)) for row in value.tolist()]
 
 
+def preservation_surface(stage, values):
+    return values-mul(stage.inherited.T,mul(stage.inherited,values)-stage.offsets)
+
+
 def named_primary_groups(groups):
     detail = {
         'face_charges':('inner_energy','inner_tangential_charge','inner_corner_area',
@@ -29,19 +33,25 @@ def named_primary_groups(groups):
         start = stop
 
 
-def propagate_primary_samples(samples, history, projections, width):
-    for stage,projection in zip(history,projections):
-        same_order = samples[:,:samples.cols-width]
-        next_order = samples[:,width:]
-        samples = adm.stack(same_order,mul(stage.lift,next_order)-mul(projection,same_order))
-    return samples
+def primary_derivative_weights(history,projections):
+    """Pull the final row back to primary covectors for each drift derivative."""
+    weights = [history[-1].lift]
+    for stage,projection in reversed(tuple(zip(history[:-1],projections))):
+        count = stage.inherited.rows
+        outer = [mp.zeros(weights[0].rows,count) for _ in range(len(weights)+1)]
+        for order,weight in enumerate(weights):
+            increment = weight[:,count:]
+            outer[order] += weight[:,:count]-mul(increment,projection)
+            outer[order+1] += mul(increment,stage.lift)
+        weights = outer
+    return weights
 
 
 def preservation_primary_contributions(frame, history, values, *, normalize_primary_rows=False):
     """Contract the final parent row by primary group using shared drift iterates."""
     final = history[-1]
     inherited = final.inherited
-    on_surface = values-mul(inherited.T,mul(inherited,values)-final.offsets)
+    on_surface = preservation_surface(final,values)
     apply_drift = adm.multiply_right(frame.drift.T)
     jets = [apply_drift(on_surface.T).T]
     for _ in history[:-1]:
@@ -63,17 +73,21 @@ def preservation_primary_contributions(frame, history, values, *, normalize_prim
     all_jets = horizontal(*jets)
     sampled_equations = mul(frame.equations,all_jets)
     width = values.cols
-    contributions = {}
-    pieces = {name:mul(primary_pullback[:,section],sampled_equations[section,:])
-              for name,section in named_primary_groups(frame.groups)}
-    for name,samples in pieces.items():
-        propagated = propagate_primary_samples(samples,history[:-1],projections,width)
-        contributions[name] = mul(final.lift,propagated)
+    weights = [mul(weight,primary_pullback) for weight in primary_derivative_weights(history,projections)]
+
+    def contract(section,samples):
+        return sum((mul(weight[:,section],samples[section,i*width:(i+1)*width])
+                    for i,weight in enumerate(weights)),mp.zeros(final.new.rows,width))
+
+    sections = dict(named_primary_groups(frame.groups))
+    contributions = {name:contract(section,sampled_equations) for name,section in sections.items()}
     paired_names = ('inner_corner_area','outer_corner_area')
     joined_corners = None
-    if all(name in pieces for name in paired_names):
-        joined = sum((pieces[name] for name in paired_names),mp.zeros(frame.rows.rows,all_jets.cols))
-        joined_corners = mul(final.lift,propagate_primary_samples(joined,history[:-1],projections,width))
+    if all(name in sections for name in paired_names):
+        term = adm.stack(*(sampled_equations[sections[name],:] for name in paired_names))
+        pair_weights = [horizontal(*(weight[:,sections[name]] for name in paired_names)) for weight in weights]
+        joined_corners = sum((mul(weight,term[:,i*width:(i+1)*width]) for i,weight in enumerate(pair_weights)),
+                             mp.zeros(final.new.rows,width))
     exact_parent = mul(mul(final.lift,inherited),jets[0])
     restored = sum(contributions.values(),mp.zeros(exact_parent.rows,exact_parent.cols))
     actual_residual = mul(final.new,values)-final.new_offsets
@@ -105,14 +119,92 @@ def preservation_primary_contributions(frame, history, values, *, normalize_prim
     if raw_primary is not None:
         raw_samples = mul(raw_primary,mul(frame.push,all_jets))
         raw_groups = {}
-        for name,section in named_primary_groups(frame.groups):
+        for name,section in sections.items():
             if section.stop <= raw_primary.rows:
-                samples = mul(primary_pullback[:,section],raw_samples[section,:])
-                raw = mul(final.lift,propagate_primary_samples(samples,history[:-1],projections,width))
+                raw = contract(section,raw_samples)
                 raw_groups[name] = dict(original=matrix_report(raw),
                                         null_velocity_dressing=matrix_report(contributions[name]-raw))
         report['original_primary_and_dressing'] = raw_groups
     return contributions,report
+
+
+def last_adm_action_contributions(frame, stage, state):
+    """Insert each original action term at the final derivative of the inherited row."""
+    parent = mul(mul(stage.lift,stage.inherited),frame.pull)
+    native = mul(frame.push,preservation_surface(stage,state))
+    return {name:mul(parent,mul(drift,native)) for name,drift in getattr(frame.link,'drift_parts',())}
+
+
+def momentum_kinetic_balance(frame,stage,state,reference):
+    """Contract the native momentum block with the original regional kinetic forms."""
+    from einstein_junction_radial_norm import ANGULAR_WEIGHTS, face_breakpoints, gauss_nodes
+
+    link = frame.link
+    q,p,tail = edges_of_phase(link)
+    momentum = slice(p,p+q)
+    parent = mul(mul(stage.lift,stage.inherited),frame.pull)
+    native = mul(frame.push,preservation_surface(stage,state))
+    null = link.null_velocity[:q,:]
+    kinetic_inverse = project_off(null.T,link.hamiltonian_drift[:q,momentum])
+    inverse_inputs = mul(kinetic_inverse,horizontal(parent[:,:q].T,native[momentum,:]))
+    samplers,tangent,*_ = link.comparison_geometry
+    velocities = mul(tangent,inverse_inputs)
+    drift = mul(link.hamiltonian_drift[:,momentum],native[momentum,:])
+    kinetic_total = mul(parent[:,:q],inverse_inputs[:,parent.rows:])
+    explicit_shift_momentum = tail+(link.identity.rows-tail)//2
+    expected = mul(parent,mul(link.hamiltonian_drift,native))
+
+    order = reference['order']
+    nodes,weights = gauss_nodes(order,mp.mp.prec)
+    barycentric = [1/mp.fprod(x-y for j,y in enumerate(nodes) if i != j) for i,x in enumerate(nodes)]
+    angular_factor = mp.mpf(4)/5
+    collar_total,corners_total = mp.zeros(parent.rows,state.cols),mp.zeros(parent.rows,state.cols)
+    by_face = {}
+    start = 0
+    for name,sampler in zip(('inner','outer'),samplers):
+        inner = name == 'inner'
+        stop = start+sampler.cols
+        samples = mul(sampler,velocities[start:stop,:])
+        cuts = face_breakpoints(reference['panels'],reference['boundary_panels'],inner)
+        rule = adm.radial_rule(cuts,nodes,weights)
+        points = len(rule)
+        collar = mp.zeros(parent.rows,state.cols)
+        for panel,(left,right) in enumerate(zip(cuts,cuts[1:])):
+            if abs((left+right)/2-1) >= adm.HALF_WIDTH:
+                continue
+            for i in range(panel*order,(panel+1)*order):
+                radius,weight = rule[i]
+                tensors = [samples[i+k*points,:]/(radius*mp.sqrt(angular_factor*weight*angular))
+                           for k,angular in enumerate(ANGULAR_WEIGHTS)]
+                trace = tensors[0]+2*tensors[2]
+                product = sum((angular*mul(tensor[:,:parent.rows].T,tensor[:,parent.rows:])
+                               for angular,tensor in zip(ANGULAR_WEIGHTS,tensors)),mp.zeros(parent.rows,state.cols))
+                product -= mul(trace[:,:parent.rows].T,trace[:,parent.rows:])
+                collar += angular_factor*radius**2*weight/32*product
+
+        endpoint,first,orientation = (1,points-order,1) if inner else (-1,0,-1)
+        stencil = [value/(endpoint-node) for node,value in zip(nodes,barycentric)]
+        normalization = mp.fsum(stencil)
+        edge = mp.zeros(1,velocities.cols)
+        for i,weight in enumerate(stencil,start=first):
+            radius,radial_weight = rule[i]
+            edge += (weight/(normalization*radius*mp.sqrt(2*angular_factor*radial_weight)))*samples[2*points+i,:]
+        embedding = velocities[stop:stop+1,:]
+        corner = -mp.mpf('.1')*orientation*(mul(edge[:,:parent.rows].T,embedding[:,parent.rows:])
+                    +mul(embedding[:,:parent.rows].T,edge[:,parent.rows:]+4*embedding[:,parent.rows:]))
+        by_face[name] = dict(collar=matrix_report(collar),corner=matrix_report(corner))
+        collar_total += collar
+        corners_total += corner
+        start = stop+1
+
+    terms = dict(collar_kinetic=collar_total,corner_kinetic=corners_total,
+                 exterior_kinetic=kinetic_total-collar_total-corners_total,
+                 shift_from_momentum=mul(parent[:,explicit_shift_momentum:],drift[explicit_shift_momentum:,:]),
+                 null_velocity_from_momentum=mul(parent[:,:q],drift[:q,:])-kinetic_total,
+                 other_phase_inputs=expected-mul(parent,drift))
+    rebuilt = sum(terms.values(),mp.zeros(expected.rows,expected.cols))
+    return dict(faces=by_face,terms={name:matrix_report(value) for name,value in terms.items()},
+                parent=matrix_report(expected),reconstruction=norms(rebuilt-expected))
 
 
 def normalized_contractions(left,right):
@@ -178,6 +270,22 @@ def audit_correction_origin(base,fine,histories,mapping,anchor,locked,correction
         contributions,source = preservation_primary_contributions(
             frame,history,state,normalize_primary_rows=normalize_primary_rows)
         stop = start+history[-1].new.rows
+        action = last_adm_action_contributions(frame,history[-1],state)
+        for (_,dual),direction in zip(active,singular_directions):
+            weights = -dual[start:stop,:].T
+            direction.setdefault('drive_by_primary',{})[name] = {
+                key:matrix_report(mul(weights,value))[0] for key,value in contributions.items()
+            }
+            if action:
+                direction.setdefault('drive_by_last_action',{})[name] = {
+                    key:matrix_report(mul(weights,value))[0] for key,value in action.items()
+                }
+        if action:
+            # Use the native parent and unrounded drift in this check.
+            parent = mul(history[-1].lift,history[-1].inherited)
+            expected = mul(parent,mul(frame.drift,preservation_surface(history[-1],state)))
+            source['last_adm_action_terms'] = {key:matrix_report(value) for key,value in action.items()}
+            source['last_adm_action_reconstruction'] = norms(sum(action.values(),mp.zeros(expected.rows,expected.cols))-expected)
         response_to_source = inverse_response[:,start:stop]
         groups.append({key:mul(response_to_source,-value) for key,value in contributions.items()})
         native = mul(frame.push,local_correction)

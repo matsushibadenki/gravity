@@ -291,6 +291,7 @@ class Face:
     alternate_packet: tuple | None = None
     momentum_reference: AnalyticMomentumReference | None = None
     tensor_samples: object = None
+    collar_forms: tuple | None = None
 
 
 def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
@@ -384,7 +385,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                   boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
                   shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None,
                   shared_junction_rule=False, junction_subdivisions=0, shared_junction_subdivisions=0,
-                  local_tests=None):
+                  local_tests=None, trace_collar=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
@@ -472,10 +473,21 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     velocity_form = (normalized_gram-trace_gram)/32
     difference = rc-h
     mu = mp.mpf('.8')/16*radial_weight[:, None]
-    form = product(matrix(np.concatenate((difference,rd,h,b,d),axis=0).T),
-                   matrix(np.concatenate((mu*(difference/2+6*b),mu*(-3*rd+12*(b-d)),
-                                          2*mu*(c+3*d),6*mu*b,-6*mu*d),axis=0)))
+    spatial_left = (difference,rd,h,b,d)
+    spatial_right = (mu*(difference/2+6*b),mu*(-3*rd+12*(b-d)),2*mu*(c+3*d),6*mu*b,-6*mu*d)
+    form = product(matrix(np.concatenate(spatial_left,axis=0).T),matrix(np.concatenate(spatial_right,axis=0)))
     spatial = -form-form.T
+    collar_forms = None
+    if trace_collar:
+        inside = abs(radius-1) < scalar(HALF_WIDTH)
+        collar_form = product(matrix(np.concatenate([term[inside,:] for term in spatial_left]).T),
+                              matrix(np.concatenate([term[inside,:] for term in spatial_right])))
+        collar_tensor = matrix(sample[:4,inside,:].reshape(-1,chart.cols))
+        collar_load = matrix((sample[:4,inside,:]*weight[:,inside,None]).reshape(-1,chart.cols))
+        collar_trace = trace[inside,:]
+        collar_mass = (product(collar_tensor.T,collar_load)
+                       -product(matrix(collar_trace.T),matrix(weight[0,inside,None]*collar_trace)))/32
+        collar_forms = collar_mass,-collar_form-collar_form.T
     lapse_samples, shift_samples = [], []
     for r in radius:
         s = r*r
@@ -627,7 +639,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
              if compare_boundary else None)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
                 master_rates,master_error,compact_rows,master_probes,field,boundary_tests,
-                alternate_packet,momentum_reference,normalized if shared_junction_rule else None)
+                alternate_packet,momentum_reference,normalized if shared_junction_rule else None,collar_forms)
 
 
 def initial_momentum_errors(pairing,moments,reference_pairing,scale,reference_moments):
@@ -770,10 +782,15 @@ def projected_face_terms(full_basis, faces, blocks):
         basis = full_basis[start:end,:]
         edge = full_basis[end:end+1,:]
         bulk += product(basis.T,product(block[:size,:size],basis))
-        mixed = product(edge.T,product(block[size:,:size],basis))
-        boundary += mixed+mixed.T+block[size,size]*product(edge.T,edge)
+        boundary += projected_corner(block,basis,edge)
         start = end+1
     return bulk,boundary
+
+
+def projected_corner(block, interior, edge):
+    size = interior.rows
+    mixed = product(edge.T,product(block[size:,:size],interior))
+    return mixed+mixed.T+block[size,size]*product(edge.T,edge)
 
 
 def action_drifts(faces, tangent, momentum_to_velocity, masses, spatial, crosses,
@@ -809,6 +826,60 @@ def action_drifts(faces, tangent, momentum_to_velocity, masses, spatial, crosses
         hessian[p_slots,shift_slots], hessian[shift_slots,p_slots] = -response,-response.T
         hessian[shift_slots,shift_slots] = (square+square.T)/2
         parts.append((f'{sector}_shift',canonical_rows(hessian,nq,shift_count)))
+    return tuple(parts)
+
+
+def regional_action_drifts(faces, tangent, momentum_to_velocity, masses, spatial, crosses,
+                           kinetic_inverse, mixed, n, nq, shift_count, p_slots, shift_slots):
+    """Split the original radial quadratic forms at fixed lapse and Legendre maps."""
+    count = tangent.cols
+    collar_mass,collar_spatial = zip(*(face.collar_forms for face in faces))
+    face_masses = {
+        'interior': [face.mass-piece for face,piece in zip(faces,collar_mass)],
+        'collar': collar_mass,
+    }
+    face_spatial = {
+        'interior': [face.spatial-piece for face,piece in zip(faces,collar_spatial)],
+        'collar': collar_spatial,
+    }
+    parts = []
+    start = 0
+    metrics,velocities = [],[]
+    corner_spatial,corner_kinetic = mp.zeros(count),mp.zeros(count)
+    corner_cross = mp.zeros(count,shift_count)
+    for face,mass,form,cross in zip(faces,masses,spatial,crosses):
+        end = start+face.mass.rows
+        metrics.append(tangent[start:end,:])
+        velocities.append(momentum_to_velocity[start:end,:])
+        edge = tangent[end:end+1,:]
+        corner_spatial += projected_corner(form,metrics[-1],edge)
+        corner_kinetic += projected_corner(mass,velocities[-1],momentum_to_velocity[end:end+1,:])
+        corner_cross += product(edge.T,cross[face.mass.rows:,:])
+        start = end+1
+    projected = {}
+    for name in face_masses:
+        potential,kinetic = mp.zeros(count),mp.zeros(count)
+        cross,shift_seed = mp.zeros(count,shift_count),mp.zeros(shift_count)
+        for face,mass,form,metric,velocity in zip(faces,face_masses[name],face_spatial[name],metrics,velocities):
+            potential += product(metric.T,product(form,metric))
+            kinetic += product(velocity.T,product(mass,velocity))
+            mass_shift = product(mass,face.shift)
+            cross -= product(metric.T,mass_shift)
+            shift_seed += product(face.shift.T,mass_shift)
+        projected[name] = potential,kinetic,cross,shift_seed
+    projected['corners'] = corner_spatial,corner_kinetic,corner_cross,mp.zeros(shift_count)
+    total_response = product(kinetic_inverse,mixed)
+    for name,(potential,kinetic,cross,shift_seed) in projected.items():
+        for term,slots,block in (('spatial',slice(0,count),potential),('kinetic',p_slots,kinetic)):
+            hessian = mp.zeros(n)
+            hessian[slots,slots] = block
+            parts.append((f'{name}_{term}',canonical_rows(hessian,nq,shift_count)))
+        hessian = mp.zeros(n)
+        response = product(kinetic_inverse,cross)
+        shift = product(cross.T,total_response)
+        hessian[p_slots,shift_slots],hessian[shift_slots,p_slots] = -response,-response.T
+        hessian[shift_slots,shift_slots] = (shift+shift.T)/2-shift_seed
+        parts.append((f'{name}_shift',canonical_rows(hessian,nq,shift_count)))
     return tuple(parts)
 
 
@@ -972,9 +1043,13 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
         alternate_q,alternate_p,alternate_rates,_,_ = inner.alternate_packet
         alternate = project_packet(alternate_q,alternate_p,alternate_rates if inner.master_rates else None)
     drift = canonical_rows(hessian,nq,shift_count)
-    parts = (action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
-                           kin_inverse,mixed,shift_seed,n,nq,shift_count,p_slots,shift_slots)
-             if trace_rows else ())
+    parts = ()
+    if all(face.collar_forms is not None for face in faces):
+        parts = regional_action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
+                                       kin_inverse,mixed,n,nq,shift_count,p_slots,shift_slots)
+    elif trace_rows:
+        parts = action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
+                             kin_inverse,mixed,shift_seed,n,nq,shift_count,p_slots,shift_slots)
     master_field = None
     if attach_seam and all(face.master_field is not None for face in faces):
         fields = [stack(face.master_field.T,mp.zeros(1,face.master_field.rows)).T for face in faces]
@@ -1939,8 +2014,9 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     subdivisions = getattr(args,'junction_subdivisions',0)
     shared_subdivisions = getattr(args,'shared_junction_subdivisions',0)
     coupled = getattr(args,'match_junction_multipliers',False)
+    trace_collar = getattr(args,'trace_collar',False)
     key = (order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,
-           junction_flux_trial,shared_rule,subdivisions,shared_subdivisions,coupled)
+           junction_flux_trial,shared_rule,subdivisions,shared_subdivisions,coupled,trace_collar)
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
@@ -1958,7 +2034,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                               mp.mpf(args.chart_cutoff),compare_boundary=args.compare_boundary,
                               boundary_panels=boundary_panels,junction_flux_trial=junction_flux_trial,
                               shared_junction_rule=shared_rule,junction_subdivisions=subdivisions,
-                              shared_junction_subdivisions=shared_subdivisions,local_tests=local_tests)
+                              shared_junction_subdivisions=shared_subdivisions,local_tests=local_tests,
+                              trace_collar=trace_collar)
         shell_cache[key] = nodes, weights, tests, shift_count, local_tests, shell
     nodes,weights,tests,shift_count,local_tests,outer = shell_cache[key]
     anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
@@ -1969,7 +2046,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
                           exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts,
                           analytic_momentum_lifts,junction_flux_trial,shared_rule,subdivisions,
-                          shared_subdivisions,local_tests)
+                          shared_subdivisions,local_tests,trace_collar=trace_collar)
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary and not getattr(args,'skip_boundary_baseline',False):

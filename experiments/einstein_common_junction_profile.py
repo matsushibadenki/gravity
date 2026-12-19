@@ -467,10 +467,11 @@ def audit_stage_fourteen(a,b,previous,stages,mapping,anchor,locked,references,cu
 
 
 def audit_stage_fifteen(a,b,previous,stages,mapping,anchor,locked,references,cutoff,*,return_state=False,
-                        radial_reference=None):
+                        radial_reference=None,origin_histories=None):
     return audit_paired_stage(a,b,previous,stages,mapping,anchor,locked,references,cutoff,
                               previous_stage='stage_fourteen',return_state=return_state,
-                              radial_reference=radial_reference,measure_pairing_radially=True)
+                              radial_reference=radial_reference,measure_pairing_radially=True,
+                              origin_histories=origin_histories)
 
 
 def native_rate_terms(frame, model, reference, state, basis, witness):
@@ -555,7 +556,8 @@ def hard_row_trace(blocks, locked, gradient, delta):
 def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,7), match_pairing=False,
                   stage_eight=False,stage_nine=False,sample_lock=False,stage_ten=False,stage_eleven=False,
                   stage_twelve=False,stage_thirteen=False,stage_fourteen=False,radial_reference=None,
-                  trace_stage_ten=False,stage_fifteen=False,stage_nine_target=None,save_stage_nine_input=False):
+                  trace_stage_ten=False,stage_fifteen=False,stage_nine_target=None,save_stage_nine_input=False,
+                  return_paired_state=False):
     """Test compatibility after each of stages five, six, and seven."""
     paired_stages = (
         ('stage_ten',audit_stage_ten),
@@ -728,6 +730,10 @@ def audit_profile(base, fine, prefix, cutoff, rank_rtol, *, profile_stages=(5,6,
                                                    (ref_a,ref_b),cutoff,sample_lock=sample_lock)
         else:
             report['stage_eight'] = stage_eight_result
+    if return_paired_state:
+        if not paired_steps or paired_stages[paired_steps-1][0] not in report or not pairing['target_reached']:
+            raise ArithmeticError('The requested paired preservation stage did not pass')
+        return report,(mapping,anchor,locked,(ref_a,ref_b))
     return report
 
 

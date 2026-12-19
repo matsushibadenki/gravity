@@ -1896,6 +1896,51 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_common_
 
 Use `--stage-fifteen --radial-norm` to repeat the preservation chain and separate the affine and pairing changes in the common radial norm. For the exact gauge-transfer control, apply the native-to-inner pullback to the two chart states and their reference velocities, and conjugate the embedding by the baseline and refined gauge maps. Check the inherited affine rows, endpoint data, and full sampled rate in the inner frame before advancing that same state to stage 15.
 
+##### Stage-fifteen collar ancestry and full momentum profiles
+
+Fix the proper collar half-width at \(1/8\) and use the same six initial boundary charges on every grid. At each radial resolution prepare the average-frame stage-fourteen state and transport that native state, the chart embedding, and the reference velocities into the inner frame. Replay the two gauge equations independently. Check the inherited and new rows, the physical master rates, the endpoint data, and the initial charges before comparing the output corrections.
+
+The fixed-charge residual stays below \(1.22\times10^{-50}\) on all three grids. In both the baseline and refined tensor charts, the full affine and pairing-restored momentum profiles in the average and inner gauges agree within \(5.20\times10^{-47}\) in absolute norm. For the full profiles the relative difference is below \(1.43\times10^{-42}\). Both gauge replays give the radial differences in the table, and increasing the comparison quadrature from order 24 to 32 reproduces the average-frame differences at the reported precision.
+
+Define the affine momentum profile as the canonical momentum tensor of \(X_{15,\mathrm{aff}}-X_{14}\). The pairing profile comes from \(X_{15}-X_{15,\mathrm{aff}}\). For each packet and chart, interpolate the four tensor components on their original smooth panels to the union of the 16-, 32-, and 64-panel radial cuts. Use the same weighted inner product on both faces,
+
+\[
+\lVert\delta p\rVert^2=\frac45\sum_{\rm faces}\int r^2\,dr\,
+  \big((\delta p_1)^2+12(\delta p_2)^2+2(\delta p_3)^2+12(\delta p_4)^2\big).
+\]
+
+Subtract the sampled tensors before integrating. Report the full-domain difference and its bulk, collar, and seam-cell parts. Normalize each difference by the larger full-domain norm of the two compared profiles. Compare the order-24 and order-32 results as an independent check of this quadrature.
+
+In the average frame the full affine-profile differences decrease for both momentum columns. The smooth-column difference decreases by a factor of 6.23, and the even-column difference decreases by a factor of 2.24. After restoring the pairing, the complete momentum profiles still differ by 1.66% and 1.80% on the last pair of grids. The two affine norms alone change by at most 0.153%. The profile differences therefore remain significant at the finest resolution tested. More grids are needed to establish continuum convergence.
+
+| Interior panels | Smooth affine-profile difference | Even affine-profile difference | Relative differences |
+| --- | ---: | ---: | ---: |
+| 16 to 32 | \(1.91471\times10^{-6}\) | \(1.46356\times10^{-6}\) | 10.76%, 4.01% |
+| 32 to 64 | \(3.07168\times10^{-7}\) | \(6.54243\times10^{-7}\) | 1.73%, 1.79% |
+
+For the 32-to-64 comparison, 94.76% of the squared affine-profile difference for the smooth packet and 60.89% for the even packet lies outside the collar. The corrections themselves are concentrated in the collar. The remaining shape error makes the bulk grid the first target for a further refinement test.
+
+The pairing-only profiles change by nearly their own full norms between 32 and 64 panels. Their absolute contributions remain small, and including them in the total correction still reduces the radial differences on the finer pair of grids.
+
+For the equation ancestry, take the stage-fifteen residual in each chart as \(L_{15} C_{15}D X_\parallel\), with \(X_\parallel=X-C_{15}^{\mathsf T}(C_{15}X-b_{15})\). Pull the inherited rows back through each preceding preservation step and then into the unprojected ADM rows. Track the active Legendre-null dressing separately. Project the resulting signed primary-row contributions onto the left singular directions of the joint affine solve. Also partition the final insertion of \(D\) into spatial, kinetic, and shift terms from the original ADM forms. This second calculation holds the inherited rows, multiplier projection, and Legendre map fixed.
+
+Split the radial forms at the proper collar edge in the original quadrature. Let \(T\) be the lapse tangent, \(K^+\) the kinetic inverse on its range, and \(C\) the reduced configuration-velocity coupling to the shift. For a region \(R\), the spatial and kinetic contributions are \(T^{\mathsf T}G_R T\) and \((TK^+)^{\mathsf T}M_R(TK^+)\). The shift contribution uses \(-K^+ C_R\) and \(\operatorname{sym}(C_R^{\mathsf T}K^+ C)-S_R\), with \(S_R\) from the shift square in the original velocity form. Include the explicit corner terms and the null-velocity correction. Check the sum against the original native ADM drift before contracting with the parent equations.
+
+In the 64-panel average frame, the larger joint singular value is \(0.0429265\). The radial-flux matching equation supplies 87.99% and 87.48% of its signed drive in the smooth and even momentum columns. Across the three resolutions these shares stay within 87.60–88.05% and 87.39–87.57%, respectively. Normalizing the redundant primary equations before the 64-panel pullback gives the same radial-flux shares to the reported precision. The equation is the inner-minus-outer difference of \(F_r=\mathcal B_r p_{\rm face}+(6t-2\eta)/16\), where \(p_{\rm face}\) includes the original shift in the velocity. The null-velocity dressing of this primary row contributes less than \(1.61\times10^{-53}\) to either baseline parent contraction at 64 panels. The oriented corner-area terms have opposite signs and individual driving magnitudes more than 735 times the total drive. Summing the original primary contributions reconstructs the affine momentum correction within \(1.53\times10^{-44}\) in the joint phase norm.
+
+Contract the original face kinetic and spatial integrands directly with the baseline parent covector and the affine-surface state. On the 64-panel average-frame trial the signed inner kinetic collar contributions are \((-3.56060\times10^{-5},-4.97761\times10^{-6})\), while the outer kinetic collar gives \((8.00206\times10^{-5},9.30057\times10^{-5})\). The spatial collar contractions are below \(1.88\times10^{-66}\) in these momentum columns. The combined kinetic collar term exceeds the net parent response, \((7.62664\times10^{-7},1.54806\times10^{-6})\), in both columns. The placement of the correction in the collar and the signed drive of its parent equation are distinct measurements.
+
+In the same parent equation the kinetic contribution outside the collar is \((-4.36520,-8.64800)\times10^{-5}\). It cancels most of the collar term \((4.44147,8.80281)\times10^{-5}\). The two corner kinetic terms cancel in their sum to within \(2.45\times10^{-44}\). The total shift contribution driven by these momentum slots is below \(4.34\times10^{-89}\), and the direct null-velocity contribution is below \(7.88\times10^{-48}\). The inner-frame contraction reproduces each resolved kinetic term to the reported precision. The measured parent response is therefore resolved by the signed kinetic balance on this grid.
+
+The [profile and ADM ancestry checkpoint](../../experiments/checkpoints/adm-stage-fifteen-profile-ancestry.json) contains the fixed-charge gauge replays, all radial profile differences, the primary-row contributions, and the direct kinetic decompositions.
+
+Run the common-profile diagnostic with the fixed charge reference. It contracts the kinetic forms directly from the native tensor samples. Add `--trace-collar` to reassemble the regional ADM matrices and separately contract the full last derivative.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_profiles.py \
+  --panels 16 32 64 --orders 24 32 --output ADM_STAGE_FIFTEEN_PROFILES.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
