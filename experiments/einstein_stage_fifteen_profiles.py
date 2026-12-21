@@ -18,6 +18,7 @@ from einstein_junction_multiplier_modes import (
 from einstein_junction_radial_norm import (
     COMPARISON_PANELS, momentum_update_profiles, radial_profile_difference, regional_norms,
 )
+from einstein_stage_fifteen_transport import compare_collar_grids, sample_collar_modes
 
 
 def evaluate_stage_fifteen(charts, prepared, reference, cutoff, orders, *, trace=True):
@@ -100,7 +101,7 @@ def summarize_profiles(samples):
     return result
 
 
-def evaluate_resolution(links,reference,orders,cutoff,*,coarse_input=None):
+def evaluate_resolution(links,reference,orders,cutoff,*,coarse_input=None,transport=None):
     """Prepare one shared stage-fourteen state for the two gauge replays."""
     primary = mp.mpf(reference['cutoffs']['primary'])
     embed,normals,geometry = embed_junction(*links,primary)
@@ -138,6 +139,8 @@ def evaluate_resolution(links,reference,orders,cutoff,*,coarse_input=None):
             return report,samples,None
         report['gauges'][gauge] = evaluated
         samples.update({(gauge,*key):value for key,value in sampled.items()})
+        if transport is not None:
+            transport[gauge] = sample_collar_modes(charts,prepared,reference,cutoff,sampled)
     return report,samples,prepared
 
 
@@ -160,6 +163,8 @@ def main():
     parser.add_argument('--trace-collar',action='store_true',help='Split the final ADM derivative by action term')
     parser.add_argument('--collar-test-subdivisions',type=int,
                         help='Refine only the lapse and shift trial functions on the finest verified radial grid')
+    parser.add_argument('--transport-collar',action='store_true',
+                        help='Separate the stage-fifteen drive and response on two fixed-collar grids')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     if min(args.orders) < 1 or min(args.panels) < 1:
@@ -167,6 +172,8 @@ def main():
     if args.collar_test_subdivisions is not None and (
             args.collar_test_subdivisions <= 4 or args.collar_test_subdivisions%4):
         parser.error('The collar refinement must be a multiple of four greater than four')
+    if args.transport_collar and len(set(args.panels)) != 2:
+        parser.error('Collar transport requires two distinct exterior panel counts')
     reference = json.loads(REFERENCE.read_text())
     if reference['collar_half_width'] != str(profile.adm.HALF_WIDTH):
         raise ValueError('The charge reference and ADM collar must use the same proper half-width')
@@ -177,6 +184,7 @@ def main():
         data.update(native_order=28,digits=digits,phase_columns=PHASE_COLUMNS,panels={})
         panels_set = sorted(set(args.panels))
         samples = {}
+        transported = {}
         finest = None
 
         def checkpoint():
@@ -193,12 +201,20 @@ def main():
                                           return_faces=bool(pieces and args.collar_test_subdivisions))
                       for pieces in (0,4)]
             links = tuple(model[0] for model in models)
-            grid,sampled,prepared = evaluate_resolution(links,reference,args.orders,cutoff)
+            transport = {} if args.transport_collar else None
+            grid,sampled,prepared = evaluate_resolution(links,reference,args.orders,cutoff,transport=transport)
             grid.update(grid.pop('gauges'))
             data['panels'][str(panels)] = grid
             samples.update({(panels,*key):value for key,value in sampled.items()})
             if prepared is not None and args.collar_test_subdivisions:
                 finest = panels,links[0],models[1][2],prepared,sampled
+            if args.transport_collar:
+                transported[panels] = transport
+                if len(transported) == 2:
+                    if any(set(model) != set(GAUGES) for model in transported.values()):
+                        data['collar_transport'] = dict(blocked='The common stage-fifteen state was not verified in both gauges')
+                    else:
+                        data['collar_transport'] = compare_collar_grids(*(transported[n] for n in panels_set))
             checkpoint()
 
         if finest is not None:

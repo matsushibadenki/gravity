@@ -1973,6 +1973,37 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_stage_f
   --output ADM_STAGE_FIFTEEN_INDEPENDENT_REFINEMENTS.json
 ```
 
+##### Stage-fifteen drive and response on a common collar
+
+Keep the six initial boundary charges and proper half-width \(1/8\) at their previous values. Replay both gauges from the saved stage-fourteen states on 96 and 128 panels. Pull the normalized stage-fifteen rows and their parent ADM covectors back to the native tensor coordinates. Transport their metric and momentum slots with the same weighted tensor rule as the states. Use the identical radial cuts on \([7/8,1]\) and \([1,9/8]\), including the existing junction subdivisions. The discrete collar inner product uses the background radial measure and angular tensor weights. Compare both gauges at Gauss order 24 and repeat the average-frame comparison at order 32. The full native row action also includes the exterior, corner and auxiliary slots.
+
+For each grid let \(R\) be the two normalized preservation rows in the joint fit, \(z\) the stage-fourteen state, \(b\) the affine target, and \(P\) the projector onto the locked tangent. Factor \(RP=U\Sigma V^{\mathsf T}\). Write the collar momentum update as \(F d\), where \(d=U^{\mathsf T}(b-Rz)\), \(G=\Sigma^{-1}\), \(S\) samples the right singular directions in the common collar, and \(F=SG\). Align signs by the common-collar right-mode overlaps. With bars denoting grid averages, use the exact identity
+\[
+\Delta(Fd)=\bar F\,\Delta d+\bar S\,\Delta G\,\bar d+\Delta S\,\bar G\,\bar d.
+\]
+The native affine fit and the independently sampled momentum update verify the identity. The reconstructed collar difference agrees with the independently sampled affine difference within \(1.23\times10^{-52}\). The fixed-charge residual is below \(1.92\times10^{-50}\). The signed share of a term is its inner product with the total affine change divided by the squared norm of that change. Pairing restoration is tracked separately.
+
+| Term in the even-packet affine difference | Common collar norm | Signed share |
+|---|---:|---:|
+| Drive change | \(7.74110\times10^{-6}\) | 173.619% |
+| Change in inverse singular values | \(7.19725\times10^{-6}\) | −73.636% |
+| Change of sampled response directions | \(6.98900\times10^{-9}\) | 0.017% |
+| Reconstructed affine difference | \(1.81236\times10^{-6}\) | 100% |
+
+The two diagonal collar mode cosines exceed 0.99999994. The smaller singular value changes from \(2.22588\times10^{-7}\) to \(2.22584\times10^{-7}\). The larger one drops from 0.0383649 to 0.0314407. The drive and response-strength terms partially cancel. The rotation term has a norm of 0.386% of the affine difference. The absolute even-packet discrepancy between gauges in any of the three affine terms is below \(8.97\times10^{-47}\). After pairing restoration, the full even-packet difference in the collar is \(1.81291\times10^{-6}\). The pairing contribution has norm \(1.84537\times10^{-8}\) and a signed share of 0.0356% along the full difference.
+
+Orient each original row using its collar overlap before comparing the normalized affine residuals. For the even packet the baseline residual changes in magnitude from \(1.38599\times10^{-6}\) to \(1.12524\times10^{-6}\), and the matched row changes from \(3.68959\times10^{-12}\) to \(4.06400\times10^{-12}\). Splitting the modal drive change again gives collar correction norms \(8.52\times10^{-6}\) from changes in those residuals and \(2.19\times10^{-6}\) from the left singular basis. These terms also combine as vectors.
+
+The parent-row contraction locates the sensitivity further. In the baseline row's larger-singular-value channel, the change of the collar covector contributes \(-1.711\times10^{-5}\) to the drive, and the change of the collar state contributes \(-9.88\times10^{-8}\). The exterior, corner and auxiliary remainder contributes \(+1.746\times10^{-5}\) in the same orientation. These components explain why changes in the preservation equation can alter the drive even when the projected correction direction remains aligned.
+
+The [collar-transport checkpoint](../../experiments/checkpoints/adm-stage-fifteen-collar-transport.json) records both gauge replays, the physical norm checks, and the residuals.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_profiles.py \
+  --panels 96 128 --orders 24 32 --transport-collar \
+  --output ADM_STAGE_FIFTEEN_COLLAR_TRANSPORT.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
