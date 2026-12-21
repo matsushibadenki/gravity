@@ -2004,6 +2004,36 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B experiments/einstein_stage_f
   --output ADM_STAGE_FIFTEEN_COLLAR_TRANSPORT.json
 ```
 
+##### Sensitivity to cancellation in the two preservation rows
+
+🟢 [Done] Adapt the comparison matrix of De Luca, Silverstein and Torroba, [A Frontier de Sitter model in M theory, §5.1.2, Eqs. (5.25)–(5.28)](https://arxiv.org/pdf/2612.30255v1#page=47). Their calculation bounds how two groups of fields respond to residual forces after accounting for a warp constraint. Inverting their displayed matrix gives \(M^{-1}j=(4.43714\times10^{-6},7.56531\times10^{-5})\), consistent with their rounded upper bounds. This arithmetic check assumes their inputs. Their stability argument depends on the effective theory and source matching in that compactification. Here the positive matrix comes from the minimum-norm fit to the ADM rows. It gives no sign information about the gravitational Hamiltonian.
+
+Use the [stored common-collar calculation](../../experiments/checkpoints/adm-stage-fifteen-collar-transport.json) at proper half-width \(1/8\) and the same six initial charges. The two rows refer to the baseline and matched tensor/test spaces within each gauge. In the right singular basis the projected rows are \(A=U\Sigma\). Recover each column of \(U^{\mathsf T}\) from the chart's saved modal contribution divided by its signed original drive. Check orthogonality and replay all four signed affine updates against the saved modes. Work at 40 decimal digits on inputs rounded to 16 significant digits. The norm below is the locked tangent norm before pairing restoration, distinct from the sampled collar norm used for the grid difference.
+
+Write \(D_{ii}=\|A_i\|\), \(B=D^{-1}A\), \(\rho=B_1 B_2^{\mathsf T}\) and \(t=D^{-1}(b-Rz)\). Fitting the baseline first and the matched equation in its kernel gives
+\[
+  \|x\|^2=t_1^2+\frac{(t_2-\rho t_1)^2}{1-\rho^2}.
+\]
+Split each original drive into the transported collar parent contraction \(c_i\) and its complement \(e_i=(b-Rz)_i-c_i\), which includes the exterior, corners and auxiliary slots. Hold \(A\) fixed. Allow independent relative perturbations bounded by \(\epsilon\) on each of the four terms. For a control, give both terms within each row the same fractional perturbation and let the two rows vary independently. Set
+\[
+ M=\begin{pmatrix}1&-|\rho|\\-|\rho|&1\end{pmatrix},\qquad
+ j_{\rm independent}=D^{-1}(|c|+|e|),\qquad j_{\rm shared}=|t|.
+\]
+For either choice, \(\|\delta x\|/\|x\|\le\epsilon\sqrt{j^{\mathsf T}M^{-1}j}/\|x\|\). Indeed the squared change is \(\delta t^{\mathsf T}(BB^{\mathsf T})^{-1}\delta t\). For two rows one can choose the signs of the perturbations to maximize the cross term while saturating both component bounds. This makes the bound sharp for each stated error model. The regression checks all 16 independent sign choices on a separate rectangular system, including a signed rescaling of the rows.
+
+| Exterior panels | Packet | \(1-\lvert\rho\rvert\) | Matched increment in the baseline kernel | Independent gain | Shared gain |
+|---:|---|---:|---:|---:|---:|
+| 96 | Smooth | 0.708549 | \(3.39630\times10^{-7}\) | \(1.49208\times10^8\) | 1.18086 |
+| 128 | Smooth | 0.708516 | \(2.86731\times10^{-7}\) | \(1.49118\times10^8\) | 1.17937 |
+| 96 | Even | 0.708549 | \(5.56889\times10^{-6}\) | \(1.50605\times10^8\) | 1.24346 |
+| 128 | Even | 0.708516 | \(7.35263\times10^{-6}\) | \(1.50808\times10^8\) | 1.26358 |
+
+The average and inner gauges at order 24 and the average gauge at order 32 agree at the displayed precision. The baseline projected norm falls from 0.0383649 to 0.0314407 while the matched norm stays near \(2.327\times10^{-7}\). The normalized rows remain well separated. For the even packet on 128 panels, perturbing the baseline terms alone gives a gain of 380, while the matched terms alone give \(1.50808\times10^8\). A 1% target on this affine update would require an independent fractional error budget of \(6.63\times10^{-11}\) in the worst case. This is a stress test. Actual discretization errors can be correlated and the projected rows also change. The gain does not explain the measured 4.98% profile difference by itself.
+
+Run `python3 -B experiments/einstein_stage_fifteen_comparison.py` for the archived cases. An optional path accepts a fresh two-grid transport checkpoint.
+
+🟠 [Next] Recompute the collar and complement contributions from the original action on a shared integration rule. Measure their signed errors together under independent quadrature, precision and trial-space changes. Compare the induced correction with the directly replayed change at fixed rows before allowing the projected operator to vary. Require agreement in both gauges and convergence of the paired physical profiles before concluding that cancellation survives refinement.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
