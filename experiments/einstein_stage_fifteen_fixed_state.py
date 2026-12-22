@@ -99,10 +99,14 @@ def radial_cuts(panels, boundary_panels, inner, shared=4):
 
 
 def common_samples(link, native, reference, unions, order):
+    return common_weighted_samples(weighted_face_fields(link,native),reference,unions,order)
+
+
+def common_weighted_samples(fields,reference,unions,order):
     return tuple(transfer_tensor_samples(values,radial_cuts(reference['panels'],reference['boundary_panels'],inner,
                                                              reference.get('shared_subdivisions',4)),
                                          union,reference['order'],order)
-                 for values,inner,union in zip(weighted_face_fields(link,native),(True,False),unions))
+                 for values,inner,union in zip(fields,(True,False),unions))
 
 
 def recover_native(link, source, target_reference, unions, order, edge_data, auxiliary):

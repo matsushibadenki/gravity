@@ -135,7 +135,7 @@ def last_adm_action_contributions(frame, stage, state):
     return {name:mul(parent,mul(drift,native)) for name,drift in getattr(frame.link,'drift_parts',())}
 
 
-def momentum_kinetic_balance(frame,stage,state,reference):
+def momentum_kinetic_balance(frame,stage,state,reference,*,return_terms=False):
     """Contract the native momentum block with the original regional kinetic forms."""
     from einstein_junction_radial_norm import ANGULAR_WEIGHTS, face_breakpoints, gauss_nodes
 
@@ -145,8 +145,8 @@ def momentum_kinetic_balance(frame,stage,state,reference):
     parent = mul(mul(stage.lift,stage.inherited),frame.pull)
     native = mul(frame.push,preservation_surface(stage,state))
     null = link.null_velocity[:q,:]
-    kinetic_inverse = project_off(null.T,link.hamiltonian_drift[:q,momentum])
-    inverse_inputs = mul(kinetic_inverse,horizontal(parent[:,:q].T,native[momentum,:]))
+    inputs = horizontal(parent[:,:q].T,native[momentum,:])
+    inverse_inputs = project_off(null.T,mul(link.hamiltonian_drift[:q,momentum],inputs))
     samplers,tangent,*_ = link.comparison_geometry
     velocities = mul(tangent,inverse_inputs)
     drift = mul(link.hamiltonian_drift[:,momentum],native[momentum,:])
@@ -205,9 +205,10 @@ def momentum_kinetic_balance(frame,stage,state,reference):
                  null_velocity_from_momentum=mul(parent[:,:q],drift[:q,:])-kinetic_total,
                  other_phase_inputs=expected-mul(parent,drift))
     rebuilt = sum(terms.values(),mp.zeros(expected.rows,expected.cols))
-    return dict(faces=by_face,terms={name:matrix_report(value) for name,value in terms.items()},
-                kinetic_reconstruction=norms(collar_total+exterior_total+corners_total-kinetic_total),
-                parent=matrix_report(expected),reconstruction=norms(rebuilt-expected))
+    report = dict(faces=by_face,terms={name:matrix_report(value) for name,value in terms.items()},
+                  kinetic_reconstruction=norms(collar_total+exterior_total+corners_total-kinetic_total),
+                  parent=matrix_report(expected),reconstruction=norms(rebuilt-expected))
+    return (report,terms) if return_terms else report
 
 
 def normalized_contractions(left,right):

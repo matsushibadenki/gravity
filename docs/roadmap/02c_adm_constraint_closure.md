@@ -2126,6 +2126,43 @@ The exterior trial spaces fail to carry the fixed 96-panel tensor state and its 
 
 The experiment entry points are [the exterior replay and action witness](../../experiments/einstein_stage_fifteen_fixed_state.py) and [the collar refinement](../../experiments/einstein_stage_fifteen_fixed_collar.py). The exterior replay uses the native stage-fourteen and transport checkpoints exported by the stage-fifteen profile calculation. The collar calculation can import the archived 16-panel packet and can run the two primary gauges without repeating the higher preservation chain.
 
+### Nested exterior meshes with one stage-fourteen state
+
+Fix the proper collar half-width at $1/8$, the initial six boundary charges and the four-piece matched collar. Double the number of exterior panels from 16 to 32 to 64. The exact rational knots of each coarser exterior mesh are included in the next mesh. Evaluate the coarse tensor functions on the fine Gauss panels, take their overlap with the fine orthonormal tensor chart and check reconstruction before restricting to the fine lapse tangent. Keep the discarded lapse components as explicit constraints on both the metric and its canonical momentum. Include the corner and common shift slots in the phase-space map.
+
+In the 16-panel baseline coordinates, assemble the endpoint conditions and all inherited rows through stage 14 from both collar charts and both gauges. Fit the four packet columns to this single affine system with the initial charges held fixed. Use the archived packet to define two displacement and two momentum projections and the bulk canonical pairing. Freeze the result before evaluating any stage-fifteen response. The signed derivative of the normalized ADM parent row gives the drive. Reintegrate its collar, exterior and corner kinetic terms and verify their sum with the other phase-space terms against the original derivative. Test the correction on each mesh's full locked tangent and on the shared tangent with its displacement projections and all eight weak momentum moments held fixed. In each tangent, impose the baseline row first and measure the matched-row increment in its kernel. Compare the complete radial momentum functions with $r^2\,dr$ times the angular tensor weights on the union of all panel edges. Use Gauss orders 24 and 32 for this comparison and order 28 for the action.
+
+At 52 working digits and a row cutoff of \(10^{-18}\), the joint stage-fourteen system has rank 305 in the 1,076-dimensional coarse coordinates. The four master projections bring the rank to 309. The worst constraint or endpoint residual is \(5.36\times10^{-22}\). The bulk canonical pairing differs from the reference by \(1.44\times10^{-56}\). The transfer reconstructs the coarse tensor basis within \(9.04\times10^{-19}\) on every target. The full even displacement profile moves by \(9.11\times10^{-3}\) from its archived norm of \(6.90\times10^{-2}\) during preparation, and the eight weak moments of the even momentum column move by \(1.75\times10^{-8}\). The resulting profiles are shared across the three meshes.
+
+| Exterior panels | Baseline ADM drive, even momentum | Matched ADM drive, even momentum |
+| ---: | ---: | ---: |
+| 16 | \(3.6858413441\times10^{-5}\) | \(1.3846138618\times10^{-10}\) |
+| 32 | \(3.6858188038\times10^{-5}\) | \(1.3846138629\times10^{-10}\) |
+| 64 | \(3.6858038166\times10^{-5}\) | \(1.3846138639\times10^{-10}\) |
+
+Both gauges reproduce the displayed drives. The baseline drive changes by \(1.02\times10^{-5}\) in relative magnitude across the tested meshes. The matched drive changes by \(1.52\times10^{-9}\) in relative magnitude. The adjacent matched differences are both about \(1.05\times10^{-19}\). In the even momentum column, contracting the original ADM derivative and using the affine preservation row agree within \(3.45\times10^{-24}\) in the matched chart. These values test the finite-mesh drive at fixed input.
+
+Direct integration of the matched collar, exterior and corner kinetic terms leaves \(1.95\times10^{-9}\), \(1.83\times10^{-9}\) and \(2.44\times10^{-9}\) of the sum of their magnitudes on the 16-, 32- and 64-panel meshes. Adding the remaining ADM terms reproduces the matched drive within \(3.45\times10^{-24}\). The compensated drive stays stable across the tested meshes while the fraction left by the three kinetic terms varies. After imposing the baseline row on the shared tangent, the remaining normalized matched drive changes from \(-1.32402782\times10^{-11}\) to \(-1.32402800\times10^{-11}\). Both gauges reproduce these values.
+
+| Exterior panels | Even momentum increment on the mesh tangent | Profile difference from the preceding mesh | Difference relative to the finer profile |
+| ---: | ---: | ---: | ---: |
+| 16 | \(2.62893\times10^{-5}\) |  |  |
+| 32 | \(2.63545\times10^{-5}\) | \(1.03688\times10^{-6}\) | \(3.93\%\) |
+| 64 | \(2.63440\times10^{-5}\) | \(5.51119\times10^{-7}\) | \(2.09\%\) |
+
+The differences are norms of subtracted radial functions. The 32-to-64 difference is 53.2% of the 16-to-32 difference, and 98.6% of its squared norm is outside the collar. Solving in the shared tangent gives a smaller correction with a relative profile change below \(7\times10^{-8}\) on both mesh pairs. Its lock conditions hold the common stage-fourteen rows, the four master projections and the eight weak momentum moments. The mesh tangent is the baseline trial space with the assembled endpoint, inherited and master-data locks for that mesh. The improvement across one pair of refinements supports a further exterior test with the frozen state.
+
+The even momentum gap for the full correction after restoring the bulk pairing decreases from \(4.53931\times10^{-6}\) to \(1.71586\times10^{-6}\), or from 11.9% to 4.52% of the corresponding finer profile. On the finest pair 95.2% of the squared full difference lies outside the collar. Gauss orders 24 and 32 agree at the displayed precision for both comparisons. The largest gauge difference of the matched and full momentum profiles is \(5.12\times10^{-47}\). The corrected states retain the inherited rows within \(5.36\times10^{-22}\) and satisfy the added stage-fifteen rows within \(7.63\times10^{-52}\). The native profile differences are still resolved on the last mesh pair. Extend the mesh to 128 panels and test whether the frozen state survives the added exterior rows before another comparison. [Numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-nested.json)
+
+The [nested replay](../../experiments/einstein_stage_fifteen_nested.py) reads trusted local ADM checkpoints. Generate standard exports with the [stage-fifteen profile calculation](../../experiments/einstein_stage_fifteen_profiles.py), for example in two runs with `--panels 16 32` and `--panels 16 64`, both with `--orders 24 32 --transport-collar --action-checkpoints /path/to/adm-archive` and distinct `--output` paths. Run the following from the repository root.
+
+```sh
+for phase in transfer fit audit-native audit; do
+  OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_nested.py \
+    "$phase" --archive /path/to/adm-archive --work /path/to/nested-replay
+done
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
