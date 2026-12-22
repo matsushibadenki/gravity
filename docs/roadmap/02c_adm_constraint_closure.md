@@ -2154,6 +2154,46 @@ The differences are norms of subtracted radial functions. The 32-to-64 differenc
 
 The even momentum gap for the full correction after restoring the bulk pairing decreases from \(4.53931\times10^{-6}\) to \(1.71586\times10^{-6}\), or from 11.9% to 4.52% of the corresponding finer profile. On the finest pair 95.2% of the squared full difference lies outside the collar. Gauss orders 24 and 32 agree at the displayed precision for both comparisons. The largest gauge difference of the matched and full momentum profiles is \(5.12\times10^{-47}\). The corrected states retain the inherited rows within \(5.36\times10^{-22}\) and satisfy the added stage-fifteen rows within \(7.63\times10^{-52}\). The native profile differences are still resolved on the last mesh pair. Extend the mesh to 128 panels and test whether the frozen state survives the added exterior rows before another comparison. [Numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-nested.json)
 
+For two nonzero momentum corrections \(v\) and \(w\) in the common radial norm, the squared gap is
+\[
+\|v-w\|^2=(\|v\|-\|w\|)^2+\|v\|\|w\|
+\left\|\frac{v}{\|v\|}-\frac{w}{\|w\|}\right\|^2.
+\]
+The second term measures the change in the normalized profile. It accounts for 99.61% and 99.96% of the squared matched-increment gaps on the 16-to-32 and 32-to-64 pairs. For the full paired correction the corresponding fractions are 96.46% and 99.48%. These values follow from the three-mesh checkpoint. The exterior part of the matched gap falls from \(7.43\times10^{-7}\) to \(5.47\times10^{-7}\), a factor of 0.736. The collar part falls by a factor of 0.091. Track the normalized radial profile as the exterior space gains directions, alongside the drive remaining after the baseline constraint and the strength of the matched row in its kernel.
+
+### Extending the frozen state to 128 exterior panels
+
+The extension checks the saved phase against the additional lapse normals, endpoint equations and inherited ADM rows before applying any new correction. Record the metric and momentum lapse residuals separately. Evaluate the stage-fourteen row directly in both gauges. If the frozen phase passes, keep its coordinates and add the new homogeneous rows to the correction tangent. If it fails, augment the joint affine preparation while retaining the earlier equations, the initial charges, the four master projections and the bulk canonical pairing. Verify every mesh after the extension. A new preparation requires repeating the old correction comparisons on the new shared input.
+
+The recomputed three-mesh preparation reproduces rank 305 and the recorded maximum residual \(5.36\times10^{-22}\). At 128 panels the tensor reconstruction errors remain below \(9.87\times10^{-19}\), and the lapse normal ranks remain 19 and 29 in the baseline and matched charts. Testing the untouched state gives an even momentum residual through stage 13 of \(2.94\times10^{-8}\) in the baseline chart and \(4.57\times10^{-13}\) in the matched chart. The largest lapse normal component over the four packet columns is \(9.21\times10^{-20}\). The two gauges reproduce the same constraint defects. The raw and affine baseline drives differ by \(3.23\times10^{-7}\) on this inadmissible input, so the four meshes require a joint preparation before another stage-fifteen comparison.
+
+The even momentum baseline residual first crosses the preparation tolerance in the primary block. The largest individually normalized ADM equations in this block are radial-flux matching at \(2.05\times10^{-14}\), tangential-flux matching at \(1.17\times10^{-14}\) and the two tangential boundary charge equations at the same scale. The added rows grow along the odd preservation stages. The norms at stages 1, 3, 5 and 13 are \(2.27\times10^{-15}\), \(2.52\times10^{-13}\), \(1.28\times10^{-11}\) and \(2.82\times10^{-8}\). Both gauges reproduce the sequence. The corresponding residuals are smaller in the matched chart.
+
+The joint four-mesh preparation adds 22 directions. The joint rank is 327 before the four master projections, and the maximum residual is \(9.20\times10^{-20}\). The charge coordinates are preserved, the master projections change by less than \(1.36\times10^{-54}\), and the restored bulk pairing agrees within \(4.39\times10^{-56}\). The preparation moves the full even displacement by 69.3% relative to its three-mesh norm and changes the even momentum measurement by \(4.16\times10^{-5}\) in relative norm. The four-mesh response therefore uses a newly frozen state and repeats the three earlier meshes on that same input.
+
+To control the displacement change, vary one displacement column at a time. In addition to the common constraints and the charges, hold its pairing with the other three columns fixed. These are linear conditions for a single-column update. Apply the spectral factor \(s/(s^2+\lambda^2)\) to the projected displacement response and check the proposed changes against the original constraints at 52 digits. Both momentum columns stay fixed. With \(\lambda/s_{\max}=10^{-2},10^{-3},10^{-4}\), the remaining even displacement discrepancies are 3.74%, 2.97% and 2.09% of the old norm. The corresponding extra phase norms are \(2.77\times10^{-3}\), \(4.79\times10^{-3}\) and \(3.08\times10^{-2}\). The middle setting gives most of the displacement recovery with a smaller phase change. Use it as a second frozen input for the finest-pair check.
+
+On the joint four-mesh state, the signed matched ADM drive in the even momentum column stays near \(1.116988165\times10^{-9}\), with relative spread \(9.91\times10^{-10}\) over the full mesh sequence. The normalized matched-model correction after the baseline condition is stable in norm on the last two meshes. Its radial shape retains a resolved difference.
+
+| Exterior panels | Matched increment norm | Matched profile gap | Full paired profile gap |
+| ---: | ---: | ---: | ---: |
+| 16 | \(1.60829\times10^{-4}\) |  |  |
+| 32 | \(1.61012\times10^{-4}\) | 3.931% | 4.326% |
+| 64 | \(1.60980\times10^{-4}\) | 2.092% | 2.387% |
+| 128 | \(1.61016\times10^{-4}\) | 2.104% | 2.400% |
+
+The gaps divide the norm of each profile difference by the norm on the finer mesh. On the finest pair the exterior accounts for 98.3% of the squared matched gap and 98.0% of the squared full gap. The normalized shape accounts for more than 99.98% of each squared gap. The matched exterior difference changes from \(3.344\times10^{-6}\) to \(3.359\times10^{-6}\) over the last two pairs. The gauges agree within \(8.31\times10^{-47}\) for the even momentum profiles. The inherited rows after correction hold within \(2.17\times10^{-21}\) and the added rows within \(7.32\times10^{-52}\). The finest pair resolves a plateau in radial profile differences for this preparation.
+
+The radial band \([1/4,1/2]\) contains 74.0% of the squared finest matched gap. The angular trace coefficient \(c\) contributes 83.6% after summing over the full radius. Their intersection therefore contains at least 57.6% of the squared gap. Gauss orders 24 and 32 reproduce these fractions. This identifies a restricted part of the exterior tensor space for testing the response directions.
+
+The shape-controlled state preserves the four-mesh rows within \(9.18\times10^{-20}\) and the bulk pairing within \(4.39\times10^{-56}\). Its even momentum column is identical to that of the joint state. The affine matched momentum correction and its 2.104% finest-mesh gap are the same on the two preparations. For the full correction after pairing restoration, the finest-mesh gap changes from 2.400% to 2.929%. The next comparison should track the exterior response directions in the indicated band and check the sensitivity of the full gap to the pairing restoration at a fixed physical input.
+
+An independent sum of the matched ADM action terms at 64 and 128 panels reproduces the raw drive within \(9.66\times10^{-25}\). The remaining fraction of the regional kinetic terms changes from \(2.31\times10^{-8}\) to \(3.96\times10^{-9}\). On the common tangent, with the measured weak momentum moments held fixed, the finest-pair matched momentum difference is \(5.15\times10^{-14}\), or \(1.45\times10^{-7}\) relative to the fine correction. This motivates comparing the response directions gained on the mesh-dependent tangents. [Four-mesh numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-nested-128.json)
+
+The prepared coordinates are available for the [joint phase](../../experiments/checkpoints/adm-stage-fifteen-nested-128-state.json) and the [shape-controlled phase](../../experiments/checkpoints/adm-stage-fifteen-nested-128-shape-state.json). To reproduce the state control from the coarse and joint preparations, use `probe-shape --shape-damping 0.001 --candidate-work /path/to/shape-controlled` with the same coarse `--source-state`. To trace the rejected input, use `trace-input --panels 128` with that coarse source and the standard full preservation exports.
+
+Use the original 16-, 32- and 64-panel preparation as the source checkpoint. The replay writes the exact working-precision coordinates in a portable JSON file as well as the local binary checkpoint with the row space. The portable file records the coordinate chart and packet order. If the binary checkpoint is missing, use the `fit --frozen-phase` path to reconstruct and verify the locks without moving the stored phase.
+
 The [nested replay](../../experiments/einstein_stage_fifteen_nested.py) reads trusted local ADM checkpoints. Generate standard exports with the [stage-fifteen profile calculation](../../experiments/einstein_stage_fifteen_profiles.py), for example in two runs with `--panels 16 32` and `--panels 16 64`, both with `--orders 24 32 --transport-collar --action-checkpoints /path/to/adm-archive` and distinct `--output` paths. Run the following from the repository root.
 
 ```sh
@@ -2162,6 +2202,10 @@ for phase in transfer fit audit-native audit; do
     "$phase" --archive /path/to/adm-archive --work /path/to/nested-replay
 done
 ```
+
+For the 128-panel check, export the new chart and chain with the same profile command using `--panels 64 128`. Include 128 in the `transfer` phase and keep a copy of the coarse binary checkpoint at a separate path. Run `extend --panels 16 32 64 128 --source-state /path/to/coarse/shared-state.pkl` with the enlarged work directory. The extension record gives the defects of the untouched input and the changes after any joint preparation. If the phase is retained, an `audit-native` run on 64 and 128 panels suffices for the new comparison. A changed phase calls for the full four-mesh audit.
+
+The radial transfer now contracts one measure-weighted interpolation stencil per panel. Its adjoint uses the transpose of that very stencil. The exact matrix path reuses the converted right factor in the transfer residual and retains the working-precision entries in sparse canonical blocks. In a standalone fixture with 28 Gauss nodes, 100 columns and one panel split into eight, the transferred samples differ from the earlier calculation by \(8.63\times10^{-52}\) in the weighted norm. The two measured CPU times are 1.65 and 0.77 seconds for this fixture.
 
 ### Relational tests for conformal structure and physical scale
 

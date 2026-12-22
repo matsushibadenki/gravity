@@ -30,48 +30,52 @@ def gauss_nodes(order,precision):
     return tuple(nodes),tuple(weights)
 
 
-def transfer_tensor_samples(weighted,source_cuts,target_cuts,source_order,target_order):
-    """Interpolate each face on its own smooth panels, then apply the common weights."""
+def weighted_panel_maps(source_cuts,target_cuts,source_order,target_order):
+    """Yield value stencils in the radial quadrature measure for each panel."""
     if not set(source_cuts).issubset(target_cuts):
         raise ValueError('The common quadrature must contain all source panel edges')
     nodes,weights = gauss_nodes(source_order,mp.mp.prec)
     target_nodes,target_weights = gauss_nodes(target_order,mp.mp.prec)
     source = adm.radial_rule(source_cuts,nodes,weights)
     target = adm.radial_rule(target_cuts,target_nodes,target_weights)
-    if weighted.rows != len(ANGULAR_WEIGHTS)*len(source):
-        raise ValueError('The radial rule does not match the stored tensor samples')
     barycentric = [1/mp.fprod(x-y for j,y in enumerate(nodes) if i != j) for i,x in enumerate(nodes)]
-    columns = weighted.cols
-    result = mp.zeros(len(target),len(ANGULAR_WEIGHTS)*columns)
-    original = mp.zeros(len(source),len(ANGULAR_WEIGHTS)*columns)
-    for component,angular in enumerate(ANGULAR_WEIGHTS):
-        factor = mp.mpf(4)/5*angular
-        for i,(radius,weight) in enumerate(source):
-            index = component*len(source)+i
-            value = weighted[index,:]
-            original[i,component*columns:(component+1)*columns] = value/(radius*mp.sqrt(weight*factor))
     edge_index = {edge:i for i,edge in enumerate(target_cuts)}
     for panel,(left,right) in enumerate(zip(source_cuts,source_cuts[1:])):
-        lo,hi = adm.scalar(left),adm.scalar(right)
+        original = slice(panel*source_order,(panel+1)*source_order)
         start,stop = (target_order*edge_index[edge] for edge in (left,right))
+        common = slice(start,stop)
+        if source_order == target_order and stop-start == source_order:
+            yield original,common,mp.eye(source_order)
+            continue
+        lo,hi = adm.scalar(left),adm.scalar(right)
+        native_scales = [r*mp.sqrt(w) for r,w in source[original]]
         interpolation = []
-        for radius,_ in target[start:stop]:
+        for radius,weight in target[common]:
             x = (2*radius-lo-hi)/(hi-lo)
-            # The native and comparison Gauss nodes can coincide.
             near = next((i for i,y in enumerate(nodes) if abs(x-y) < 32*mp.eps/(hi-lo)),None)
-            if near is not None:
-                row = [int(i == near) for i in range(source_order)]
-            else:
+            if near is None:
                 terms = [coefficient/(x-y) for coefficient,y in zip(barycentric,nodes)]
                 total = mp.fsum(terms)
                 row = [term/total for term in terms]
-            interpolation.append(row)
-        first = panel*source_order
-        sample = mul(mp.matrix(interpolation),original[first:first+source_order,:])
-        for j,(radius,weight) in enumerate(target[start:stop]):
-            for component,angular in enumerate(ANGULAR_WEIGHTS):
-                section = slice(component*columns,(component+1)*columns)
-                result[start+j,section] = sample[j,section]*(radius*mp.sqrt(weight*mp.mpf(4)/5*angular))
+            else:
+                row = [int(i == near) for i in range(source_order)]
+            radial_scale = radius*mp.sqrt(weight)
+            interpolation.append([value*radial_scale/scale for value,scale in zip(row,native_scales)])
+        yield original,common,mp.matrix(interpolation)
+
+
+def transfer_tensor_samples(weighted,source_cuts,target_cuts,source_order,target_order):
+    """Apply the same radial stencil to all angular components and packet columns."""
+    source_points = source_order*(len(source_cuts)-1)
+    target_points = target_order*(len(target_cuts)-1)
+    components = len(ANGULAR_WEIGHTS)
+    if weighted.rows != components*source_points:
+        raise ValueError('The radial rule does not match the stored tensor samples')
+    result = mp.matrix(target_points,components*weighted.cols)
+    for original,common,stencil in weighted_panel_maps(source_cuts,target_cuts,source_order,target_order):
+        samples = horizontal(*(weighted[k*source_points+original.start:k*source_points+original.stop,:]
+                               for k in range(components)))
+        result[common,:] = mul(stencil,samples)
     return result
 
 

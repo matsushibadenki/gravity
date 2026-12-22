@@ -17,11 +17,13 @@ from einstein_junction_multiplier_modes import (
     FIXED_LINK_EDGES, GAUGES, REFERENCE, as_report, assemble_fixed_link, edges_of_phase, horizontal,
     master_components, mul, norms, project_off,
 )
-from einstein_junction_radial_norm import ANGULAR_WEIGHTS, face_breakpoints, gauss_nodes, transfer_tensor_samples
+from einstein_junction_radial_norm import (
+    ANGULAR_WEIGHTS, face_breakpoints, gauss_nodes, transfer_tensor_samples, weighted_panel_maps,
+)
 from einstein_stage_fifteen_action import action_inputs
 from einstein_stage_fifteen_action_replay import load_local_checkpoint as load, save_local_checkpoint as save
 from einstein_stage_fifteen_comparison import ARCHIVE
-from einstein_stage_fifteen_sampled_action import barycentric_weights, evaluate_from_native_samples
+from einstein_stage_fifteen_sampled_action import evaluate_from_native_samples
 
 
 def original_response(frame, history, locked, reference):
@@ -70,26 +72,10 @@ def weighted_face_fields(link, native):
 
 def transpose_face_transfer(common_fields, cuts, union, native_order, order):
     """Apply the transpose of the weighted interpolation to a few common-grid columns."""
-    nodes,weights = gauss_nodes(native_order,mp.mp.prec)
-    cnodes,cweights = gauss_nodes(order,mp.mp.prec)
-    native = adm.radial_rule(cuts,nodes,weights)
-    common = adm.radial_rule(union,cnodes,cweights)
-    barycentric = [1/mp.fprod(x-y for j,y in enumerate(nodes) if i!=j) for i,x in enumerate(nodes)]
     columns = common_fields.cols//len(ANGULAR_WEIGHTS)
-    result = mp.zeros(len(native), common_fields.cols)
-    indices = {edge:i*order for i,edge in enumerate(union)}
-    for panel,(lo,hi) in enumerate(zip(cuts,cuts[1:])):
-        first,stop = indices[lo],indices[hi]
-        left,right = adm.scalar(lo),adm.scalar(hi)
-        native_start = native_order*panel
-        weights = [r*mp.sqrt(w) for r,w in native[native_start:native_start+native_order]]
-        interpolation = []
-        for r,w in common[first:stop]:
-            x = (2*r-left-right)/(right-left)
-            coeff,_ = barycentric_weights(nodes,barycentric,x,32*mp.eps/(right-left))
-            interpolation.append([value*r*mp.sqrt(w)/scale for value,scale in zip(coeff,weights)])
-        result[native_start:native_start+native_order,:] = mul(mp.matrix(interpolation).T,
-                                                              common_fields[first:stop,:])
+    result = mp.zeros(native_order*(len(cuts)-1),common_fields.cols)
+    for original,common,stencil in weighted_panel_maps(cuts,union,native_order,order):
+        result[original,:] = mul(adm.transpose(stencil),common_fields[common,:])
     return adm.stack(*(result[:,k*columns:(k+1)*columns] for k in range(len(ANGULAR_WEIGHTS))))
 
 

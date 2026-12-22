@@ -44,10 +44,23 @@ def as_double(value):
     return np.asarray(value.tolist(), dtype=float).reshape(value.rows, value.cols)
 
 
+def transpose(value):
+    """Transpose a native MP block without reinterpreting its stored scalars."""
+    result = mp.matrix(value.cols,value.rows)
+    result._matrix__data.update({(j,i):item for (i,j),item in value._matrix__data.items()})
+    return result
+
+
 def integer_matrix(value):
-    entries = [item._mpf_ for item in value]
-    exponent = min((exp for _, man, exp, _ in entries if man), default=0)
-    coefficients = [(-1 if sign else 1)*(int(man) << (exp-exponent)) if man else 0 for sign, man, exp, _ in entries]
+    # The native MP matrix stores its nonzero entries as a dictionary.
+    # Iterate them directly when scaling a sparse canonical block.
+    entries = value._matrix__data
+    exponent = min((item._mpf_[2] for item in entries.values()), default=0)
+    coefficients = [0]*(value.rows*value.cols)
+    for (i,j),item in entries.items():
+        sign,man,exp,_ = item._mpf_
+        if man:
+            coefficients[i*value.cols+j] = (-int(man) if sign else int(man)) << (exp-exponent)
     return fmpz_mat(value.rows, value.cols, coefficients), exponent
 
 
@@ -61,9 +74,13 @@ def multiply_right(right):
         if not left.rows or not right.cols or not left.cols:
             return mp.zeros(left.rows, right.cols)
         a, a_exp = integer_matrix(left)
-        entries = (a*b).entries()
-        return mp.matrix([[mp.make_mpf(from_man_exp(int(v), a_exp+b_exp, mp.mp.prec, round_nearest))
-                           for v in entries[i:i+right.cols]] for i in range(0, len(entries), right.cols)])
+        result = mp.matrix(left.rows,right.cols)
+        precision = mp.mp.prec
+        for index,value in enumerate((a*b).entries()):
+            if value:
+                result._matrix__data[divmod(index,right.cols)] = mp.make_mpf(
+                    from_man_exp(int(value),a_exp+b_exp,precision,round_nearest))
+        return result
     return multiply
 
 
@@ -72,6 +89,26 @@ def product(left, right):
     if not left.rows or not right.cols or not left.cols:
         return mp.zeros(left.rows, right.cols)
     return multiply_right(right)(left)
+
+
+def product_residual_norm(right):
+    """Prepare a right factor for repeated exact dyadic Frobenius residuals."""
+    if fmpz_mat is None:
+        return lambda left,expected: mp.norm(expected-product(left,right))
+    right_integer,right_exp = integer_matrix(right)
+
+    def measure(left,expected):
+        left_integer,left_exp = integer_matrix(left)
+        expected_integer,expected_exp = integer_matrix(expected)
+        product_exp = left_exp+right_exp
+        exponent = min(product_exp,expected_exp)
+        difference = ((left_integer*right_integer)*(1 << (product_exp-exponent))
+                      -expected_integer*(1 << (expected_exp-exponent)))
+        square = sum(int(value)**2 for value in difference.entries())
+        exact_square = mp.make_mpf(from_man_exp(square,2*exponent,mp.mp.prec,round_nearest))
+        return mp.sqrt(exact_square)
+
+    return measure
 
 
 def inverse(value):
@@ -725,14 +762,23 @@ def project_master_rates(radius, roots, normalized, gram, displacement_knots, di
 
 
 def stack(*blocks):
-    return mp.matrix([row for block in blocks for row in block.tolist()])
+    """Stack MP blocks while preserving empty row spaces and stored precision."""
+    width = next((block.cols for block in blocks if block.rows),blocks[0].cols if blocks else 0)
+    result = mp.matrix(sum(block.rows for block in blocks),width)
+    offset = 0
+    for block in blocks:
+        if block.rows and block.cols != width:
+            raise ValueError('Stacked matrix blocks must have the same column count')
+        result._matrix__data.update(((i+offset,j),value) for (i,j),value in block._matrix__data.items())
+        offset += block.rows
+    return result
 
 
 def diagonal(*blocks):
-    result = mp.zeros(sum(a.rows for a in blocks), sum(a.cols for a in blocks))
+    result = mp.matrix(sum(a.rows for a in blocks), sum(a.cols for a in blocks))
     row = col = 0
     for a in blocks:
-        result[row:row+a.rows,col:col+a.cols] = a
+        result._matrix__data.update(((i+row,j+col),value) for (i,j),value in a._matrix__data.items())
         row, col = row+a.rows, col+a.cols
     return result
 

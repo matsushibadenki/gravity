@@ -21,11 +21,11 @@ mul = adm.product
 
 
 def horizontal(*blocks):
-    return adm.stack(*(block.T for block in blocks)).T
+    return adm.transpose(adm.stack(*(adm.transpose(block) for block in blocks)))
 
 
 def project_off(rows, columns):
-    return columns-mul(rows.T,mul(rows,columns))
+    return columns-mul(adm.transpose(rows),mul(rows,columns))
 
 
 def orthogonal_columns(columns):
