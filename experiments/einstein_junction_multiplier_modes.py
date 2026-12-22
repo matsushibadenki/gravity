@@ -443,7 +443,8 @@ def main():
 
 
 def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_subdivisions=0,
-                        matched_tests=False, trace_collar=False, return_faces=False):
+                        matched_tests=False, trace_collar=False, return_faces=False, action_probe=None,
+                        sampled_action=False):
     edges = list(FIXED_LINK_EDGES)
     coefficients = [float.fromhex(s) for s in reference['momentum_hex']]
     args = SimpleNamespace(
@@ -453,10 +454,14 @@ def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_su
         analytic_momentum_lifts=True, trace_rows=False, junction_flux_trial=variant,
         shared_junction_rule=True, skip_boundary_baseline=True,
         junction_subdivisions=subdivisions,shared_junction_subdivisions=shared_subdivisions,
-        match_junction_multipliers=matched_tests,trace_collar=trace_collar,
+        match_junction_multipliers=matched_tests,trace_collar=trace_collar,action_probe=action_probe,
+        sampled_action=sampled_action,
     )
     shell_cache = {}
-    inner,link,_ = adm.assemble_case(edges,coefficients,reference['panels'],reference['order'],digits,args,shell_cache)
+    assembled = adm.assemble_case(edges,coefficients,reference['panels'],reference['order'],digits,args,shell_cache)
+    if action_probe is not None:
+        return assembled
+    inner,link,_ = assembled
     result = fixed_charge_reference(link,reference)
     return (*result,(inner,next(iter(shell_cache.values()))[-1])) if return_faces else result
 

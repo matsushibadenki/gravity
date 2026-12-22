@@ -380,12 +380,19 @@ def junction_smearings(collar_panels, subdivisions, *, families=('lapse','shift'
     return evaluate
 
 
+def spatial_bilinear_factors(h,b,c,d,rc,rd):
+    """Factors in the original ADM spatial form before radial weighting."""
+    difference = rc-h
+    return ((difference,rd,h,b,d),
+            (difference/2+6*b,-3*rd+12*(b-d),2*(c+3*d),6*b,-6*d))
+
+
 def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes, weights, chart_cutoff,
                   compare_master=False, compact_lapse=False, compare_boundary=False,
                   boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
                   shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None,
                   shared_junction_rule=False, junction_subdivisions=0, shared_junction_subdivisions=0,
-                  local_tests=None, trace_collar=False):
+                  local_tests=None, trace_collar=False, action_probe=None, sampled_action=False):
     inner = edges[0] == 0
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
@@ -448,6 +455,25 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     cuts = face_radial_breakpoints(metric_edges,packet_edges,junction_node=junction_node,
                                    shared_subdivisions=shared_junction_subdivisions,
                                    boundary_panels=boundary_panels,smooth_initial=smooth_initial)
+
+    def smearing_tensors(s, include_lapse):
+        f, df, ddf, u, du, v, dv = (np.array(list(row), dtype=object) for row in tests(s))
+        lapse = lapse_tensor(s, f, df, ddf) if include_lapse else None
+        shift = shift_columns(s, u, du, v, dv)[:4]
+        if inner:
+            smooth = analytic_jets(s) if smooth_jets else None
+            shift = np.c_[shift,shift_columns(s,*shift_jets(s,smooth))[:4]]
+        if local_tests is not None:
+            local_lapse,local_shift = local_tests(s)
+            if include_lapse:
+                lapse = np.c_[lapse,lapse_tensor(s,*local_lapse)]
+            missing = shift_count-local_tests.shift_count-shift.shape[1]
+            shift = np.c_[shift,np.zeros((4,missing),dtype=object),shift_columns(s,*local_shift)[:4]]
+        return lapse,shift
+
+    if sampled_action:
+        return action_probe(inner,lambda s:smearing_tensors(s,False)[1],cuts)
+
     quadrature = radial_rule(cuts, nodes, weights)
     radius = np.array([r for r, _ in quadrature], dtype=object)
     radial_weight = np.array([w for _, w in quadrature], dtype=object)
@@ -459,22 +485,42 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     weighted = matrix(raw_sample[:4].reshape(-1,size)*roots[:,None])
     gram = product(weighted.T, weighted)
     chart, enriched, discard, retain = tensor_chart(weighted, gram, base_count, chart_cutoff)
-    sample = np.array(product(matrix(raw_sample.reshape(-1,size)),chart).tolist(),dtype=object)
-    sample = sample.reshape(6,len(radius),chart.cols)
+    sampled_components = 4 if action_probe is not None else 6
+    sample = np.array(product(matrix(raw_sample[:sampled_components].reshape(-1,size)),chart).tolist(),
+                      dtype=object).reshape(sampled_components,len(radius),chart.cols)
     normalized = matrix(sample[:4].reshape(-1,chart.cols)*roots[:,None])
-    normalized_gram = product(normalized.T,normalized)
-    print(f"{'inner' if inner else 'outer'} tensor enrichment={enriched}, "
-          f"discarded bound={mp.nstr(discard,8)}, retained bound={mp.nstr(retain,8)}, "
-          f"Gram defect={mp.nstr(mp.norm(normalized_gram-mp.eye(chart.cols)),8)}", flush=True)
+    if action_probe is None:
+        normalized_gram = product(normalized.T,normalized)
+        print(f"{'inner' if inner else 'outer'} tensor enrichment={enriched}, "
+              f"discarded bound={mp.nstr(discard,8)}, retained bound={mp.nstr(retain,8)}, "
+              f"Gram defect={mp.nstr(mp.norm(normalized_gram-mp.eye(chart.cols)),8)}", flush=True)
+    else:
+        del raw_sample,weighted,gram
 
+    lapse_samples, shift_samples = [], []
+    for r in radius:
+        lapse,shift = smearing_tensors(r*r,action_probe is None)
+        if action_probe is None:
+            lapse_samples.append(lapse)
+        shift_samples.append(shift)
+    load = matrix((sample[:4]*weight[:,:,None]).reshape(-1,chart.cols).T)
+    shift_tensor_samples = matrix(np.stack(shift_samples,axis=1).reshape(4*len(radius),-1))
+    shift = mp.zeros(chart.cols, shift_count)
+    shift[:, :shift_samples[0].shape[1]] = product(load,shift_tensor_samples)
+    if action_probe is not None:
+        del sample,load,shift_tensor_samples,shift_samples
+        return action_probe(inner, raw, chart, cuts, shift, normalized)
+
+    lapse_tensor_samples = matrix(np.stack(lapse_samples,axis=1).reshape(4*len(radius),-1))
+    lapse = product(load,lapse_tensor_samples).T
     h,b,c,d,rc,rd = sample
     trace = h+2*c
     trace_gram = product(matrix(trace.T), matrix(weight[0,:,None]*trace))
     velocity_form = (normalized_gram-trace_gram)/32
-    difference = rc-h
     mu = mp.mpf('.8')/16*radial_weight[:, None]
-    spatial_left = (difference,rd,h,b,d)
-    spatial_right = (mu*(difference/2+6*b),mu*(-3*rd+12*(b-d)),2*mu*(c+3*d),6*mu*b,-6*mu*d)
+    spatial_left,spatial_factors = spatial_bilinear_factors(h,b,c,d,rc,rd)
+    # Preserve the original parenthesization in the native preservation chart.
+    spatial_right = (mu*spatial_factors[0],mu*spatial_factors[1],2*mu*(c+3*d),6*mu*b,-6*mu*d)
     form = product(matrix(np.concatenate(spatial_left,axis=0).T),matrix(np.concatenate(spatial_right,axis=0)))
     spatial = -form-form.T
     collar_forms = None
@@ -488,29 +534,6 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         collar_mass = (product(collar_tensor.T,collar_load)
                        -product(matrix(collar_trace.T),matrix(weight[0,inside,None]*collar_trace)))/32
         collar_forms = collar_mass,-collar_form-collar_form.T
-    lapse_samples, shift_samples = [], []
-    for r in radius:
-        s = r*r
-        f, df, ddf, u, du, v, dv = (np.array(list(row), dtype=object) for row in tests(s))
-        lapse = lapse_tensor(s, f, df, ddf)
-        shift = shift_columns(s, u, du, v, dv)[:4]
-        if inner:
-            smooth = analytic_jets(s) if smooth_jets else None
-            shift = np.c_[shift,shift_columns(s,*shift_jets(s,smooth))[:4]]
-        if local_tests is not None:
-            local_lapse,local_shift = local_tests(s)
-            lapse = np.c_[lapse,lapse_tensor(s,*local_lapse)]
-            # The common shift coordinates retain their order on both faces.
-            missing = shift_count-local_tests.shift_count-shift.shape[1]
-            shift = np.c_[shift,np.zeros((4,missing),dtype=object),shift_columns(s,*local_shift)[:4]]
-        lapse_samples.append(lapse)
-        shift_samples.append(shift)
-    load = matrix((sample[:4]*weight[:,:,None]).reshape(-1,chart.cols).T)
-    lapse_tensor_samples = matrix(np.stack(lapse_samples,axis=1).reshape(4*len(radius),-1))
-    shift_tensor_samples = matrix(np.stack(shift_samples,axis=1).reshape(4*len(radius),-1))
-    lapse = product(load,lapse_tensor_samples).T
-    shift = mp.zeros(chart.cols, shift_count)
-    shift[:, :shift_samples[0].shape[1]] = product(load,shift_tensor_samples)
     if inner:
         proper = shift[:, tests.shift_count:]
         print(f"proper shift Ward lapse/spatial={mp.nstr(mp.norm(product(lapse,proper)),8)}/"
@@ -2015,8 +2038,10 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
     shared_subdivisions = getattr(args,'shared_junction_subdivisions',0)
     coupled = getattr(args,'match_junction_multipliers',False)
     trace_collar = getattr(args,'trace_collar',False)
+    action_probe = getattr(args,'action_probe',None)
+    sampled_action = getattr(args,'sampled_action',False)
     key = (order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,
-           junction_flux_trial,shared_rule,subdivisions,shared_subdivisions,coupled,trace_collar)
+           junction_flux_trial,shared_rule,subdivisions,shared_subdivisions,coupled,trace_collar,action_probe,sampled_action)
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
@@ -2035,7 +2060,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                               boundary_panels=boundary_panels,junction_flux_trial=junction_flux_trial,
                               shared_junction_rule=shared_rule,junction_subdivisions=subdivisions,
                               shared_junction_subdivisions=shared_subdivisions,local_tests=local_tests,
-                              trace_collar=trace_collar)
+                              trace_collar=trace_collar,action_probe=action_probe,sampled_action=sampled_action)
         shell_cache[key] = nodes, weights, tests, shift_count, local_tests, shell
     nodes,weights,tests,shift_count,local_tests,outer = shell_cache[key]
     anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
@@ -2046,7 +2071,10 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                           args.compare_boundary,boundary_panels,getattr(args,'smooth_initial',False),
                           exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts,
                           analytic_momentum_lifts,junction_flux_trial,shared_rule,subdivisions,
-                          shared_subdivisions,local_tests,trace_collar=trace_collar)
+                          shared_subdivisions,local_tests,trace_collar=trace_collar,
+                          action_probe=action_probe,sampled_action=sampled_action)
+    if action_probe is not None:
+        return inner,outer
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None
     if args.compare_boundary and not getattr(args,'skip_boundary_baseline',False):

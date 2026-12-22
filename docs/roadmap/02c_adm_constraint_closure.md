@@ -2032,7 +2032,59 @@ The average and inner gauges at order 24 and the average gauge at order 32 agree
 
 Run `python3 -B experiments/einstein_stage_fifteen_comparison.py` for the archived cases. An optional path accepts a fresh two-grid transport checkpoint.
 
-🟠 [Next] Recompute the collar and complement contributions from the original action on a shared integration rule. Measure their signed errors together under independent quadrature, precision and trial-space changes. Compare the induced correction with the directly replayed change at fixed rows before allowing the projected operator to vary. Require agreement in both gauges and convergence of the paired physical profiles before concluding that cancellation survives refinement.
+The following calculation evaluates the original action on one rule for both grids and tracks the signed cancellation through the affine solve. [Regional action analysis](#regional-adm-action-on-a-common-quadrature)
+
+##### Regional ADM action on a common quadrature
+
+At fixed proper half-width $1/8$ and the six reference charges, prepare the same stage-fourteen state for both frame gauges on each of the 96- and 128-panel grids. Each grid contains a baseline trial space and a space with matched metric, lapse and shift refinement. For each stage-fifteen row, let $a=L C_{\mathrm{inh}}F^{-1}$ be the native covector of the preceding preservation equations, with $F$ the gauge pushforward. Let $z$ be the native state after projection onto the inherited affine surface. The signed drive contribution from a Hessian term $H_i$ is $-a J H_i z$, where $J$ is the canonical Poisson matrix. The remaining null-velocity term follows from the original seam constraint. Compare the sum with the archived affine drive at each quadrature order.
+
+Evaluate the tensor amplitudes and radial jets on the union of the two meshes with the same Gauss–Legendre rule on each panel. Keep the native chart, lapse map, kinetic inverse on its range and shift coefficients fixed as the quadrature order changes. The spatial and kinetic terms split by integration domain. The shift square includes a term with the global momentum-to-shift response. Use half of each mixed bilinear term in the associated region so that the regional shift Hessians sum to the original symmetric Hessian. Evaluate the oriented embedding terms on the two sides of the joint and retain the explicit seam null velocity as a separate term.
+
+For the grid comparison, let $Q_n$ carry the two signed original row drives to the even-packet affine correction in the common physical collar norm. If $d_n=\sum_i d_{n,i}$, then
+$$
+  Q_{128}d_{128}-Q_{96}d_{96}
+  =\sum_i \bar Q\,(d_{128,i}-d_{96,i})+(Q_{128}-Q_{96})\,\bar d .
+$$
+Use the same $Q_n$ within a fixed-grid quadrature sweep. Measure cancellation by the cosine of the regional change vectors and measure their signed effect by projecting on the observed update. Each refinement supplies deterministic changes in the terms. Pairing restoration remains a separately evaluated correction.
+
+The common rules use 24, 28 and 32 points per panel at 52 decimal digits. For the two-grid comparison, reconstruct values and the two spatial jets within each native panel from the stored order-28 Gauss samples. Recompute the shift projection using the original shift tests. Evaluate the same action directly from the spline jets on 96 panels as a separate control. The archived native momentum calculation gives a second check on both grids. Its 144 kinetic terms agree within $4.95\times10^{-20}$ using the archived precision. [Regional ADM checkpoint](../../experiments/checkpoints/adm-stage-fifteen-regional-action.json)
+
+| Original even-packet row | Change in collar drive | Change in exterior drive | Change in total drive |
+|---|---:|---:|---:|
+| Baseline | $-1.55000933\times10^{-5}$ | $+1.52393494\times10^{-5}$ | $-2.60743950\times10^{-7}$ |
+| Matched | $-3.23266572\times10^{-6}$ | $+3.23266609\times10^{-6}$ | $+3.74410084\times10^{-13}$ |
+
+The entries use the original row orientations aligned on the collar. The kinetic terms account for the displayed changes. The matched row retains $5.79\times10^{-8}$ of the sum of the magnitudes of the opposing changes. The corresponding fraction for the baseline row is $8.48\times10^{-3}$. After projection into the common collar, the collar and complementary change vectors have norm about 14.50 each, cosine $-0.999999999999865$, and a surviving fraction of $2.94\times10^{-7}$. The joint and seam changes contribute norms below $4.49\times10^{-36}$ and $1.49\times10^{-44}$, respectively, in the sampled momentum profile.
+
+The two gauges agree term by term within $1.22\times10^{-46}$. The regional sum reproduces the archived drives within $3.24\times10^{-50}$ with the sampled reconstruction. The direct 96-panel integrations agree with the sample reconstruction within $3.28\times10^{-46}$ for each regional term. On that direct control, changing the quadrature alters the even-packet collar update by at most $4.36\times10^{-44}$. The resolved finite grid changes remain stable across all three quadrature orders. The common-node calculation holds the underlying discrete constraints and state fixed during the quadrature sweep.
+
+At fixed original-row coordinates, the change in drive contributes 292.55% along the observed affine update difference. The change in the response operator contributes −192.55%. Their vector sum reproduces the measured $1.81236\times10^{-6}$ affine difference in the collar within $3.67\times10^{-44}$ in both gauges. This split places the left singular basis change in the operator because the drive uses the original preservation rows. The previous calculation used the modal drive. Adding the separately evaluated pairing update gives the archived full collar difference $1.81291\times10^{-6}$. The pairing term supplies 0.0356% along the full difference.
+
+To rebuild the local replay files, use the same stage-fifteen profile entry point with action checkpoint export. Then run the regional quadrature for each grid and trial space. The local checkpoint files contain native matrices and require several gigabytes of storage.
+
+```bash
+python3 -B experiments/einstein_stage_fifteen_profiles.py \
+  --panels 96 128 --orders 24 32 --transport-collar \
+  --action-checkpoints action-inputs --output transport.json
+mkdir -p action-integrals action-direct
+for panels in 96 128
+do
+  for variant in baseline paired4
+  do
+    python3 -B experiments/einstein_stage_fifteen_action_replay.py \
+      action-inputs "$panels" "$variant" --from-native-samples --orders 24 28 32 \
+      --output "action-integrals/$panels-$variant.json"
+  done
+done
+for variant in baseline paired4
+do
+  python3 -B experiments/einstein_stage_fifteen_action_replay.py \
+    action-inputs 96 "$variant" --orders 24 28 32 \
+    --output "action-direct/96-$variant.json"
+done
+python3 -B experiments/einstein_stage_fifteen_action_compare.py \
+  action-integrals action-inputs --direct-control action-direct --include-integrals
+```
 
 ### Relational tests for conformal structure and physical scale
 

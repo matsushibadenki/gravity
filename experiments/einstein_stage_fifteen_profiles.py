@@ -1,6 +1,7 @@
 """Compare the stage-fifteen momentum profiles at fixed charges and collar width."""
 
 import argparse
+from dataclasses import replace
 from itertools import combinations
 import json
 from pathlib import Path
@@ -19,6 +20,7 @@ from einstein_junction_radial_norm import (
     COMPARISON_PANELS, momentum_update_profiles, radial_profile_difference, regional_norms,
 )
 from einstein_stage_fifteen_transport import compare_collar_grids, sample_collar_modes
+from einstein_stage_fifteen_action_replay import save_local_checkpoint
 
 
 def evaluate_stage_fifteen(charts, prepared, reference, cutoff, orders, *, trace=True):
@@ -101,7 +103,7 @@ def summarize_profiles(samples):
     return result
 
 
-def evaluate_resolution(links,reference,orders,cutoff,*,coarse_input=None,transport=None):
+def evaluate_resolution(links,reference,orders,cutoff,*,coarse_input=None,transport=None,action_checkpoints=None):
     """Prepare one shared stage-fourteen state for the two gauge replays."""
     primary = mp.mpf(reference['cutoffs']['primary'])
     embed,normals,geometry = embed_junction(*links,primary)
@@ -141,6 +143,14 @@ def evaluate_resolution(links,reference,orders,cutoff,*,coarse_input=None,transp
         samples.update({(gauge,*key):value for key,value in sampled.items()})
         if transport is not None:
             transport[gauge] = sample_collar_modes(charts,prepared,reference,cutoff,sampled)
+        if action_checkpoints is not None:
+            n = reference['panels']
+            if gauge=='average':
+                save_local_checkpoint(action_checkpoints/f'refinement15-{n}-paired4-stage14.pkl',prepared)
+            for variant,(frame,history) in zip(('baseline','paired4'),charts):
+                save_local_checkpoint(action_checkpoints/f'refinement15-{n}-{variant}-{gauge}-through15.pkl',
+                                      (replace(frame,link=None),history))
+            save_local_checkpoint(action_checkpoints/f'transport15-{n}-{gauge}.pkl',transport[gauge])
     return report,samples,prepared
 
 
@@ -165,6 +175,8 @@ def main():
                         help='Refine only the lapse and shift trial functions on the finest verified radial grid')
     parser.add_argument('--transport-collar',action='store_true',
                         help='Separate the stage-fifteen drive and response on two fixed-collar grids')
+    parser.add_argument('--action-checkpoints',type=Path,
+                        help='Export trusted local inputs for the original-action replay')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     if min(args.orders) < 1 or min(args.panels) < 1:
@@ -174,6 +186,10 @@ def main():
         parser.error('The collar refinement must be a multiple of four greater than four')
     if args.transport_collar and len(set(args.panels)) != 2:
         parser.error('Collar transport requires two distinct exterior panel counts')
+    if args.action_checkpoints is not None:
+        if not args.transport_collar or 24 not in args.orders:
+            parser.error('Action checkpoints require collar transport and comparison order 24')
+        args.action_checkpoints.mkdir(parents=True,exist_ok=True)
     reference = json.loads(REFERENCE.read_text())
     if reference['collar_half_width'] != str(profile.adm.HALF_WIDTH):
         raise ValueError('The charge reference and ADM collar must use the same proper half-width')
@@ -202,7 +218,12 @@ def main():
                       for pieces in (0,4)]
             links = tuple(model[0] for model in models)
             transport = {} if args.transport_collar else None
-            grid,sampled,prepared = evaluate_resolution(links,reference,args.orders,cutoff,transport=transport)
+            if args.action_checkpoints is not None:
+                for variant,model in zip(('baseline','paired4'),models):
+                    save_local_checkpoint(args.action_checkpoints/f'refinement15-{panels}-{variant}-link.pkl',
+                                          model[:2])
+            grid,sampled,prepared = evaluate_resolution(links,reference,args.orders,cutoff,transport=transport,
+                                                      action_checkpoints=args.action_checkpoints)
             grid.update(grid.pop('gauges'))
             data['panels'][str(panels)] = grid
             samples.update({(panels,*key):value for key,value in sampled.items()})
