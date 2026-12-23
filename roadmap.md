@@ -72,6 +72,7 @@ The clock and rod chain tests reference dependence separately. Its finite Rényi
 | Microscopic pass criteria | [Entropy-response filter and joint response](docs/roadmap/05_joint_response.md#entropy-response-filter) |
 | Relational observables, causal geometry and spinors | [Relational position and emergent geometry](docs/roadmap/07_relational_position.md) |
 | Review decisions and research output | [Research and reproducibility priorities](docs/roadmap/06_review_priorities.md) · [Area-response manuscript draft](docs/area_response_filter_draft.md) |
+| Setup, contribution, and detailed results | [Quickstart](docs/quickstart.md) · [Contribution guide](CONTRIBUTING.md) · [Technical record](docs/technical_readme.md) |
 
 ## Status
 
@@ -79,6 +80,13 @@ The clock and rod chain tests reference dependence separately. Its finite Rényi
 - 🟠 [Next] high-priority unfinished work
 - 🔴 [Later] planned, but not the closest next step
 - ⭕️ [Pending] On hold when the development environment cannot run the test.
+
+## Repository and reproduction
+
+- 🟢 [Done] Introduce a short project homepage, retain the detailed research records, and document the Python 3.10 environment used by CI. The first benchmark runs with the standard library and can generate the small-ball figure. [Quickstart](docs/quickstart.md)
+- 🟢 [Done] Exclude generated Python files from version control and keep runtime dependency pins shared by local experiments and CI. Document the evidence expected for new numerical results. [Contribution guide](CONTRIBUTING.md)
+- 🔴 [Later] Expand the demonstration when another benchmark has a short, independently validated reproduction, or when interactive parameter changes answer a specific research question.
+- ⭕️ [Pending] An open-source license awaits the repository owner's choice.
 
 ## Deferred and blocked studies
 
