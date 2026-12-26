@@ -2293,6 +2293,55 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_tangent.py 
   --output /path/to/shape-controlled/tangent-overlap.json
 ```
 
+### ADM ancestry of the exterior rotation
+
+Keep the proper half-width, all initial face charges and the tracked frozen phase fixed. Let \(u_j,w_j\) be the paired fine and coarse principal directions in the common phase space and let \(\sigma_j\) be their overlap singular values. Write \(N_c,N_f\) for the complementary projectors of the embedded native tangents. Each direction satisfies
+
+\[
+ u_j-w_j = \frac{N_c u_j-N_f w_j}{1+\sigma_j}.
+\]
+
+Form the two witnesses by contracting this expression with the response weights of the fixed fine covector. On each mesh, resolve the rejected witness into the raw tensor trial-space loss, the original lapse restrictions and the remaining native lock. Within the native lock, use the archived shift equations, seam and charge equations, endpoint rows, and each derivative stage of the ADM preservation chain. Resolve the groups in forward and reverse order to expose overlap between their spans. Keep the residual of the prepared lock distinct so that shared rows and preparation conditions receive no automatic attribution to a single ADM equation.
+
+Measure each contribution by its signed projection along the observed rotation of the angular trace on \(1/4\le r\le1/2\). Use the same physical sample weights and two radial quadratures as the preceding comparison. This budget is distinct from the decomposition of the full fixed-row gap into rotation and reweighting.
+
+Two principal pairs with overlap cosines \(0.2173751\) and \(0.2349846\) supply 85.532% and 13.868% of the angular-trace rotation along its net direction. Their combined signed contribution is 99.400%. The rotation norm is \(3.83400\times10^{-6}\). Both gauges and quadrature orders give the same leading budget.
+
+| Source of the angular-trace rotation | Signed share |
+| --- | ---: |
+| Raw tensor component outside the native trial space | 53.665% |
+| Compact lapse normal after the ordinary lapse restriction | 46.985% |
+| Other prepared locks | −0.650% |
+
+The ordinary lapse, shifts, endpoints, seam primary and preservation rows contribute at most \(1.79\times10^{-7}\) of the signed budget when their terms are grouped. The largest change between the two traversal orders is in the small residual assigned to the prepared lock. The compact tests in the original ADM assembly are the integrated Hessians of the scalar smearing \((\Psi'+3\Psi/r)/32\). The assembly uses splines on the compact packet mesh and appends the smooth and even analytic Hessians. Reprojecting on these original rows assigns a signed share of \(0.46985311\) to the spline quotient and \(-2.86\times10^{-7}\) to the analytic quotient. The two gauges agree on this split. The unresolved lapse contribution is \(3.56\times10^{-17}\) in the band norm.
+
+A controlled discretization change uses a common positive-definite norm in the paired tangent coordinates. Use either the principal-angle penalty or the squared operator of the angular-trace difference between the two paired samplers. The trial metric is \(I+\lambda R\), where \(R\) is the normalized penalty. On each mesh independently, solve for the minimum-norm correction with the same matched ADM drive as before. The constraints, frozen state and rank of the trial space remain fixed. Compare the angular trace on independent radial quadratures and check the gap in the full canonical comparison norm. Select a setting only when that gap does not increase and the canonical phase change fits inside the original mesh discrepancy on both meshes. Recheck the selected correction against the original endpoint, primary and preservation rows in working precision.
+
+Scan \(\lambda=0.01,0.1,1,10,100,1000\) for both norms. The angular-trace norm at \(\lambda=100\) gives the smallest band gap among the scanned settings that pass both phase checks. The coarse and fine phase changes relative to their original corrections are 2.091% and 0.403%. Both are within the 2.104% baseline difference in the common canonical norm.
+
+| Quantity on the frozen phase | Original norm | Angular-trace norm with \(\lambda=100\) |
+| --- | ---: | ---: |
+| Angular-trace gap on \(1/4\le r\le1/2\) | \(2.84429\times10^{-6}\) | \(2.00970\times10^{-7}\) |
+| Full canonical phase gap | \(3.38838\times10^{-6}\) | \(9.68605\times10^{-7}\) |
+
+The angle-only norm at \(\lambda=10\) gives the smaller full phase gap among these two settings. The selection prioritizes the source of the observed angular-trace discrepancy. This is a finite-mesh correction norm for comparing the same two admissible spaces.
+
+After the 52-digit projection and rescaling, both gauges reproduce the two gaps. Changes in the two stage-fifteen rows are bounded by \(4.95\times10^{-52}\). The largest normalized action on the original inherited rows is \(2.03\times10^{-44}\) across both charts and meshes. The original primary and endpoint row actions are below \(4.77\times10^{-52}\) and \(1.41\times10^{-70}\), respectively. The next test changes the compact Hessian trial image and lapse tests independently while using the original norm as the control.
+
+The [rotation trace](../../experiments/einstein_stage_fifteen_rotation.py) writes a local matrix cache. The [norm comparison](../../experiments/einstein_stage_fifteen_rotation_control.py) uses that cache and the same two native ADM archives. Pass the archive and working directories to repeat the 52-digit certification. The [numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-rotation-control.json) contains the row budgets, lapse split, scanned norms and original ADM row checks.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_rotation.py \
+  --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --output /path/to/rotation.json --cache /path/to/rotation.npz
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_rotation_control.py \
+  --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --cache /path/to/rotation.npz --output /path/to/rotation-control.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_rotation.py \
+  --confirm-lapse --archive /path/to/adm-archive \
+  --cache /path/to/rotation.npz --output /path/to/rotation-lapse.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

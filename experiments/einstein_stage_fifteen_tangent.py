@@ -36,18 +36,24 @@ def sampled_face_overlap(coarse, fine, cuts_c, cuts_f, order):
     return new.T @ interpolated.reshape(-1,coarse.cols)
 
 
-def phase_overlap(coarse, fine, reference):
-    """Cross Gram matrix of the native charts, including identical auxiliary slots."""
-    samplers_c,lift_c,*_ = coarse.comparison_geometry
-    samplers_f,lift_f,*_ = fine.comparison_geometry
+def tensor_overlap(coarse, fine, reference):
+    """Cross Gram matrix before imposing the native lapse restrictions."""
+    samplers_c = coarse.comparison_geometry[0]
+    samplers_f = fine.comparison_geometry[0]
     order = reference['order']
     boundary = reference['boundary_panels']
     faces = []
     for i,(a,b) in enumerate(zip(samplers_c,samplers_f)):
         cuts_c,cuts_f = (radial_cuts(n,boundary,i == 0) for n in MESHES)
         faces.append(sampled_face_overlap(a,b,cuts_c,cuts_f,order))
-    tensor = block_diag(faces[0],np.eye(1),faces[1],np.eye(1))
-    basis = adm.as_double(lift_f).T @ tensor @ adm.as_double(lift_c)
+    return block_diag(faces[0],np.eye(1),faces[1],np.eye(1))
+
+
+def phase_overlap(coarse, fine, reference):
+    """Cross Gram matrix of the native charts, including identical auxiliary slots."""
+    lift_c = adm.as_double(coarse.comparison_geometry[1])
+    lift_f = adm.as_double(fine.comparison_geometry[1])
+    basis = lift_f.T @ tensor_overlap(coarse,fine,reference) @ lift_c
     tails = [link.identity.rows-edges_of_phase(link)[2] for link in (coarse,fine)]
     if tails[0] != tails[1]:
         raise ValueError('Expected common explicit shift slots on the two meshes')
