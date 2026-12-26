@@ -1,0 +1,266 @@
+{
+  "working_digits": 52,
+  "assembly_cutoff": "1.0e-18",
+  "half_width": "1/8",
+  "action_order": 28,
+  "meshes": [
+    64,
+    128
+  ],
+  "overlap_check": "5.870561737999335e-16",
+  "frozen_phase_error": "9.172592203113401e-20",
+  "gauges": {
+    "average": {
+      "overlap": {
+        "coarse_dimension": 443,
+        "fine_dimension": 443,
+        "ranks": {
+          "1e-09": 443,
+          "1e-08": 443,
+          "1e-07": 443
+        },
+        "smallest_retained": 0.21737505740890298,
+        "largest_discarded": null,
+        "largest": 1.0000000000000029,
+        "maximum_angle_deg": 77.44509588859057
+      },
+      "relative_projection_bound": "1.231188122686941e-14",
+      "inherited_adjoint_defect": "2.970008957761819e-21",
+      "locked_residual": "2.82767251499052e-50",
+      "quadratures": {
+        "24": {
+          "budgets": {
+            "all_momentum": {
+              "norm": "3.504985749469148e-6",
+              "closure": "8.386334231630177e-52",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "8.162651569857756e-14",
+                  "signed_share": "-9.672666561602653e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.257395776192432",
+                  "signed_share": "0.8651901634787737"
+                },
+                "reweighting": {
+                  "norm_ratio": "0.9223143775465183",
+                  "signed_share": "0.1348098365212244"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "5.904384805985538e-14",
+                  "signed_share": "1.994981802018491e-15"
+                }
+              }
+            },
+            "angular_trace_inner_band": {
+              "norm": "2.946670118580365e-6",
+              "closure": "2.233485177361444e-53",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "2.002413094858837e-15",
+                  "signed_share": "-3.589751628081999e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.301130803653272",
+                  "signed_share": "0.8405314528215915"
+                },
+                "reweighting": {
+                  "norm_ratio": "1.00592169803232",
+                  "signed_share": "0.1594685471784063"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "2.582978758665894e-15",
+                  "signed_share": "2.213230155873437e-15"
+                }
+              }
+            }
+          },
+          "relative_gap": "0.02176789833665302",
+          "original_gap": "3.38837792331709e-6",
+          "angular_trace_fraction": "0.7067902094836638"
+        },
+        "32": {
+          "budgets": {
+            "all_momentum": {
+              "norm": "3.504985749469148e-6",
+              "closure": "8.094549369520376e-52",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "8.162651569857756e-14",
+                  "signed_share": "-9.672666561602653e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.257395776192432",
+                  "signed_share": "0.8651901634787737"
+                },
+                "reweighting": {
+                  "norm_ratio": "0.9223143775465183",
+                  "signed_share": "0.1348098365212244"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "5.904384805985538e-14",
+                  "signed_share": "1.994981802018491e-15"
+                }
+              }
+            },
+            "angular_trace_inner_band": {
+              "norm": "2.946670118580365e-6",
+              "closure": "2.074393926796455e-53",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "2.002413094858837e-15",
+                  "signed_share": "-3.589751628081999e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.301130803653272",
+                  "signed_share": "0.8405314528215915"
+                },
+                "reweighting": {
+                  "norm_ratio": "1.00592169803232",
+                  "signed_share": "0.1594685471784063"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "2.582978758665894e-15",
+                  "signed_share": "2.213230155873437e-15"
+                }
+              }
+            }
+          },
+          "relative_gap": "0.02176789833665302",
+          "original_gap": "3.38837792331709e-6",
+          "angular_trace_fraction": "0.7067902094836638"
+        }
+      }
+    },
+    "inner": {
+      "overlap": {
+        "coarse_dimension": 443,
+        "fine_dimension": 443,
+        "ranks": {
+          "1e-09": 443,
+          "1e-08": 443,
+          "1e-07": 443
+        },
+        "smallest_retained": 0.21737505740890298,
+        "largest_discarded": null,
+        "largest": 1.0000000000000029,
+        "maximum_angle_deg": 77.44509588859057
+      },
+      "relative_projection_bound": "1.231188122686941e-14",
+      "inherited_adjoint_defect": "2.970008957761819e-21",
+      "locked_residual": "2.356803116706701e-50",
+      "quadratures": {
+        "24": {
+          "budgets": {
+            "all_momentum": {
+              "norm": "3.504985749469148e-6",
+              "closure": "7.766188799547093e-52",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "8.162651569857756e-14",
+                  "signed_share": "-9.672666561602653e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.257395776192432",
+                  "signed_share": "0.8651901634787737"
+                },
+                "reweighting": {
+                  "norm_ratio": "0.9223143775465183",
+                  "signed_share": "0.1348098365212244"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "5.904384805985538e-14",
+                  "signed_share": "1.994981802018491e-15"
+                }
+              }
+            },
+            "angular_trace_inner_band": {
+              "norm": "2.946670118580365e-6",
+              "closure": "2.080451844303917e-53",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "2.002413094858837e-15",
+                  "signed_share": "-3.589751628081999e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.301130803653272",
+                  "signed_share": "0.8405314528215915"
+                },
+                "reweighting": {
+                  "norm_ratio": "1.00592169803232",
+                  "signed_share": "0.1594685471784063"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "2.582978758665894e-15",
+                  "signed_share": "2.213230155873437e-15"
+                }
+              }
+            }
+          },
+          "relative_gap": "0.02176789833665302",
+          "original_gap": "3.38837792331709e-6",
+          "angular_trace_fraction": "0.7067902094836638"
+        },
+        "32": {
+          "budgets": {
+            "all_momentum": {
+              "norm": "3.504985749469148e-6",
+              "closure": "7.92608996798272e-52",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "8.162651569857756e-14",
+                  "signed_share": "-9.672666561602653e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.257395776192432",
+                  "signed_share": "0.8651901634787737"
+                },
+                "reweighting": {
+                  "norm_ratio": "0.9223143775465183",
+                  "signed_share": "0.1348098365212244"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "5.904384805985538e-14",
+                  "signed_share": "1.994981802018491e-15"
+                }
+              }
+            },
+            "angular_trace_inner_band": {
+              "norm": "2.946670118580365e-6",
+              "closure": "2.003167668888006e-53",
+              "terms": {
+                "new_fine": {
+                  "norm_ratio": "2.002413094858837e-15",
+                  "signed_share": "-3.589751628081999e-17"
+                },
+                "rotation": {
+                  "norm_ratio": "1.301130803653272",
+                  "signed_share": "0.8405314528215915"
+                },
+                "reweighting": {
+                  "norm_ratio": "1.00592169803232",
+                  "signed_share": "0.1594685471784063"
+                },
+                "lost_coarse": {
+                  "norm_ratio": "2.582978758665894e-15",
+                  "signed_share": "2.213230155873437e-15"
+                }
+              }
+            }
+          },
+          "relative_gap": "0.02176789833665302",
+          "original_gap": "3.38837792331709e-6",
+          "angular_trace_fraction": "0.7067902094836638"
+        }
+      }
+    }
+  },
+  "gauge_difference_order24": [
+    "1.180710080419788e-46",
+    "3.897088358468458e-47",
+    "1.151843972778906e-48",
+    "8.448909856402995e-49",
+    "1.145168425768019e-46",
+    "1.0052202988607e-46"
+  ]
+}

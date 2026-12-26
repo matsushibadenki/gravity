@@ -8,6 +8,17 @@ QIEG studies whether entropy and spacetime geometry emerge from the same quantum
 
 At low energies, a smooth Lorentzian metric, a local conformal vacuum, an orientation-independent area coefficient, and fixed-volume entanglement equilibrium give the linearized semiclassical Einstein equation. In natural units, the matching is $G_{\mathrm N}=1/(4\eta)$. Its covariant two-derivative completion is $G_{\mu\nu}+\Lambda g_{\mu\nu}=8\pi G_{\mathrm N}\langle T_{\mu\nu}\rangle$. The completion uses the additional assumption of a two-derivative metric effective theory. Microscopic equilibrium and the values of $\eta$ and $\Lambda$ remain open. [Jacobson, *Entanglement Equilibrium and the Einstein Equation*](https://arxiv.org/abs/1505.04753) · [Casini, Huerta, and Myers, spherical modular flow](https://arxiv.org/abs/1102.0440)
 
+## How the research components fit together
+
+| Component | What it establishes for the next calculation |
+| --- | --- |
+| Microscopic geometry and dynamics | The subsystem, state and generator define the candidate's distance and propagation measurements. Shared-state counterexamples test which claims require dynamics. [Theory foundations](01_theory_foundations.md) · [Relational position](07_relational_position.md) |
+| Physical region and entropy | Clock and rod controls test how the region and algebra are identified. Moving-ball and collar controls specify the geometric variation, matter response and regulator before comparing entropy with area. [Independent lattice controls](04_benchmarks_and_open_problems.md) · [Collar and entropy response](03_collar_and_entropy_response.md) |
+| Regional measure and constraints | The vacuum Einstein reference provides independent master-field dynamics. ADM constraint preservation tests whether the junction calculation reproduces those dynamics with the same boundary data. This benchmark supplies the method check for comparing cut and uncut measures. [Master variables](02_adm_and_master_variables.md) · [Constraint closure](02c_adm_constraint_closure.md) |
+| Joint microscopic test | One candidate must give the entropy response, static coupling and tensor propagation on the same physical input. The independently measured area coefficient is compared with the gravitational coupling in that candidate. [Joint response](05_joint_response.md) |
+
+The active ADM calculation starts with the [time-link assembly](../../experiments/einstein_compact_link_precision.py). The [profile calculation](../../experiments/einstein_stage_fifteen_profiles.py) exports the lifted equations and gauge frames. The [nested replay](../../experiments/einstein_stage_fifteen_nested.py) fixes one phase and maps it onto the valid radial charts. The [response replay](../../experiments/einstein_stage_fifteen_response.py) and [tangent comparison](../../experiments/einstein_stage_fifteen_tangent.py) use those same rows and that state to compare pairing and corrections across meshes. Changes to the tensor basis, the endpoint conditions or the state must be checked at the corresponding earlier step before interpreting a change in the response.
+
 ## Status
 
 - 🟢 [Done] Implemented in the current workspace

@@ -51,8 +51,8 @@ def simultaneous_pairing(link, state, target, locked, cutoff):
     raise ArithmeticError('The simultaneous pairing did not reach the working-precision target')
 
 
-def native_models(archive, work, mesh, state, reference, cutoff):
-    """Replay both gauges on the same prepared phase, then vary only the pairing solver."""
+def native_response_input(archive, work, mesh, state):
+    """Load the native baseline chart, frozen phase and matched constraint map."""
     path = archive/f'refinement15-{mesh}-paired4-stage14.pkl'
     if not path.exists():
         path = archive/f'stage15-origin-input-{mesh}-average.pkl'
@@ -62,28 +62,43 @@ def native_models(archive, work, mesh, state, reference, cutoff):
     del mapping
     link = phase_geometry(get_link(archive,mesh,'baseline'))
     link.identity = SimpleNamespace(rows=frozen.rows)
+    return link,frozen,matched_map,locked
+
+
+def native_response_rows(archive, work, mesh, gauge, reference, matched_map):
+    rows,targets = [],[]
+    for chart in CHARTS:
+        frame,(_,stage) = get_chain(archive,work,mesh,chart,gauge,reference)
+        row = stage.new if gauge == 'average' else mul(stage.new,frame.pull)
+        rows.append(row if chart == 'baseline' else mul(row,matched_map))
+        targets.append(stage.new_offsets)
+        del frame,stage
+    return adm.stack(*rows),adm.stack(*targets)
+
+
+def even_momentum_drive(equations, rhs, baseline, tangent):
+    """Normalize the matched row and factor its even-momentum response."""
+    row = equations[1:2,:].T
+    drive = (rhs[1:2,:]-mul(row.T,baseline))[0,3]
+    if not drive:
+        raise ArithmeticError('The even momentum drive vanished')
+    projected_norm = mp.norm(project_off(tangent,row))
+    row_norm = mp.norm(row)
+    return mp.sign(drive)*row/row_norm,abs(drive)*row_norm/projected_norm**2,projected_norm
+
+
+def native_models(archive, work, mesh, state, reference, cutoff):
+    """Replay both gauges on the same prepared phase, then vary only the pairing solver."""
+    link,frozen,matched_map,locked = native_response_input(archive,work,mesh,state)
     target = state_pairs(link,frozen)
     models = {}
     for gauge in GAUGES:
-        rows,targets = [],[]
-        for chart in CHARTS:
-            frame,(_,stage) = get_chain(archive,work,mesh,chart,gauge,reference)
-            row = stage.new if gauge == 'average' else mul(stage.new,frame.pull)
-            rows.append(row if chart == 'baseline' else mul(row,matched_map))
-            targets.append(stage.new_offsets)
-            del frame,stage
-        equations,rhs = adm.stack(*rows),adm.stack(*targets)
+        equations,rhs = native_response_rows(archive,work,mesh,gauge,reference,matched_map)
         both,baseline,affine = fit_native_preservation_rows(locked,frozen,equations,rhs,cutoff)
         sequential,_,_ = fits_at_fixed_pairing(link,affine.copy(),target,both,cutoff)
         simultaneous,history = simultaneous_pairing(link,affine,target,both,cutoff)
-        drive = (rhs[1:2,:]-mul(rows[1],baseline))[0,3]
-        if not drive:
-            raise ArithmeticError('The even momentum drive vanished')
-        row = rows[1].T
         tangent = both[:both.rows-1,:]
-        size = mp.norm(project_off(tangent,row))
-        direction = mp.sign(drive)*row/mp.norm(row)
-        scale = abs(drive)*mp.norm(row)/size**2
+        direction,scale,size = even_momentum_drive(equations,rhs,baseline,tangent)
         matched = affine-baseline
         expected = scale*project_off(tangent,direction)
         if mp.norm(expected-matched[:,3:4]) > mp.mpf('1e-40'):

@@ -2246,7 +2246,7 @@ The intersection contains 70.46% of the squared affine gap. The unit covectors o
 
 The phase change is measured from the affine update on each mesh. The gap divides the common profile difference by the finer profile norm. The simultaneous solve uses four rank-six steps in each gauge and lowers the total pairing correction by a factor close to four. Its effect on the mesh gap is 0.060 percentage points. Both restorations reach the same bulk pairing within \(3.41\times10^{-53}\), leave the locked rows fixed within \(2.90\times10^{-51}\), and satisfy the two new rows within \(5.68\times10^{-52}\). The profile plateau remains resolved on this mesh pair.
 
-Hold the matched preservation covector fixed for the next refinement. Compare the projection on the image of the 64-panel admissible tangent with the 128-panel native projection, then release directions according to their angular trace weight in the measured band. Test whether the missing response is explained by new admissible directions or by rotation of the inherited directions. Keep the endpoint and charge conditions in the comparison.
+The fixed-row comparison below measures the rotation of the inherited directions and the response along any newly admissible fine directions while keeping the endpoint and charge conditions fixed.
 
 The [response replay](../../experiments/einstein_stage_fifteen_response.py) uses the same locally prepared archives and the [shape-controlled phase](../../experiments/checkpoints/adm-stage-fifteen-nested-128-shape-state.json). Its [numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-exterior-response.json) stores both gauges and both quadratures.
 
@@ -2254,6 +2254,43 @@ The [response replay](../../experiments/einstein_stage_fifteen_response.py) uses
 OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_response.py \
   --archive /path/to/adm-archive --work /path/to/shape-controlled \
   --output /path/to/shape-controlled/exterior-response.json
+```
+
+### Inherited and new directions in the exterior tangent
+
+Hold the signed, normalized 128-panel matched covector \(v_f\) and its scalar response coefficient fixed. The scalar multiplies every term below. Use the same shape-controlled stage-fourteen phase, endpoint conditions and initial charges on both meshes. Let \(E_c,E_f\) lift native coordinates into the common tensor and auxiliary space, \(C=E_f^\mathsf{T}E_c\), and \(P_c,P_f\) be the native admissible projectors after the baseline preservation row has been imposed. The two fixed-row projections are \(c=P_c C^\mathsf{T}v_f\) and \(f=P_f v_f\).
+
+Factor the overlap \(P_f C P_c=U\Sigma V^\mathsf T\) on the native kernels. Use \(I=UU^\mathsf T\) on the resolved singular range and \(W=UV^\mathsf T\) for its polar alignment. The difference between the fine and coarse physical responses splits into
+
+\[
+ E_f f-E_c c =
+ E_f(f-If)
+ +\big[E_f Wc-E_c W^\mathsf T Wc\big]
+ + E_f(If-Wc)
+ - E_c(c-W^\mathsf T Wc).
+\]
+
+The terms are the new fine response, the rotation of the paired coarse directions, a change in their response weights, and the lost coarse response. This separates rotation from an amplitude change within the aligned range. Measure each term over the whole even momentum profile and over the angular trace \(c\) on \(1/4\le r\le1/2\).
+
+Use the binary64 spectrum to locate the overlap range and compare its rank at \(10^{-9}\), \(10^{-8}\) and \(10^{-7}\). Evaluate the inherited projection again with the working-precision transfer and the original locks. If \(x\) is its coarse preimage, compute \(i=P_f Cx\) and test \(P_c C^\mathsf{T}(f-i)\). Report that residual divided by the smallest retained overlap singular value and \(\|f\|\) as a relative projection error estimate. Check the radial budget closure and compare every term in both gauges. The test compares two finite-mesh tangents at a prescribed scalar coefficient.
+
+Both admissible spaces have dimension 443. The overlap has rank 443 at all three cutoffs in both gauges, with smallest singular value \(0.2173751\). Every fine direction therefore has a projected coarse counterpart on these meshes. The largest principal angle is \(77.45^\circ\). The working-precision projection estimate is \(1.24\times10^{-14}\) in relative norm, and the locked residual is below \(2.83\times10^{-50}\). The original mesh-dependent row gap reproduces \(3.38838\times10^{-6}\). The fixed-row gap is \(3.50499\times10^{-6}\), or 2.1768% of the fine response.
+
+| Sector of the fixed-row gap | Rotation share | Reweighting share | Rotation norm / gap | Reweighting norm / gap |
+| --- | ---: | ---: | ---: | ---: |
+| Entire even momentum profile | 86.519% | 13.481% | 1.2574 | 0.9223 |
+| Angular trace on \(1/4\le r\le1/2\) | 84.053% | 15.947% | 1.3011 | 1.0059 |
+
+The shares are projections along the measured difference. Both terms have substantial norms and partially cancel. The computed new-fine and lost-coarse contributions are below \(8.17\times10^{-14}\) and \(5.91\times10^{-14}\) of the full gap norm. The angular trace band contains 70.68% of the squared fixed-row gap. Both Gauss orders reproduce the table, and the largest absolute gauge difference across the measured profiles is \(1.19\times10^{-46}\). These measurements attribute the persistent response difference to a rotation and reweighting within the paired spaces.
+
+The next comparison should resolve the paired principal directions that carry the angular-trace response. Hold the tensor interpolation and fixed covector while tracing each active rotation through the lapse, shift, endpoint and stage-preservation rows. Compare those row groups in the same physical radial chart before changing the exterior resolution.
+
+The [tangent comparison](../../experiments/einstein_stage_fifteen_tangent.py) uses the same local archives and frozen phase as the preceding replay. The [numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-tangent-overlap.json) records both meshes, gauges and quadratures.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_tangent.py \
+  --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --output /path/to/shape-controlled/tangent-overlap.json
 ```
 
 ### Relational tests for conformal structure and physical scale
