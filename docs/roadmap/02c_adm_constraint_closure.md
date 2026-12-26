@@ -2437,9 +2437,24 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_origin.py \
 
 Keep the 128-panel face action, quadrature, proper half-width \(1/8\), reference boundary charges and archived four-column state. Write \(D\) for the row-normalized jump matrix on fine lapse tests that have been divided by their integrated tensor norms. The coefficients of the added test are \(D^\mathsf{T}(DD^\mathsf{T})^{-1}e_\star\), with \(e_\star\) selecting \(r=191/256\). Multiplication by \(D\) must give \(e_\star\). The integrated add-back has norm \(1.43859\) in the raw tensor chart. The unit-jump error is \(2.71\times10^{-53}\), and the ordinary-lapse, compact-lapse and spatial Ward residuals are \(1.15\times10^{-50}\), \(1.92\times10^{-48}\) and \(3.38\times10^{-47}\), respectively.
 
-An independent spline construction inserts \(191/256\) into the rational coarse knot set. It increases the spline dimension from 68 to 69 and gives an exactly zero fourth-derivative jump row at every other omitted knot. The row norm at the inserted knot is \(2.36680\times10^9\) in the unnormalized spline basis.
+An independent spline construction inserts \(191/256\) into the rational coarse knot set. It increases the spline dimension from 68 to 69 and gives an exactly zero fourth-derivative jump row at every other omitted knot. The row norm at the inserted knot is \(2.36680\times10^9\) in the unnormalized spline basis. These spline checks agree at 40, 52 and 64 working digits.
 
 Append the test to the 70 common lapse rows and rebuild the kinetic range, primary constraints and gauge frames from the same face action. Verify that the omitted quotient loses one direction and that the restored jump vanishes on the new lapse tangent. Use the same 64 labels in the signed trace so that the restored knot's contribution can be checked against zero. At stage nine orient each new parent by its overlap with the original parent in the common raw canonical coordinates. In addition to the omitted-normal, retained-tangent and native-velocity terms, report \(a_0(v_1-v_0)\) and \((a_1-a_0)v_1\), which separate the change in the determined velocity from the change in the normalized parent. Use each link's inherited affine surface to evaluate its velocity. Test preservation through stage fourteen on the unchanged frozen state and compare cumulative row norms with the existing tolerance.
+
+The restored test reduces the lapse tangent dimension from 834 to 833 and the omitted quotient rank from 64 to 63. The restored jump acts on the new tangent with norm \(1.24\times10^{-53}\). Kinetic nullity stays 24 and the raw primary rank stays 223. The six boundary charges transfer exactly, with maximum metric error \(8.59\times10^{-49}\) and pairing change \(1.27\times10^{-55}\).
+
+In both gauges the stage-nine smooth momentum residual changes sign and its magnitude falls by 68.91%. The signed terms agree at the reported precision.
+
+| Smooth momentum column | Common lapse | One knot restored |
+| --- | ---: | ---: |
+| Omitted normals | \(-6.341369\times10^{-12}\) | \(+1.783915\times10^{-13}\) |
+| Retained tangent | \(+6.342550\times10^{-12}\) | \(-1.787604\times10^{-13}\) |
+| Native fine velocity | \(+1.046211\times10^{-18}\) | \(+1.450182\times10^{-18}\) |
+| Stage-nine residual | \(+1.181736\times10^{-15}\) | \(-3.674149\times10^{-16}\) |
+
+The normalized parent's overlap is \(0.9999999999676\). The change of velocity contributes \(-1.547113\times10^{-15}\) to the difference of the residuals, and the change of parent contributes \(-2.037956\times10^{-18}\). The three-term decomposition closes within \(6.35\times10^{-55}\) across the four phase columns and both gauges. The restored knot's smooth momentum contribution is below \(1.13\times10^{-62}\). The largest remaining contribution is at \(187/256\), with value \(-4.26053\times10^{-13}\).
+
+Both gauges give a cumulative residual of \(3.78083\times10^{-16}\) through stages nine and ten, below the shared tolerance \(9.80904\times10^{-16}\). Stage eleven is the first failure, with a new-row residual of \(1.09217\times10^{-15}\) and a cumulative residual of \(1.15576\times10^{-15}\). The cumulative residual at stage fourteen is \(1.50106\times10^{-15}\), or 1.5303 times the tolerance. The new stage-fourteen row alone gives \(1.19771\times10^{-18}\). The cumulative system retains the earlier failing row. [Both gauge replays](../../experiments/checkpoints/adm-compact-lapse-factorial.json)
 
 Run [the single-knot experiment](../../experiments/einstein_compact_lapse_single_knot.py) with the same archive and work directory as the omitted-lapse trace. Its `assembly` phase takes the original fixture and compact-input cache and saves the modified link. Its `control` phase uses the original common-lapse link and the tracked factorial report to checkpoint the original parents and velocities in both gauges. Once both checkpoints exist, run the `replay` phase.
 
