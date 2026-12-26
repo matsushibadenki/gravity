@@ -298,6 +298,17 @@ def tensor_chart(samples, gram, original_count, cutoff):
     return result, rank, discarded, retained
 
 
+def sample_tensor_chart(samples, chart):
+    """Apply the same exact dot products without a dense MP matrix of all samples."""
+    flat = samples.reshape(-1,chart.rows)
+    result = np.empty((flat.shape[0],chart.cols),dtype=object)
+    apply_chart = multiply_right(chart)
+    for start in range(0,len(flat),256):
+        block = slice(start,start+256)
+        result[block,:] = apply_chart(matrix(flat[block,:])).tolist()
+    return result.reshape(*samples.shape[:-1],chart.cols)
+
+
 @dataclass
 class AnalyticMomentumReference:
     pairing: object
@@ -449,7 +460,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                   shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None,
                   shared_junction_rule=False, junction_subdivisions=0, shared_junction_subdivisions=0,
                   local_tests=None, trace_collar=False, action_probe=None, sampled_action=False,
-                  compact_hessian_refinement=()):
+                  compact_hessian_refinement=(), keep_master_field=True):
     inner = edges[0] == 0
     if compact_hessian_refinement and (not inner or not compact_lapse or
             any(not packet_edges[0] < edge < packet_edges[-2] or edge in packet_edges
@@ -545,17 +556,26 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     weighted = matrix(raw_sample[:4].reshape(-1,size)*roots[:,None])
     gram = product(weighted.T, weighted)
     chart, enriched, discard, retain = tensor_chart(weighted, gram, base_count, chart_cutoff)
+    del weighted,gram
     sampled_components = 4 if action_probe is not None else 6
-    sample = np.array(product(matrix(raw_sample[:sampled_components].reshape(-1,size)),chart).tolist(),
-                      dtype=object).reshape(sampled_components,len(radius),chart.cols)
+    sample = sample_tensor_chart(raw_sample[:sampled_components],chart)
+    if inner and action_probe is None:
+        # The packet projection still needs the original spline test columns.
+        count = len(displacement_knots)-9
+        q_columns = matrix(raw_sample[:4,:,packet_start:packet_start+count].reshape(-1,count))
+        if compact_lapse:
+            hessian_start = packet_start+2*count
+            hessian = matrix(raw_sample[:4,:,hessian_start:hessian_start+count].reshape(-1,count))
+            if smooth_jets:
+                analytic_count = len(smooth_jets)
+                smooth_hessian = matrix(raw_sample[:4,:,size-2*analytic_count:size-analytic_count].reshape(-1,analytic_count))
+    del raw_sample
     normalized = matrix(sample[:4].reshape(-1,chart.cols)*roots[:,None])
     if action_probe is None:
         normalized_gram = product(normalized.T,normalized)
         print(f"{'inner' if inner else 'outer'} tensor enrichment={enriched}, "
               f"discarded bound={mp.nstr(discard,8)}, retained bound={mp.nstr(retain,8)}, "
               f"Gram defect={mp.nstr(mp.norm(normalized_gram-mp.eye(chart.cols)),8)}", flush=True)
-    else:
-        del raw_sample,weighted,gram
 
     lapse_samples, shift_samples = [], []
     for r in radius:
@@ -660,18 +680,12 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             return product(scalar_inverse,product(scalar_basis.T,mp.matrix(targets)))
 
         coefficient = fit_spline(smooth_profile)
-        q_columns = matrix(raw_sample[:4,:,packet_start:packet_start+len(coefficient)].reshape(-1,len(coefficient)))
         displacement = product(load,product(q_columns,coefficient))
         if compact_lapse:
             # The next two tensor groups are the master acceleration and the
             # Hessian of (Psi' + 3 Psi/r)/32. Integrate the latter as a lapse test.
-            count = len(coefficient)
-            hessian_start = packet_start+2*count
-            hessian = matrix(raw_sample[:4,:,hessian_start:hessian_start+count].reshape(-1,count))
             compact_rows = product(load,hessian).T
             if smooth_jets:
-                analytic_count = len(smooth_jets)
-                smooth_hessian = matrix(raw_sample[:4,:,size-2*analytic_count:size-analytic_count].reshape(-1,analytic_count))
                 compact_rows = stack(compact_rows,product(load,smooth_hessian).T)
         if compare_boundary:
             probe_samples = master_momentum_probes(radius)
@@ -719,7 +733,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
             alternate_errors['smooth_initial'] = alternate_initial_errors
             alternate_packet = alternate_q,alternate_p,alternate_rates,alternate_errors,alternate_reference
     field = (matrix(quadrupole_master(radius,sample)*np.array([mp.sqrt(w) for w in radial_weight])[:,None])
-             if compare_boundary else None)
+             if compare_boundary and keep_master_field else None)
     return Face(velocity_form,lapse,shift,spatial,trace_seam,hs,bs,energy,embedding,displacement,momentum,
                 master_rates,master_error,compact_rows,master_probes,field,boundary_tests,
                 alternate_packet,momentum_reference,normalized if shared_junction_rule else None,collar_forms)
@@ -975,7 +989,8 @@ def regional_action_drifts(faces, tangent, momentum_to_velocity, masses, spatial
     return tuple(parts)
 
 
-def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False, *, keep_lapse_geometry=False):
+def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False, *,
+                  keep_lapse_geometry=False, keep_master_field=True):
     kappa = mp.mpf('.1')
     masses, lapses, crosses, spatial = [], [], [], []
     shift_count = faces[0].shift.cols
@@ -1143,7 +1158,7 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False, *,
         parts = action_drifts(faces,tangent,velocity[:,p_slots],masses,spatial,crosses,
                              kin_inverse,mixed,shift_seed,n,nq,shift_count,p_slots,shift_slots)
     master_field = None
-    if attach_seam and all(face.master_field is not None for face in faces):
+    if keep_master_field and attach_seam and all(face.master_field is not None for face in faces):
         fields = [stack(face.master_field.T,mp.zeros(1,face.master_field.rows)).T for face in faces]
         master_field = mp.zeros(sum(m.rows for m in fields),n)
         master_field[:,:count] = product(diagonal(*fields),tangent)

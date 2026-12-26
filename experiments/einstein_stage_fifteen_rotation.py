@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import mpmath as mp
 import numpy as np
 from scipy.linalg import block_diag, svd
+from scipy.optimize import linear_sum_assignment
 
 from einstein_junction_radial_norm import weighted_panel_maps
 from einstein_stage_fifteen_response import (
@@ -152,6 +153,43 @@ def contributions(rejected, rotation):
             for name,value in rejected.items()}
 
 
+def track_principal_pairs(reference_pairs, candidate_pairs, indices, physical_overlaps):
+    """Match the same coarse and fine directions when singular-value order changes."""
+    overlaps = []
+    for reference,candidate,transfer in zip(reference_pairs,candidate_pairs,physical_overlaps):
+        selected = reference[:,indices]
+        if transfer is not None:
+            selected = transfer @ selected
+        overlaps.append(selected.T @ candidate)
+    scores = np.abs((overlaps[0]+overlaps[1])/2)
+    rows,columns = linear_sum_assignment(scores,maximize=True)
+    if len(rows) != len(indices):
+        raise ArithmeticError('The candidate overlap has lost a dominant principal pair')
+    return [dict(original_index=int(indices[i]),candidate_index=int(j),
+                 pair_overlap=float(scores[i,j]),
+                 side_overlaps=[float(abs(side[i,j])) for side in overlaps])
+            for i,j in zip(rows,columns)]
+
+
+def original_norm_rotation(pairs, cosines, weights, angular_maps, actual, matched):
+    """Read the tracked directions and the affine gap in the existing radial norm."""
+    coarse,fine = (sample @ pair for sample,pair in zip(angular_maps,pairs))
+    modes = (fine-coarse)*weights.ravel()
+    observed = modes.sum(axis=1)
+    scale = observed @ observed
+    band_c,band_f = (sample @ column for sample,column in zip(angular_maps,actual))
+    report = dict(angular_trace_gap=float(np.linalg.norm(band_f-band_c)),
+                  angular_trace_rotation=float(np.sqrt(scale)),dominant_pairs=[])
+    for pair in matched:
+        index = pair['candidate_index']
+        cosine = float(cosines.ravel()[index])
+        report['dominant_pairs'].append(dict(
+            pair,cosine=cosine,angle_deg=float(np.degrees(np.arccos(np.clip(cosine,-1,1)))),
+            band_rotation=float(np.linalg.norm(modes[:,index])),
+            signed_rotation_share=float(modes[:,index] @ observed/scale) if scale else None))
+    return report
+
+
 def confirm_original_lapse(archive, cache, output):
     """Replay only the dominant normal terms against the original lapse test matrices."""
     reference = json.loads(REFERENCE.read_text())
@@ -254,7 +292,14 @@ def evaluate(archive, work, output, cache):
         modes = ((band_f @ new)-(band_c @ old))*weights
         signed = (modes.T @ modes.sum(axis=1))/(np.linalg.norm(modes.sum(axis=1))**2)
         most_active = np.argsort(np.abs(signed))[-12:][::-1]
-        report['gauge_results'][gauge] = dict(overlap=overlap,budgets=budgets,
+        matched = track_principal_pairs((old,new),(old,new),most_active[:2],(None,None))
+        original_norm = {
+            order: original_norm_rotation((old,new),sig,weights,
+                                          (arrays[f'band_{order}_0'],arrays[f'band_{order}_1']),
+                                          (adm.as_double(a[3]),adm.as_double(b[3])),matched)
+            for order in bands
+        }
+        report['gauge_results'][gauge] = dict(overlap=overlap,budgets=budgets,original_norm=original_norm,
              active_modes=[dict(index=int(k),cosine=float(sig[k]),signed_share=float(signed[k])) for k in most_active])
         arrays.update({f'{gauge}_{name}':value for name,value in dict(
             old=old,new=new,singular=sig,weights=weights,

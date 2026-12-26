@@ -129,6 +129,11 @@ class Stage:
 
 def replay(frame, cutoff, row_cutoff, blocked=None, steps=6, *, previous=None):
     """Rebuild the preservation chain or extend a stage computed with the same flow."""
+    return list(preservation_stages(frame,cutoff,row_cutoff,blocked,steps,previous=previous))
+
+
+def preservation_stages(frame, cutoff, row_cutoff, blocked=None, steps=6, *, previous=None):
+    """Keep the high-precision drift factor across successive preservation steps."""
     flow = frame.flow if blocked is None else mul(frame.flow,adm.complement(blocked.T))
     rows,offsets = frame.rows,frame.offsets
     if previous is not None:
@@ -137,7 +142,6 @@ def replay(frame, cutoff, row_cutoff, blocked=None, steps=6, *, previous=None):
     derivative = adm.multiply_right(frame.drift)
     apply_flow = adm.multiply_right(flow)
     derivatives,mapping = derivative(rows),apply_flow(rows)
-    stages = []
     for _ in range(steps):
         resolved,discarded_multiplier,retained_multiplier = adm.row_span(mapping.T,cutoff)
         total = derivatives-mul(resolved.T,mul(resolved,derivatives))
@@ -149,12 +153,11 @@ def replay(frame, cutoff, row_cutoff, blocked=None, steps=6, *, previous=None):
             new = orthogonal_columns(project_off(rows,new.T)).T
         lift = adm.preservation_origin_lift(remainder,new,resolved) if new.rows else mp.zeros(0,rows.rows)
         values = adm.affine_offsets(remainder,new,rhs)[0]
-        stages.append(Stage(rows,offsets,mapping,resolved,new,values,mul(remainder,frame.phase)-rhs,lift,
-                            (discarded_multiplier,retained_multiplier),(discarded_row,retained_row)))
+        yield Stage(rows,offsets,mapping,resolved,new,values,mul(remainder,frame.phase)-rhs,lift,
+                    (discarded_multiplier,retained_multiplier),(discarded_row,retained_row))
         if new.rows:
             rows,offsets = adm.stack(rows,new),adm.stack(offsets,values)
             derivatives,mapping = adm.stack(derivatives,derivative(new)),adm.stack(mapping,apply_flow(new))
-    return stages
 
 
 def increment(stages, cutoff):

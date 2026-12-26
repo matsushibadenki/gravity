@@ -6,6 +6,7 @@ from fractions import Fraction
 import gc
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
 
 import mpmath as mp
@@ -14,18 +15,64 @@ import numpy as np
 import einstein_compact_link_precision as adm
 from einstein_junction_multiplier_modes import (
     FIXED_LINK_EDGES, GAUGES, REFERENCE, as_report, edges_of_phase,
-    fixed_charge_reference, gauge_frame, mul, norms, orthogonal_columns, project_off, replay,
+    fixed_charge_reference, gauge_frame, horizontal, mul, norms, orthogonal_columns, preservation_stages, project_off,
 )
 from einstein_junction_radial_norm import gauss_nodes, transfer_tensor_samples
 from einstein_stage_fifteen_fixed_state import normalized_constraint_residual, weighted_face_fields
 from einstein_stage_fifteen_nested import (
-    face_embedding, get_chain, get_link, load, radial_cuts, save, state_pairs,
+    face_embedding, get_link, load, radial_cuts, save, state_pairs,
 )
 from einstein_stage_fifteen_tangent import sampled_face_overlap
 
 
 MESHES = (64,128)
 LOCAL_KNOTS = (Fraction(97,256),Fraction(113,256))
+FROZEN_REFERENCE = REFERENCE.with_name('adm-stage-fifteen-nested-128-shape-state.json')
+
+
+def write_report(path, report):
+    """Make a completed progress record available to a concurrent reader."""
+    with NamedTemporaryFile(dir=path.parent,mode='w',encoding='utf-8',delete=False) as pending:
+        json.dump(report,pending,indent=2)
+        pending.write('\n')
+    Path(pending.name).replace(path)
+
+
+def frozen_input(work):
+    state,_,_,fit = load(work/'shared-state.pkl')
+    reference = json.loads(FROZEN_REFERENCE.read_text())
+    if mp.mp.dps != reference['working_digits'] or mp.matrix(reference['values']) != state:
+        raise ValueError('The work directory has a different frozen state')
+    if not set(MESHES).issubset(fit['panels']):
+        raise ValueError('The frozen input must contain both radial meshes')
+    return state,fit
+
+
+def check_native_preservation(work, output, reference):
+    """Check the original charts against the archived cumulative stage-fourteen rows."""
+    state,fit = frozen_input(work)
+    tolerance = mp.mpf(fit['tolerance'])
+    report = dict(half_width=str(adm.HALF_WIDTH),working_digits=mp.mp.dps,
+                  frozen_fit_tolerance=fit['tolerance'],initial_charges=reference['charge_reference'],meshes={})
+    for mesh in MESHES:
+        charts = report['meshes'][mesh] = {}
+        for chart in ('baseline','paired4'):
+            mapping,normals,_,pulled = load(work/f'problem-{mesh}-{chart}.pkl')
+            del mapping,normals
+            gauges = charts[chart] = {}
+            for gauge in GAUGES:
+                item = pulled[gauge]
+                residual = mul(item['rows'],state)-item['offsets']
+                count = item['primary_rank']
+                amounts = dict(endpoints=norms(mul(item['endpoint'],state)-item['endpoint_values']),
+                               primary=norms(residual[:count,:]),accumulated_through_14=norms(residual),
+                               stage_14=norms(mul(item['fourteenth'],state)-item['fourteenth_targets']))
+                maximum = max(mp.mpf(value) for group in amounts.values() for value in group)
+                gauges[gauge] = dict(residuals=amounts,passes_stage_14=maximum <= tolerance,
+                                    accumulated_rows=item['rows'].rows,primary_rows=count)
+                print(f'{mesh} {chart} {gauge} maximum residual {as_report(maximum)}',flush=True)
+            del pulled,item
+            write_report(output,report)
 
 
 def hessian_samples(panels, cuts, order):
@@ -69,8 +116,9 @@ def ward_checks(face, compact):
 
 def load_frozen(work, mesh, chart, coarse_state):
     file = work/f'problem-{mesh}-{chart}.pkl'
-    mapping,*_ = load(file)
-    return mul(mapping,coarse_state)
+    mapping,_,_,pulled = load(file)
+    targets = {gauge:pulled[gauge]['endpoint_values'] for gauge in GAUGES}
+    return mul(mapping,coarse_state),targets
 
 
 def covariant_embed(source, target, tensor_map, frozen):
@@ -79,15 +127,17 @@ def covariant_embed(source, target, tensor_map, frozen):
     lift_target = target.comparison_geometry[1]
     q,p,tail = edges_of_phase(source)
     new_q,new_p,new_tail = edges_of_phase(target)
-    shared = mul(tensor_map,lift_source)
-    reduced = mul(lift_target.T,shared)
     tail_size = frozen.rows-tail
     if tail_size != target.identity.rows-new_tail:
         raise ValueError('The explicit shift coordinates must match')
-    mapped = mul(adm.diagonal(reduced,mp.eye(6),reduced,mp.eye(6),mp.eye(tail_size)),frozen)
-    loss = shared-mul(lift_target,reduced)
-    residuals = dict(metric=norms(mul(loss,frozen[:q,:])),
-                     momentum=norms(mul(loss,frozen[p:p+q,:])),
+    count = frozen.cols
+    physical = mul(lift_source,horizontal(frozen[:q,:],frozen[p:p+q,:]))
+    if tensor_map is not None:
+        physical = mul(tensor_map,physical)
+    reduced = mul(lift_target.T,physical)
+    mapped = adm.stack(reduced[:,:count],frozen[q:p,:],reduced[:,count:],frozen[p+q:,:])
+    loss = physical-mul(lift_target,reduced)
+    residuals = dict(metric=norms(loss[:,:count]),momentum=norms(loss[:,count:]),
                      charge=norms(mapped[new_p+new_q:new_tail,:]-frozen[p+q:tail,:]),
                      pairing=as_report(mp.norm(state_pairs(target,mapped)-state_pairs(source,frozen))))
     return mapped,residuals
@@ -146,34 +196,49 @@ def donor_screen(overlap, fine_hessians):
                 cross_gram_defect=float(np.linalg.norm(overlap.T @ overlap-np.eye(overlap.shape[1]))))
 
 
-def verify_chain(archive, work, mesh, link, frozen, reference, tolerance):
-    """Stop the unchanged frozen input at the first failed original ADM equation."""
+def verify_chain(mesh, link, frozen, endpoints, reference, tolerance, publish):
+    """Record the frozen-state test on each successive computed constraint space."""
     result = {}
     for gauge in GAUGES:
         frame = gauge_frame(link,gauge,mp.mpf(reference['cutoffs']['primary']))
-        original,_ = get_chain(archive,work,mesh,'paired4',gauge,reference)
         candidate = mul(frame.pull,frozen)
-        endpoint = norms(mul(frame.endpoint_rows,candidate)-original.endpoint_values)
+        endpoint = norms(mul(frame.endpoint_rows,candidate)-endpoints[gauge])
         primary = norms(mul(frame.rows,candidate)-frame.offsets)
-        checks = dict(endpoint=endpoint,primary=primary,stages={})
+        checks = dict(endpoint=endpoint,primary=primary,stages={},passes_stage_14=False)
         result[gauge] = checks
-        del original
         print(f'{mesh} panels {gauge}: fixed endpoint and primary checks',flush=True)
         if max(map(mp.mpf,endpoint+primary)) > tolerance:
             checks['blocked_at'] = 'endpoint_or_primary'
-            continue
-        previous = None
-        for number in range(1,15):
-            stage, = replay(frame,mp.mpf(reference['cutoffs']['multiplier']),
-                            mp.mpf(reference['cutoffs']['row']),steps=1,previous=previous)
+        publish(result)
+        stages = preservation_stages(frame,mp.mpf(reference['cutoffs']['multiplier']),
+                                     mp.mpf(reference['cutoffs']['row']),steps=14)
+        for number,stage in enumerate(stages,1):
             values = norms(mul(stage.new,candidate)-stage.new_offsets)
-            checks['stages'][number] = dict(residual=values,rank=stage.new.rows)
-            if max(map(mp.mpf,values)) > tolerance:
+            checks['stages'][number] = dict(residual=values,rank=stage.new.rows,
+                                            multiplier_rank=stage.resolved.rows,
+                                            row_bounds=list(map(as_report,stage.row_bounds)),
+                                            multiplier_bounds=list(map(as_report,stage.multiplier_bounds)))
+            if max(map(mp.mpf,values)) > tolerance and 'blocked_at' not in checks:
                 checks['blocked_at'] = number
                 print(f'{mesh} panels {gauge}: frozen input failed stage {number}',flush=True)
-                break
-            previous = stage
+            checks['passes_stage_14'] = number == 14 and 'blocked_at' not in checks
+            publish(result)
+        del frame
     return result
+
+
+def record_preservation(mesh, link, frozen, endpoints, reference, tolerance, case, report, output,
+                        checkpoint=None):
+    def publish(gauges):
+        case['gauges'] = gauges
+        case['response_eligible'] = all(gauges.get(gauge,{}).get('passes_stage_14',False) for gauge in GAUGES)
+        write_report(output,report)
+
+    if checkpoint is not None:
+        name = next(name for name,value in report['cases'].items() if value is case)
+        save(checkpoint,(mesh,link,frozen,endpoints,name,report))
+    publish({})
+    verify_chain(mesh,link,frozen,endpoints,reference,tolerance,publish)
 
 
 def embedding_gate(embedding, tolerance):
@@ -191,12 +256,12 @@ def ward_gate(check, original, cutoff):
 def assemble_control(inner, outer, reference, cutoff):
     """Assemble the complete link without exporting unused regional drift matrices."""
     return fixed_charge_reference(adm.assemble_link(
-        (inner,outer),cutoff,attach_seam=True,keep_lapse_geometry=True),reference)[0]
+        (inner,outer),cutoff,attach_seam=True,keep_lapse_geometry=True,keep_master_field=False),reference)[0]
 
 
 def strip_samples(face):
     """Drop sample tables after all image and Ward checks are complete."""
-    return replace(face,collar_forms=None,tensor_samples=None)
+    return replace(face,collar_forms=None,tensor_samples=None,master_field=None)
 
 
 def phase_lift_only(link):
@@ -266,7 +331,7 @@ def transport_face_fields(source, native, faces, source_cuts, destination_cuts, 
     return adm.stack(*fitted),auxiliary,errors
 
 
-def local_refinement(archive, work, state, reference, tolerance, output, report):
+def local_refinement(archive, work, state, reference, tolerance, output, report, checkpoint=None):
     """Bisect two compact Hessian cells directly in the original coarse tensor family."""
     mesh = 64
     order = reference['order']
@@ -287,7 +352,7 @@ def local_refinement(archive, work, state, reference, tolerance, output, report)
     outer = adm.assemble_face(
         shell,shell,[],tests,shift_count,nodes,weights,mp.mpf(reference['cutoffs']['chart']),
         compare_boundary=True,boundary_panels=boundary,shared_junction_rule=True,
-        junction_subdivisions=4,shared_junction_subdivisions=4,local_tests=local_tests)
+        junction_subdivisions=4,shared_junction_subdivisions=4,local_tests=local_tests,keep_master_field=False)
     print('Assembling two local Hessian spline functions on the original coarse chart',flush=True)
     inner = adm.assemble_face(
         coarse_edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
@@ -295,11 +360,12 @@ def local_refinement(archive, work, state, reference, tolerance, output, report)
         compare_boundary=True,boundary_panels=boundary,smooth_initial=True,
         exact_smooth_lift=True,shared_smooth_lifts=True,analytic_momentum_lifts=True,
         shared_junction_rule=True,junction_subdivisions=4,
-        shared_junction_subdivisions=4,local_tests=local_tests,compact_hessian_refinement=LOCAL_KNOTS)
+        shared_junction_subdivisions=4,local_tests=local_tests,compact_hessian_refinement=LOCAL_KNOTS,
+        keep_master_field=False)
     source_cuts = tuple(radial_cuts(mesh,boundary,side) for side in (True,False))
     refined_cuts = (sorted(set(source_cuts[0])|set(LOCAL_KNOTS)),source_cuts[1])
     coarse = get_link(archive,mesh,'paired4')
-    native = load_frozen(work,mesh,'paired4',state)
+    native,endpoints = load_frozen(work,mesh,'paired4',state)
     original = phase_lift_only(coarse)
     raw,auxiliary,trial_errors = transport_face_fields(coarse,native,(inner,outer),source_cuts,refined_cuts,order)
     del coarse
@@ -325,23 +391,32 @@ def local_refinement(archive, work, state, reference, tolerance, output, report)
         info['embedding'] = dict(metric=errors[:count],momentum=errors[count:],pairing=pairing,
                                  charge=norms(mapped[p+q:tail,:]-native[p0+q0:tail0,:]))
         if embedding_gate(info['embedding'],tolerance):
-            info['gauges'] = verify_chain(archive,work,mesh,link,mapped,reference,tolerance)
+            record_preservation(mesh,link,mapped,endpoints,reference,tolerance,info,report,output,checkpoint)
         else:
             info['blocked_at'] = 'frozen_phase_embedding'
     output.write_text(json.dumps(report,indent=2)+'\n')
 
 
-def evaluate(archive, work, output, fixtures, case):
+def evaluate(archive, work, output, fixtures, case, checkpoint=None):
     reference = json.loads(REFERENCE.read_text())
-    state,_,_,fit = load(work/'shared-state.pkl')
-    if not set(MESHES).issubset(fit['panels']):
-        raise ValueError('The frozen input must contain both radial meshes')
+    if case == 'native':
+        check_native_preservation(work,output,reference)
+        return
+    if case == 'resume':
+        mesh,link,mapped,endpoints,name,report = load(checkpoint)
+        if (report['working_digits'] != mp.mp.dps or report['half_width'] != str(adm.HALF_WIDTH)
+                or report['initial_charges'] != reference['charge_reference']):
+            raise ValueError('The saved link has different precision, half-width or initial charges')
+        record_preservation(mesh,link,mapped,endpoints,reference,mp.mpf(report['frozen_fit_tolerance']),
+                            report['cases'][name],report,output)
+        return
+    state,fit = frozen_input(work)
     tolerance = mp.mpf(fit['tolerance'])
     result = dict(meshes=MESHES,half_width=str(adm.HALF_WIDTH),working_digits=mp.mp.dps,
                   frozen_fit_tolerance=str(tolerance),frozen_phase_error=fit['maximum_residual'],
                   initial_charges=reference['charge_reference'],cases={})
     if case == 'local':
-        local_refinement(archive,work,state,reference,tolerance,output,result)
+        local_refinement(archive,work,state,reference,tolerance,output,result,checkpoint)
         return
     if fixtures.exists():
         faces,shared,samples64,samples128 = load(fixtures)
@@ -366,7 +441,7 @@ def evaluate(archive, work, output, fixtures, case):
     cutoff = mp.mpf(reference['cutoffs']['primary'])
     if case == 'tests':
         fine = phase_lift_only(get_link(archive,128,'paired4'))
-        native = load_frozen(work,128,'paired4',state)
+        native,endpoints = load_frozen(work,128,'paired4',state)
         q,p,_ = edges_of_phase(fine)
         lift = fine.comparison_geometry[1]
         modified = replace(inner,compact_lapse=shared)
@@ -383,10 +458,10 @@ def evaluate(archive, work, output, fixtures, case):
         del faces,inner,samples64,samples128
         print('Reassembling the fine link with common compact tests only',flush=True)
         link = assemble_control(modified,outer,reference,cutoff)
-        mapped,embedded = covariant_embed(fine,link,mp.eye(lift.rows),native)
+        mapped,embedded = covariant_embed(fine,link,None,native)
         common['embedding'] = embedded
         if embedding_gate(embedded,tolerance):
-            common['gauges'] = verify_chain(archive,work,128,link,mapped,reference,tolerance)
+            record_preservation(128,link,mapped,endpoints,reference,tolerance,common,result,output,checkpoint)
         else:
             common['blocked_at'] = 'frozen_phase_embedding'
     else:
@@ -436,11 +511,11 @@ def evaluate(archive, work, output, fixtures, case):
         del faces,inner,old,coarse_samples,baseline,samples64,samples128
         print('Reassembling the coarse link with two added Hessian directions only',flush=True)
         link = assemble_control(enriched_face,outer,reference,cutoff)
-        native = load_frozen(work,64,'paired4',state)
+        native,endpoints = load_frozen(work,64,'paired4',state)
         mapped,embedded = covariant_embed(coarse,link,matrix,native)
         new['embedding'] = embedded
         if embedding_gate(embedded,tolerance):
-            new['gauges'] = verify_chain(archive,work,64,link,mapped,reference,tolerance)
+            record_preservation(64,link,mapped,endpoints,reference,tolerance,new,result,output,checkpoint)
         else:
             new['blocked_at'] = 'frozen_phase_embedding'
     output.write_text(json.dumps(result,indent=2)+'\n')
@@ -448,10 +523,11 @@ def evaluate(archive, work, output, fixtures, case):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case',choices=('tests','tensors','local','local-ward'))
+    parser.add_argument('case',choices=('native','tests','tensors','local','local-ward','resume'))
     parser.add_argument('--archive',type=Path)
     parser.add_argument('--work',type=Path)
     parser.add_argument('--fixtures',type=Path,help='Cache of the fine face action for the tests and donor controls')
+    parser.add_argument('--link-checkpoint',type=Path,help='Save or resume the reassembled link and embedded phase')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     if args.case == 'local-ward':
@@ -460,14 +536,16 @@ def main():
             result = [local_hessian_ward(reference,order) for order in (20,reference['order'])]
         args.output.write_text(json.dumps(result,indent=2)+'\n')
         return
-    if args.archive is None or args.work is None:
-        parser.error('--archive and --work are required for a fixed-state time-link control')
+    if args.case == 'resume' and args.link_checkpoint is None:
+        parser.error('resume requires --link-checkpoint')
+    if args.case != 'resume' and (args.work is None or (args.case != 'native' and args.archive is None)):
+        parser.error('--work is required and the modified time-link controls also require --archive')
     if args.case in ('tests','tensors') and args.fixtures is None:
         parser.error('--fixtures is required for the fine-test and donor controls')
     gc.disable()
     try:
         with mp.workdps(52):
-            evaluate(args.archive,args.work,args.output,args.fixtures,args.case)
+            evaluate(args.archive,args.work,args.output,args.fixtures,args.case,args.link_checkpoint)
     finally:
         gc.enable()
 

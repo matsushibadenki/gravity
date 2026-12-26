@@ -3,7 +3,9 @@ from types import SimpleNamespace
 import mpmath as mp
 import numpy as np
 
-from einstein_stage_fifteen_rotation import lapse_split, native_group_space, phase_lift
+from einstein_stage_fifteen_rotation import (
+    lapse_split, native_group_space, original_norm_rotation, phase_lift, track_principal_pairs,
+)
 from einstein_stage_fifteen_rotation_control import constrained_response
 
 
@@ -54,3 +56,20 @@ def test_lapse_trace_uses_the_original_spline_and_analytic_quotients():
     np.testing.assert_allclose(terms['compact_spline_lapse'][:4],[0,3,0,0])
     np.testing.assert_allclose(terms['compact_analytic_lapse'][:4],[0,0,5,0])
     np.testing.assert_allclose(terms['unresolved_lapse'],0,atol=1e-14)
+
+
+def test_original_principal_pairs_follow_permutation_and_common_sign():
+    old = np.eye(3)[:,:2]
+    new = np.array([[.5,0.],[0.,1.],[np.sqrt(.75),0.]])
+    candidates = (old[:,[1,0]],new[:,[1,0]])
+    candidates[0][:,1] *= -1
+    candidates[1][:,1] *= -1
+    matches = track_principal_pairs((old,new),candidates,[0,1],(None,None))
+
+    assert [pair['candidate_index'] for pair in matches] == [1,0]
+    np.testing.assert_allclose([pair['pair_overlap'] for pair in matches],1)
+    report = original_norm_rotation(candidates,np.array([1.,.5]),np.array([3.,-2.]),
+                                    (np.eye(3),np.eye(3)),(np.zeros(3),np.ones(3)),matches)
+    assert np.isclose(report['angular_trace_gap'],np.sqrt(3))
+    assert np.isclose(report['angular_trace_rotation'],2)
+    assert np.isclose(report['dominant_pairs'][0]['angle_deg'],60)

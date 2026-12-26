@@ -4,11 +4,12 @@ from types import SimpleNamespace
 import mpmath as mp
 import numpy as np
 
+import einstein_compact_lapse_refinement as controls
 from einstein_compact_lapse_refinement import (
     add_hessian_directions, covariant_embed, donor_screen, embedding_gate, hessian_samples, projected_face,
     ward_gate,
 )
-from einstein_compact_link_precision import Face
+from einstein_compact_link_precision import Face, matrix, product, sample_tensor_chart
 
 
 def test_frozen_embedding_preserves_tensor_columns_charges_and_pairing():
@@ -26,6 +27,7 @@ def test_frozen_embedding_preserves_tensor_columns_charges_and_pairing():
         assert mapped[8,1] == 4
         assert mapped[10,1] == 6
         assert embedding_gate(report,mp.mpf('1e-35'))
+        assert covariant_embed(coarse,fine,None,phase) == (mapped,report)
         _, bad = covariant_embed(coarse,coarse,mp.matrix([[0,1],[1,0]]),phase)
         assert not embedding_gate(bad,mp.mpf('1e-35'))
 
@@ -78,3 +80,38 @@ def test_donor_screen_removes_the_two_largest_unresolved_hessians():
     assert report['leading_singular_values'] == [4.,3.]
     assert report['enriched_dimension'] == 3
     assert np.isclose(report['relative_image_defect_after'],1/np.sqrt(62))
+
+
+def test_sample_batches_preserve_exact_working_precision_products():
+    with mp.workdps(42):
+        chart = mp.matrix([[mp.pi,mp.mpf('1e-30')],[-mp.e,2],[0,mp.sqrt(2)]])
+        cells = [[mp.ldexp(mp.mpf(i),-i),mp.mpf(i+1)/3,(-1)**i] for i in range(258)]
+        raw = np.array(cells,dtype=object).reshape(2,129,3)
+
+        sampled = sample_tensor_chart(raw,chart)
+
+        assert sampled.shape == (2,129,2)
+        assert matrix(sampled.reshape(-1,2)) == product(mp.matrix(cells),chart)
+
+
+def test_failed_frozen_stage_still_records_both_preservation_chains(monkeypatch, tmp_path):
+    with mp.workdps(40):
+        eye = mp.eye(3)
+        frame = SimpleNamespace(pull=eye,rows=eye[:1,:],offsets=mp.zeros(1,1),
+                                endpoint_rows=eye[:1,:],drift=mp.matrix([[0,1,0],[0,0,1],[0,0,0]]),
+                                flow=mp.zeros(3,0),phase=eye[:,1:2])
+        monkeypatch.setattr(controls,'gauge_frame',lambda link,gauge,cutoff: frame)
+        endpoints = {gauge:mp.zeros(1,1) for gauge in controls.GAUGES}
+        cutoff = '1e-12'
+        reference = {'cutoffs':dict(primary=cutoff,multiplier=cutoff,row=cutoff)}
+        output = tmp_path/'progress.json'
+        case = {}
+        report = {'cases':{'frozen':case}}
+        controls.record_preservation(64,None,frame.phase,endpoints,reference,mp.mpf(cutoff),case,report,output)
+
+        assert '"blocked_at": 1' in output.read_text()
+        assert not case['response_eligible']
+        for result in case['gauges'].values():
+            assert result['blocked_at'] == 1
+            assert len(result['stages']) == 14
+            assert not result['passes_stage_14']
