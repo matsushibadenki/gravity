@@ -136,13 +136,17 @@ def refine_junction_multiplier_space(faces,reference,subdivisions):
     return fixed,report
 
 
-def embed_junction(base, refined, cutoff):
+def embed_junction(base, refined, cutoff, *, face_transfer=None):
     """Embed the old tensor and explicit shift slots, then restrict the lapse tangent."""
     old, basis, old_lapse, old_compact, _ = base.comparison_geometry
     new, tangent, new_lapse, new_compact, _ = refined.comparison_geometry
-    if any(a.rows != b.rows for a,b in zip(old,new)):
-        raise ArithmeticError('Both tensor charts must share quadrature nodes')
-    maps = [mul(v.T,u) for u,v in zip(old,new)]
+    if face_transfer is None:
+        if any(a.rows != b.rows for a,b in zip(old,new)):
+            raise ArithmeticError('Both tensor charts must share quadrature nodes')
+        maps = [mul(v.T,u) for u,v in zip(old,new)]
+        errors = [mp.norm(u-mul(v,t)) for u,v,t in zip(old,new,maps)]
+    else:
+        maps,errors = face_transfer
     tensor = adm.diagonal(maps[0],mp.eye(1),maps[1],mp.eye(1))
     lifted = mul(tensor,basis)
     projected = mul(tangent.T,lifted)
@@ -165,7 +169,7 @@ def embed_junction(base, refined, cutoff):
     p_rows = mp.zeros(normals.rows,base.identity.rows)
     p_rows[:,q+6:q+6+q] = normals
     diagnostic = dict(
-        face_embedding=[as_report(mp.norm(u-mul(v,t))) for u,v,t in zip(old,new,maps)],
+        face_embedding=list(map(as_report,errors)),
         coarse_lapse_intertwiner=as_report(mp.norm(mul(new_lapse[:old_lapse.rows,:],tensor)-old_lapse)),
         compact_lapse_intertwiner=as_report(mp.norm(mul(new_compact,tensor)-old_compact)),
         full_lapse_tangent_loss=as_report(mp.norm(discarded)),

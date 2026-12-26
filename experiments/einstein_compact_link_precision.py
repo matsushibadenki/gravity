@@ -531,7 +531,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                   shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None,
                   shared_junction_rule=False, junction_subdivisions=0, shared_junction_subdivisions=0,
                   local_tests=None, trace_collar=False, action_probe=None, sampled_action=False,
-                  compact_hessian_refinement=(), keep_master_field=True):
+                  compact_hessian_refinement=(), keep_master_field=True, geometry_only=False):
     inner = edges[0] == 0
     if compact_hessian_refinement and (not inner or not compact_lapse or
             any(not packet_edges[0] < edge < packet_edges[-2] or edge in packet_edges
@@ -630,6 +630,10 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
     del weighted,gram
     sampled_components = 4 if action_probe is not None else 6
     sample = sample_tensor_chart(raw_sample[:sampled_components],chart)
+    if geometry_only:
+        normalized = matrix(sample[:4].reshape(-1,chart.cols)*roots[:,None])
+        field = matrix(quadrupole_master(radius,sample)*np.array([mp.sqrt(w) for w in radial_weight])[:,None])
+        return normalized,field,cuts
     if inner and action_probe is None:
         # The packet projection still needs the original spline test columns.
         count = len(displacement_knots)-9

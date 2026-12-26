@@ -9,7 +9,9 @@ from einstein_compact_lapse_refinement import (
     add_hessian_directions, covariant_embed, donor_screen, embedding_gate, hessian_samples, projected_face,
     ward_gate,
 )
-from einstein_compact_link_precision import Face, matrix, product, sample_tensor_chart
+from einstein_compact_link_precision import Face, assemble_face, matrix, product, sample_tensor_chart, smearing_lifts
+from einstein_compact_lapse_response import stage_fourteen_passes
+from einstein_junction_radial_norm import gauss_nodes
 
 
 def test_frozen_embedding_preserves_tensor_columns_charges_and_pairing():
@@ -94,6 +96,21 @@ def test_sample_batches_preserve_exact_working_precision_products():
         assert matrix(sampled.reshape(-1,2)) == product(mp.matrix(cells),chart)
 
 
+def test_geometry_only_reproduces_the_action_chart_and_master_sampler():
+    with mp.workdps(35):
+        edges = (Fraction(1),Fraction(3,2),Fraction(2))
+        tests = smearing_lifts(2,rational_mesh=True)
+        nodes,weights = gauss_nodes(8,mp.mp.prec)
+        arguments = (edges,edges,[],tests,tests.shift_count,nodes,weights,mp.mpf('1e-10'))
+        options = dict(compare_boundary=True,boundary_panels=2,shared_junction_rule=True)
+
+        samples,master,_ = assemble_face(*arguments,geometry_only=True,**options)
+        action = assemble_face(*arguments,**options)
+
+        assert samples == action.tensor_samples
+        assert master == action.master_field
+
+
 def test_failed_frozen_stage_still_records_both_preservation_chains(monkeypatch, tmp_path):
     with mp.workdps(40):
         eye = mp.eye(3)
@@ -136,3 +153,16 @@ def test_preservation_gate_checks_accumulated_row_residuals(monkeypatch, tmp_pat
             assert result['blocked_at'] == 2
             assert mp.mpf(result['stages'][2]['residual'][0]) < 1
             assert mp.mpf(result['stages'][2]['cumulative_residual'][0]) > 1
+
+
+def test_original_norm_comparison_requires_both_complete_cumulative_bounds():
+    gauges = {name:dict(passes_stage_14=True,endpoint=['0'],primary=['0'],
+                       stages={i:{'residual':['.1']} for i in range(1,15)})
+              for name in controls.GAUGES}
+    case = {'gauges':gauges}
+    assert stage_fourteen_passes(case,mp.mpf(1))
+
+    gauges['inner']['stages'][14]['residual'] = ['.99']
+    assert not stage_fourteen_passes(case,mp.mpf(1))
+    del gauges['inner']
+    assert not stage_fourteen_passes(case,mp.mpf(1))

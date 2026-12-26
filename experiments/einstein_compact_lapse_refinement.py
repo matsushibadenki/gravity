@@ -343,20 +343,38 @@ def transport_face_fields(fields, edges, faces, source_cuts, destination_cuts, o
     return adm.stack(*fitted),errors
 
 
-def local_refinement(archive, work, state, reference, tolerance, output, report, checkpoint=None):
-    """Bisect two compact Hessian cells directly in the original coarse tensor family."""
-    mesh = 64
+def local_face(reference, inner, *, geometry_only=False):
+    """Assemble or sample the tensor control with identical native trial polynomials."""
     order = reference['order']
     boundary = reference['boundary_panels']
     coarse_edges = tuple(FIXED_LINK_EDGES)
-    packet_edges = sorted(set(coarse_edges)|adm.compact_panel_edges(mesh,Fraction(0)))
     tests = adm.smearing_lifts(3,rational_mesh=True)
     local_tests = adm.junction_smearings(boundary,4)
     shift_count = tests.shift_count+local_tests.shift_count+2+sum(
         len(adm.spline_knots(coarse_edges[:-1],degree,continuity))-degree-1-drop
         for degree,continuity,drop in ((5,1,2),(4,0,1)))
     nodes,weights = gauss_nodes(order,mp.mp.prec)
+    options = dict(compare_boundary=True,boundary_panels=boundary,shared_junction_rule=True,
+                   junction_subdivisions=4,shared_junction_subdivisions=4,local_tests=local_tests,
+                   keep_master_field=False,geometry_only=geometry_only)
+    cutoff = mp.mpf(reference['cutoffs']['chart'])
+    if not inner:
+        shell = [2-r for r in reversed(coarse_edges)]
+        return adm.assemble_face(shell,shell,[],tests,shift_count,nodes,weights,cutoff,**options)
+    packet_edges = sorted(set(coarse_edges)|adm.compact_panel_edges(64,Fraction(0)))
     coefficients = [float.fromhex(value) for value in reference['momentum_hex']]
+    return adm.assemble_face(
+        coarse_edges,packet_edges,coefficients,tests,shift_count,nodes,weights,cutoff,
+        compare_master=True,compact_lapse=True,smooth_initial=True,
+        exact_smooth_lift=True,shared_smooth_lifts=True,analytic_momentum_lifts=True,
+        compact_hessian_refinement=LOCAL_KNOTS,**options)
+
+
+def local_refinement(archive, work, state, reference, tolerance, output, report, checkpoint=None):
+    """Bisect two compact Hessian cells directly in the original coarse tensor family."""
+    mesh = 64
+    order = reference['order']
+    boundary = reference['boundary_panels']
     info = dict(knots=list(map(str,LOCAL_KNOTS)),direct_spatial_ward=[local_hessian_ward(reference,order)])
     report['cases']['coarse_local_hessian_tensors'] = info
     output.write_text(json.dumps(report,indent=2)+'\n')
@@ -365,20 +383,9 @@ def local_refinement(archive, work, state, reference, tolerance, output, report,
     original = phase_lift_only(coarse)
     fields,edges,auxiliary = frozen_face_samples(coarse,native)
     del coarse
-    shell = [2-r for r in reversed(coarse_edges)]
-    outer = adm.assemble_face(
-        shell,shell,[],tests,shift_count,nodes,weights,mp.mpf(reference['cutoffs']['chart']),
-        compare_boundary=True,boundary_panels=boundary,shared_junction_rule=True,
-        junction_subdivisions=4,shared_junction_subdivisions=4,local_tests=local_tests,keep_master_field=False)
+    outer = local_face(reference,False)
     print('Assembling two local Hessian spline functions on the original coarse chart',flush=True)
-    inner = adm.assemble_face(
-        coarse_edges,packet_edges,coefficients,tests,shift_count,nodes,weights,
-        mp.mpf(reference['cutoffs']['chart']),compare_master=True,compact_lapse=True,
-        compare_boundary=True,boundary_panels=boundary,smooth_initial=True,
-        exact_smooth_lift=True,shared_smooth_lifts=True,analytic_momentum_lifts=True,
-        shared_junction_rule=True,junction_subdivisions=4,
-        shared_junction_subdivisions=4,local_tests=local_tests,compact_hessian_refinement=LOCAL_KNOTS,
-        keep_master_field=False)
+    inner = local_face(reference,True)
     source_cuts = tuple(radial_cuts(mesh,boundary,side) for side in (True,False))
     refined_cuts = (sorted(set(source_cuts[0])|set(LOCAL_KNOTS)),source_cuts[1])
     raw,trial_errors = transport_face_fields(fields,edges,(inner,outer),source_cuts,refined_cuts,order)
