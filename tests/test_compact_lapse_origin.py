@@ -6,6 +6,7 @@ import mpmath as mp
 import einstein_compact_link_precision as adm
 from einstein_compact_lapse_origin import jump_dual, omitted_quotient, trace_stage
 from einstein_compact_lapse_refinement import frozen_face_samples
+from einstein_compact_lapse_single_knot import signed_change, single_jump_test
 
 
 def test_ball_products_round_exactly_after_cancellations_and_exponent_spread():
@@ -66,3 +67,33 @@ def test_preservation_trace_recovers_the_removed_lapse_and_its_knot():
         assert mp.mpf(report['restored_velocity'][1]) == 0
         assert mp.mpf(report['dominant_removed_knots'][0]['contribution'][1]) == 3
         assert max(map(mp.mpf,report['closure'])) < mp.mpf('1e-38')
+
+        oriented,_,_ = trace_stage(common,stage,frozen,native,native_stage,native_frozen,source,
+                                   mp.eye(2)[:,:1],omitted,basis,dual,
+                                   [mp.mpf(i)/12 for i in range(7)],[Fraction(1,2)],jumps,knot_dual,
+                                   None,mp.mpf('1e-15'),orientation=-1,keep_vectors=True)
+        assert mp.mpf(oriented['residual'][1]) == -3
+        assert mp.mpf(oriented['omitted_normal'][1]) == -3
+
+
+def test_single_jump_test_leaves_the_other_omitted_jump_zero():
+    with mp.workdps(42):
+        fine = mp.diag([2,3,5])
+        raw = mp.matrix([[2,-3,0],[0,3,-5]])
+        normalized,_,_ = jump_dual(raw,[2,3,5])
+        row,report = single_jump_test(fine,raw,1)
+
+        assert mp.norm(adm.product(row,normalized.T)-mp.matrix([[0,1]])) < mp.mpf('1e-40')
+        assert mp.mpf(report['unit_jump_error']) < mp.mpf('1e-40')
+
+
+def test_parent_change_and_velocity_change_keep_their_signs():
+    common_parent = mp.matrix([[1,2]])
+    parent = mp.matrix([[3,-1]])
+    common_velocity = mp.matrix([[3,1],[2,2]])
+    velocity = mp.matrix([[2,2],[1,2]])
+    terms = signed_change(common_parent,common_velocity,parent,velocity)
+
+    assert list(map(mp.mpf,terms['velocity_change'])) == [-3,1]
+    assert list(map(mp.mpf,terms['parent_change'])) == [1,-2]
+    assert mp.mpf(terms['closure']) == 0

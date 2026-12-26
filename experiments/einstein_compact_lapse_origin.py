@@ -109,7 +109,7 @@ def discarded_spline_jumps():
 
 def jump_dual(jumps, scales):
     """Represent the same lapse quotient in physical knot coordinates."""
-    scaled = mul(jumps,mp.diag([1/scale for scale in scales]))
+    scaled = mul(jumps,mp.diag([mp.mpf(1)/scale for scale in scales]))
     for i in range(scaled.rows):
         scaled[i,:] /= mp.norm(scaled[i,:])
     inverse = adm.inverse(mul(scaled,scaled.T))
@@ -139,21 +139,28 @@ def integrated_quotient(faces, shared):
                 analytic_rows_in_quotient=as_report(mp.norm(omitted[omitted.rows-2:,:])),knot_dual_error=jump_error)
 
 
+def preservation_parent(frame, stage, row):
+    """Express a normalized preservation parent in native canonical coordinates."""
+    return mul(mul(stage.lift[row:row+1,:],stage.inherited),frame.pull)
+
+
 def trace_stage(frame, final_stage, frozen, native_frame, native_stage, native_frozen, source, chart_map,
-                omitted, basis, dual, fine_knots, removed, jumps, knot_dual, expected, tolerance):
+                omitted, basis, dual, fine_knots, removed, jumps, knot_dual, expected, tolerance,
+                *, row=0, orientation=1, keep_vectors=False):
     """Compare the same parent covector on common and restored-lapse velocities."""
     x = mul(frame.pull,frozen)
     x_native = mul(native_frame.pull,native_frozen)
-    actual = mul(final_stage.new,x)-final_stage.new_offsets
-    if actual.rows != 1:
-        raise ArithmeticError('Expected a single ninth-stage preservation row')
-    # Orient the replayed row by its smooth momentum residual before comparing it.
-    sign = mp.sign(actual[0,1])*mp.sign(expected[1])
+    actual = mul(final_stage.new[row:row+1,:],x)-final_stage.new_offsets[row:row+1,:]
+    sign = orientation if expected is None else mp.sign(actual[0,1])*mp.sign(expected[1])
     residual = sign*actual
-    replay_error = mp.norm(mp.matrix(list(map(abs,residual.T)))-mp.matrix(expected))
-    if replay_error > mp.mpf('1e-23'):
-        raise ArithmeticError(f'The ninth-stage residual did not reproduce the recorded failure: {replay_error}')
-    parent = sign*mul(mul(final_stage.lift,final_stage.inherited),frame.pull)
+    replay_error = None
+    if expected is not None:
+        if final_stage.new.rows != 1:
+            raise ArithmeticError('Expected a single ninth-stage preservation row in the control')
+        replay_error = mp.norm(mp.matrix(list(map(abs,residual.T)))-mp.matrix(expected))
+        if replay_error > mp.mpf('1e-23'):
+            raise ArithmeticError(f'The ninth-stage residual did not reproduce the recorded failure: {replay_error}')
+    parent = sign*preservation_parent(frame,final_stage,row)
     native_errors = norms(mul(native_stage.new,x_native)-native_stage.new_offsets)
     native_prefix = norms(mul(native_stage.inherited,x_native)-native_stage.offsets)
     if max(map(mp.mpf,native_errors+native_prefix)) > tolerance:
@@ -192,7 +199,7 @@ def trace_stage(frame, final_stage, frozen, native_frame, native_stage, native_f
     restored_free = phase_transfer(mul(native_frame.push,native_free),source,chart_map)
     free_omitted = sum((mul(weight,mul(omitted,free_native[start:start+q,:]))
                         for weight,start in zip(weights,(0,p))),mp.zeros(1,free.cols))
-    return dict(residual=matrix_report(residual)[0],replay_error=as_report(replay_error),
+    report = dict(residual=matrix_report(residual)[0],
                 native_stage_residual=native_errors,native_prefix_residual=native_prefix,
                 surface_projection=norms(common_surface-x),native_surface_projection=norms(native_surface-x_native),
                 omitted_normal=matrix_report(omitted_total)[0],within_restored_tangent=matrix_report(within)[0],
@@ -207,6 +214,9 @@ def trace_stage(frame, final_stage, frozen, native_frame, native_stage, native_f
                                             for radius,row in zip(removed,knot_terms.tolist())},
                 dominant_removed_knots=[dict(radius=str(removed[i]),contribution=matrix_report(knot_terms[i:i+1,:])[0])
                                         for i in largest_knots])
+    if replay_error is not None:
+        report['replay_error'] = as_report(replay_error)
+    return (report,parent,rates) if keep_vectors else report
 
 
 def compact_inputs(fixtures, cache):

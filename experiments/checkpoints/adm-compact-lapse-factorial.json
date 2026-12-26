@@ -2394,6 +2394,34 @@
         }
       },
       "response_eligible": true
+    },
+    "fine_single_knot_restore": {
+      "panels": 128,
+      "selection": {
+        "jump_dual_error": "2.031135731789826e-52",
+        "selected_jump": "1.0",
+        "unit_jump_error": "2.706291243885227e-53",
+        "radius": "191/256",
+        "common_test_rows": 70,
+        "modified_test_rows": 71,
+        "integrated_row_norm": "1.438586147150602",
+        "direct_knot_check": {
+          "coarse_splines": 68,
+          "refined_splines": 69,
+          "selected_jump_row_norm": "2366799600.403326",
+          "other_jump_row_maximum": "0.0"
+        }
+      },
+      "ward": {
+        "lapse": "1.151725343341154e-50",
+        "compact_lapse": "1.916786409158007e-48",
+        "spatial": "3.379958651999414e-47"
+      },
+      "ward_gate": {
+        "compatible": true,
+        "failed": []
+      },
+      "preservation_status": "pending_replay"
     }
   },
   "frozen_state": "adm-stage-fifteen-nested-128-shape-state.json",

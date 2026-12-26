@@ -197,7 +197,7 @@ def donor_screen(overlap, fine_hessians):
                 cross_gram_defect=float(np.linalg.norm(overlap.T @ overlap-np.eye(overlap.shape[1]))))
 
 
-def verify_chain(mesh, link, frozen, endpoints, reference, tolerance, publish):
+def verify_chain(mesh, link, frozen, endpoints, reference, tolerance, publish, *, observe=None):
     """Record the frozen-state test on each successive computed constraint space."""
     result = {}
     for gauge in GAUGES:
@@ -231,6 +231,9 @@ def verify_chain(mesh, link, frozen, endpoints, reference, tolerance, publish):
                 print(f'{mesh} panels {gauge}: frozen input failed stage {number}',flush=True)
             checks['passes_stage_14'] = number == 14 and 'blocked_at' not in checks
             publish(result)
+            if observe is not None:
+                observe(gauge,frame,number,stage,checks)
+                publish(result)
         del frame
     return result
 

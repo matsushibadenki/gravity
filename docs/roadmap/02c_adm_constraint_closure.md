@@ -2433,6 +2433,23 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_origin.py \
   --output /path/to/ninth-row-origin.json
 ```
 
+#### Restoring only the outermost omitted compact lapse knot
+
+Keep the 128-panel face action, quadrature, proper half-width \(1/8\), reference boundary charges and archived four-column state. Write \(D\) for the row-normalized jump matrix on fine lapse tests that have been divided by their integrated tensor norms. The coefficients of the added test are \(D^\mathsf{T}(DD^\mathsf{T})^{-1}e_\star\), with \(e_\star\) selecting \(r=191/256\). Multiplication by \(D\) must give \(e_\star\). The integrated add-back has norm \(1.43859\) in the raw tensor chart. The unit-jump error is \(2.71\times10^{-53}\), and the ordinary-lapse, compact-lapse and spatial Ward residuals are \(1.15\times10^{-50}\), \(1.92\times10^{-48}\) and \(3.38\times10^{-47}\), respectively.
+
+An independent spline construction inserts \(191/256\) into the rational coarse knot set. It increases the spline dimension from 68 to 69 and gives an exactly zero fourth-derivative jump row at every other omitted knot. The row norm at the inserted knot is \(2.36680\times10^9\) in the unnormalized spline basis.
+
+Append the test to the 70 common lapse rows and rebuild the kinetic range, primary constraints and gauge frames from the same face action. Verify that the omitted quotient loses one direction and that the restored jump vanishes on the new lapse tangent. Use the same 64 labels in the signed trace so that the restored knot's contribution can be checked against zero. At stage nine orient each new parent by its overlap with the original parent in the common raw canonical coordinates. In addition to the omitted-normal, retained-tangent and native-velocity terms, report \(a_0(v_1-v_0)\) and \((a_1-a_0)v_1\), which separate the change in the determined velocity from the change in the normalized parent. Use each link's inherited affine surface to evaluate its velocity. Test preservation through stage fourteen on the unchanged frozen state and compare cumulative row norms with the existing tolerance.
+
+Run [the single-knot experiment](../../experiments/einstein_compact_lapse_single_knot.py) with the same archive and work directory as the omitted-lapse trace. Its `assembly` phase takes the original fixture and compact-input cache and saves the modified link. Its `control` phase uses the original common-lapse link and the tracked factorial report to checkpoint the original parents and velocities in both gauges. Once both checkpoints exist, run the `replay` phase.
+
+~~~sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_single_knot.py \
+  --phase replay --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --link-checkpoint /path/to/knot191-link.pkl --control-checkpoint /path/to/knot191-control.pkl \
+  --output /path/to/knot191-replay.json
+~~~
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
