@@ -2186,7 +2186,7 @@ The gaps divide the norm of each profile difference by the norm on the finer mes
 
 The radial band \([1/4,1/2]\) contains 74.0% of the squared finest matched gap. The angular trace coefficient \(c\) contributes 83.6% after summing over the full radius. Their intersection therefore contains at least 57.6% of the squared gap. Gauss orders 24 and 32 reproduce these fractions. This identifies a restricted part of the exterior tensor space for testing the response directions.
 
-The shape-controlled state preserves the four-mesh rows within \(9.18\times10^{-20}\) and the bulk pairing within \(4.39\times10^{-56}\). Its even momentum column is identical to that of the joint state. The affine matched momentum correction and its 2.104% finest-mesh gap are the same on the two preparations. For the full correction after pairing restoration, the finest-mesh gap changes from 2.400% to 2.929%. The next comparison should track the exterior response directions in the indicated band and check the sensitivity of the full gap to the pairing restoration at a fixed physical input.
+The shape-controlled state preserves the four-mesh rows within \(9.18\times10^{-20}\) and the bulk pairing within \(4.39\times10^{-56}\). Its even momentum column is identical to that of the joint state. The affine matched momentum correction and its 2.104% finest-mesh gap are the same on the two preparations. For the full correction after pairing restoration, the finest-mesh gap changes from 2.400% to 2.929%.
 
 An independent sum of the matched ADM action terms at 64 and 128 panels reproduces the raw drive within \(9.66\times10^{-25}\). The remaining fraction of the regional kinetic terms changes from \(2.31\times10^{-8}\) to \(3.96\times10^{-9}\). On the common tangent, with the measured weak momentum moments held fixed, the finest-pair matched momentum difference is \(5.15\times10^{-14}\), or \(1.45\times10^{-7}\) relative to the fine correction. This motivates comparing the response directions gained on the mesh-dependent tangents. [Four-mesh numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-nested-128.json)
 
@@ -2206,6 +2206,55 @@ done
 For the 128-panel check, export the new chart and chain with the same profile command using `--panels 64 128`. Include 128 in the `transfer` phase and keep a copy of the coarse binary checkpoint at a separate path. Run `extend --panels 16 32 64 128 --source-state /path/to/coarse/shared-state.pkl` with the enlarged work directory. The extension record gives the defects of the untouched input and the changes after any joint preparation. If the phase is retained, an `audit-native` run on 64 and 128 panels suffices for the new comparison. A changed phase calls for the full four-mesh audit.
 
 The radial transfer now contracts one measure-weighted interpolation stencil per panel. Its adjoint uses the transpose of that very stencil. The exact matrix path reuses the converted right factor in the transfer residual and retains the working-precision entries in sparse canonical blocks. In a standalone fixture with 28 Gauss nodes, 100 columns and one panel split into eight, the transferred samples differ from the earlier calculation by \(8.63\times10^{-52}\) in the weighted norm. The two measured CPU times are 1.65 and 0.77 seconds for this fixture.
+
+### Separating the exterior response from pairing restoration
+
+Use the shape-controlled stage-fourteen phase at proper half-width \(1/8\) and the same six initial charges on 64 and 128 exterior panels. Let \(P_i\) project onto the native correction tangent after the inherited equations and the baseline stage-fifteen row have been fixed. Let \(r_i\) be the matched ADM preservation covector pulled into the native baseline chart, and \(d_i\) its signed residual after the baseline update. The even momentum increment is \(a_i P_i v_i\), where
+
+\[
+v_i = \operatorname{sgn}(d_i)r_i/\|r_i\|,\qquad
+a_i = |d_i|\|r_i\|/\|P_i r_i\|^2 .
+\]
+
+Lift both charts into the common tensor sample space with their edge, charge and shift slots. The cross pullbacks use the adjoint radial sampler at the action quadrature. They compare the two native tangents without requiring either lapse-restricted space to embed in the other. In the common space write \(\bar x=(x_f+x_c)/2\) and \(\Delta x=x_f-x_c\) for the fine and coarse results. The midpoint identity gives
+
+\[
+\Delta(aPv) =
+\bar a\,\bar P\,\Delta v+
+\bar a\,\Delta P\,\bar v+
+\Delta a\,\overline{Pv}.
+\]
+
+Measure the three contributions in the common weighted momentum norm and in the intersection of the angular trace component \(c\) with \(1/4\le r\le1/2\). The signed share of a contribution \(u\) is \(\langle u,\Delta(aPv)\rangle/\|\Delta(aPv)\|^2\) in the selected momentum sector. The shares sum to one. They can be negative when contributions cancel. The split uses the preservation covectors in the stated ADM charts.
+
+Compare the existing ordered pairing update with an update that solves the six antisymmetric pairing equations by a minimum-norm Newton step on all four columns. Both prescriptions start from the same affine fit and use the same locked tangent. Check the full pairing after each step, the changes in the inherited rows, and the residuals of the two final preservation equations.
+
+At 52 digits and a rank cutoff of \(10^{-18}\), the measured adjoint defect on the two normalized covectors rounds to zero. At Gauss orders 24 and 32, the common radial profiles reproduce the match and ordered restoration from the previous replay. Both gauges give the same percentages in the table. The absolute gauge difference of all measured even momentum profiles is below \(7.50\times10^{-47}\), and each response budget reconstructs its measured difference within \(3.78\times10^{-45}\) in relative norm.
+
+| Sector of the affine gap | Row share | Tangent share | Scale share |
+| --- | ---: | ---: | ---: |
+| Entire even momentum profile | −1.700% | 101.679% | 0.020% |
+| Angular trace \(c\) on \(1/4\le r\le1/2\) | −1.778% | 101.798% | −0.020% |
+
+The intersection contains 70.46% of the squared affine gap. The unit covectors on the two meshes have common overlap \(0.999999999389\). The tangent difference accounts for the observed discrepancy in this decomposition. The row term opposes it slightly. The result locates the numerical issue in the projected correction space on the tested meshes.
+
+| Pairing prescription | 64-panel phase change norm | 128-panel phase change norm | Even momentum profile gap |
+| --- | ---: | ---: | ---: |
+| Affine update before pairing restoration |  |  | 2.1044% |
+| Sequential restoration | \(1.17066\times10^{-4}\) | \(1.17075\times10^{-4}\) | 2.9286% |
+| Simultaneous restoration | \(2.90772\times10^{-5}\) | \(2.93224\times10^{-5}\) | 2.8689% |
+
+The phase change is measured from the affine update on each mesh. The gap divides the common profile difference by the finer profile norm. The simultaneous solve uses four rank-six steps in each gauge and lowers the total pairing correction by a factor close to four. Its effect on the mesh gap is 0.060 percentage points. Both restorations reach the same bulk pairing within \(3.41\times10^{-53}\), leave the locked rows fixed within \(2.90\times10^{-51}\), and satisfy the two new rows within \(5.68\times10^{-52}\). The profile plateau remains resolved on this mesh pair.
+
+Hold the matched preservation covector fixed for the next refinement. Compare the projection on the image of the 64-panel admissible tangent with the 128-panel native projection, then release directions according to their angular trace weight in the measured band. Test whether the missing response is explained by new admissible directions or by rotation of the inherited directions. Keep the endpoint and charge conditions in the comparison.
+
+The [response replay](../../experiments/einstein_stage_fifteen_response.py) uses the same locally prepared archives and the [shape-controlled phase](../../experiments/checkpoints/adm-stage-fifteen-nested-128-shape-state.json). Its [numerical checkpoint](../../experiments/checkpoints/adm-stage-fifteen-exterior-response.json) stores both gauges and both quadratures.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_response.py \
+  --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --output /path/to/shape-controlled/exterior-response.json
+```
 
 ### Relational tests for conformal structure and physical scale
 
