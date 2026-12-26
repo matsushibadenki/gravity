@@ -89,6 +89,26 @@ class Frame:
     endpoint_values: object
 
 
+def frame_drift(drift, push, pull, shear, gauge):
+    """Apply the coordinate shear through its changed rows and columns only."""
+    if gauge == 'average':
+        # The frozen link can come from an archive at higher working precision.
+        return 1*drift
+    columns = sorted({j for _,j in shear._matrix__data})
+    rows = sorted({i for i,_ in shear._matrix__data})
+    through_push = 1*drift
+    if not columns:
+        return 1*through_push
+    changed = mul(drift,horizontal(*(push[:,j] for j in columns)))
+    for i,j in enumerate(columns):
+        through_push[:,j] = changed[:,i]
+    changed = mul(adm.stack(*(pull[i,:] for i in rows)),through_push)
+    result = 1*through_push
+    for i,j in enumerate(rows):
+        result[j,:] = changed[i,:]
+    return result
+
+
 def gauge_frame(link, gauge, cutoff):
     push,pull,gauge_rows,_,slots,_ = adm.prepare_phase(link,gauge,cutoff)
     gauge_conditions = (link.frames[:3,:]+link.frames[3:,:])/2 if gauge=='average' else link.frames[:3,:]
@@ -108,7 +128,7 @@ def gauge_frame(link, gauge, cutoff):
     groups = (*link.primary_groups,('frame_gauge',3),('charge_sums',3))
     equations = adm.stack(mul(adm.stack(link.dressed_primary,gauge_conditions),push),levels)
     reference = mul(pull,horizontal(link.master_rates['smooth'],link.alternate_packet[1]['smooth']))
-    return Frame(link,push,pull,mul(pull,mul(link.hamiltonian_drift,push)),
+    return Frame(link,push,pull,frame_drift(link.hamiltonian_drift,push,pull,link.shear,gauge),
                  orthogonal_columns(mul(pull,link.multiplier_flow)),rows,offsets,phase,reference,
                  equations,groups,endpoint_rows,mul(endpoint_rows,phase))
 

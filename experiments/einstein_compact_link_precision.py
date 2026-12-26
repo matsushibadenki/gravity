@@ -1,6 +1,7 @@
 """Reassemble the refined homogeneous ADM link in working precision."""
 
 import argparse
+from contextlib import contextmanager
 from copy import copy
 import json
 from bisect import bisect_left, bisect_right
@@ -29,6 +30,7 @@ except ImportError:
 
 HALF_WIDTH = Fraction(1, 8)
 TENSOR_ANGULAR_WEIGHTS = (1,12,2,12)
+_CERTIFY_BALL_PRODUCTS = False
 
 
 def scalar(value):
@@ -64,8 +66,8 @@ def integer_matrix(value):
     return fmpz_mat(value.rows, value.cols, coefficients), exponent
 
 
-def multiply_right(right):
-    """Prepare an invariant dyadic right factor for repeated products."""
+def integer_right(right):
+    """Prepare the common-exponent integer representation of the right factor."""
     if fmpz_mat is None:
         return lambda left: exact_matrix_product(left, right)
     b, b_exp = integer_matrix(right)
@@ -82,6 +84,75 @@ def multiply_right(right):
                     from_man_exp(int(value),a_exp+b_exp,precision,round_nearest))
         return result
     return multiply
+
+
+@contextmanager
+def certified_ball_products():
+    """Use a ball product only when it certifies the same dyadic rounding."""
+    global _CERTIFY_BALL_PRODUCTS
+    previous = _CERTIFY_BALL_PRODUCTS
+    _CERTIFY_BALL_PRODUCTS = fmpz_mat is not None
+    try:
+        yield
+    finally:
+        _CERTIFY_BALL_PRODUCTS = previous
+
+
+def ball_matrix(value):
+    entries = [0]*(value.rows*value.cols)
+    for (i,j),item in value._matrix__data.items():
+        sign,man,exp,_ = item._mpf_
+        entries[i*value.cols+j] = arb(((-1 if sign else 1)*int(man),exp))
+    return arb_mat(value.rows,value.cols,entries)
+
+
+def ball_right(right):
+    """Bound the rounded product with a per-entry exponent representation."""
+    b = ball_matrix(right)
+    exact = None
+
+    def multiply(left):
+        nonlocal exact
+        if not left.rows or not right.cols or not left.cols:
+            return mp.zeros(left.rows,right.cols)
+        precision = mp.mp.prec
+
+        def rounded(point):
+            man,exp = point.man_exp()
+            return from_man_exp(int(man),int(exp),precision,round_nearest)
+
+        before = ctx.prec
+        try:
+            ctx.prec = precision+40
+            enclosure = (ball_matrix(left)*b).entries()
+            result = mp.zeros(left.rows,right.cols)
+            uncertain = []
+            for index,value in enumerate(enclosure):
+                if value.is_exact():
+                    item = rounded(value)
+                else:
+                    item = rounded(value.lower())
+                    if item != rounded(value.upper()):
+                        uncertain.append(divmod(index,right.cols))
+                        continue
+                if item[1]:
+                    result._matrix__data[divmod(index,right.cols)] = mp.make_mpf(item)
+        finally:
+            ctx.prec = before
+        if len(uncertain) > 64:
+            if exact is None:
+                exact = integer_right(right)
+            return exact(left)
+        for i,j in uncertain:
+            result[i,j] = exact_matrix_product(left[i:i+1,:],right[:,j:j+1])[0]
+        return result
+
+    return multiply
+
+
+def multiply_right(right):
+    """Prepare an invariant right factor for exact rounded products."""
+    return ball_right(right) if _CERTIFY_BALL_PRODUCTS else integer_right(right)
 
 
 def product(left, right):
@@ -859,21 +930,26 @@ class Link:
     junction_test_audits: tuple | None = None
 
 
-def extend_lapse_span(baseline, compact, cutoff):
-    """Retain the shared lapse tests and resolve only the independent compact quotient."""
-    existing = row_span(baseline,cutoff)[0]
+def lapse_normal_span(baseline, compact, cutoff, *, tight_bounds=False):
+    """Find the ordinary and independent compact lapse normals."""
+    existing = row_span(baseline,cutoff,tight_bounds=tight_bounds)[0]
     residual = compact-product(product(compact,existing.T),existing)
-    added, discarded, retained = row_span(residual,cutoff)
+    added, discarded, retained = row_span(residual,cutoff,tight_bounds=tight_bounds)
     if added.rows:
         added -= product(product(added,existing.T),existing)
         added = product(whitener(product(added,added.T)).T,added)
-    complete = stack(existing,added)
-    tangent = complement(complete)
     scale = mp.norm(compact)
     audit = dict(baseline_rank=existing.rows, added_rank=added.rows, candidate_count=compact.rows,
                  added_rank_gap=[discarded,retained],
-                 compact_leak_before=mp.norm(residual)/scale,
-                 compact_leak_after=mp.norm(product(compact,tangent))/scale)
+                 compact_leak_before=mp.norm(residual)/scale)
+    return stack(existing,added),audit
+
+
+def extend_lapse_span(baseline, compact, cutoff):
+    """Retain the shared lapse tests and resolve only the independent compact quotient."""
+    complete,audit = lapse_normal_span(baseline,compact,cutoff)
+    tangent = complement(complete)
+    audit['compact_leak_after'] = mp.norm(product(compact,tangent))/mp.norm(compact)
     return tangent,audit
 
 
@@ -989,20 +1065,28 @@ def regional_action_drifts(faces, tangent, momentum_to_velocity, masses, spatial
     return tuple(parts)
 
 
+def ordinary_lapse_rows(faces):
+    """Assemble the signed face lapse equations, including the radial embeddings."""
+    kappa = mp.mpf('.1')
+    blocks = []
+    for sign,face in zip((1,-1),faces):
+        ends = mp.matrix([8*kappa*sign,2*kappa*sign]+[0]*(face.lapse.rows-2))
+        blocks.append(stack(face.lapse.T,ends.T).T)
+    return stack(*(block.T for block in blocks)).T
+
+
 def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False, *,
                   keep_lapse_geometry=False, keep_master_field=True):
     kappa = mp.mpf('.1')
-    masses, lapses, crosses, spatial = [], [], [], []
+    masses, crosses, spatial = [], [], []
     shift_count = faces[0].shift.cols
     for sign,face in zip((1,-1),faces):
         masses.append(with_corner(face.mass,-kappa*sign*face.trace/2,-4*kappa*sign))
-        ends = mp.matrix([8*kappa*sign,2*kappa*sign]+[0]*(face.lapse.rows-2))
-        lapses.append(stack(face.lapse.T,ends.T).T)
         crosses.append(stack(product(-face.mass,face.shift),
                              mp.matrix([[-2*kappa*sign,-6*kappa*sign]+[0]*(shift_count-2)])))
         spatial.append(with_corner(face.spatial,face.embedding,-12*kappa*sign))
     mass, cross = diagonal(*masses), stack(*crosses)
-    lapse = stack(*(a.T for a in lapses)).T
+    lapse = ordinary_lapse_rows(faces)
     lapse_cutoff = mp.mpf('1e-12')
     lapse_audit = None
     if faces[0].compact_lapse is None:

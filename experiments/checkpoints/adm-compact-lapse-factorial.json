@@ -301,7 +301,43 @@
           "passes_stage_14": false
         }
       },
-      "response_eligible": false
+      "response_eligible": false,
+      "omitted_spline_quotient": {
+        "working_digits": 52,
+        "removed_count": 64,
+        "rank": 64,
+        "rank_bounds": [
+          "1.609743692799219e-52",
+          "0.08361520103597944"
+        ],
+        "dual_error": "2.108080090687582e-52",
+        "fine_test_count": 134,
+        "removed_knots_progression": [
+          "65/256",
+          "1/128",
+          "191/256"
+        ],
+        "integrated_action": {
+          "working_digits": 52,
+          "raw_tensor_dimension": 925,
+          "ordinary_lapse_rank": 23,
+          "common_compact_rank": 68,
+          "omitted_integrated_rank": 64,
+          "omitted_bounds": [
+            "3.190740537556625e-51",
+            "0.09242531987795803"
+          ],
+          "knot_image_reconstruction": "5.515551071217467e-51",
+          "relative_knot_image_reconstruction": "5.204279077888708e-52",
+          "analytic_rows_in_quotient": "2.417945343839906e-53",
+          "knot_dual_error": "2.031135731789826e-52"
+        }
+      },
+      "origin_preparation": {
+        "stage": 9,
+        "native_lapse_tangent_dimension": 770,
+        "status": "ninth_row_contraction_pending"
+      }
     },
     "coarse_local_hessian_tensors": {
       "knots": [

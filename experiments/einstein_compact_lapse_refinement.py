@@ -1,6 +1,7 @@
 """Separate compact lapse tests from the tensor chart at fixed ADM initial data."""
 
 import argparse
+from contextlib import nullcontext
 from dataclasses import replace
 from fractions import Fraction
 import gc
@@ -203,7 +204,9 @@ def verify_chain(mesh, link, frozen, endpoints, reference, tolerance, publish):
         frame = gauge_frame(link,gauge,mp.mpf(reference['cutoffs']['primary']))
         candidate = mul(frame.pull,frozen)
         endpoint = norms(mul(frame.endpoint_rows,candidate)-endpoints[gauge])
-        primary = norms(mul(frame.rows,candidate)-frame.offsets)
+        primary_residual = mul(frame.rows,candidate)-frame.offsets
+        primary = norms(primary_residual)
+        cumulative = [mp.fdot(primary_residual[:,i],primary_residual[:,i]) for i in range(candidate.cols)]
         checks = dict(endpoint=endpoint,primary=primary,stages={},passes_stage_14=False)
         result[gauge] = checks
         print(f'{mesh} panels {gauge}: fixed endpoint and primary checks',flush=True)
@@ -213,12 +216,17 @@ def verify_chain(mesh, link, frozen, endpoints, reference, tolerance, publish):
         stages = preservation_stages(frame,mp.mpf(reference['cutoffs']['multiplier']),
                                      mp.mpf(reference['cutoffs']['row']),steps=14)
         for number,stage in enumerate(stages,1):
-            values = norms(mul(stage.new,candidate)-stage.new_offsets)
+            residual = mul(stage.new,candidate)-stage.new_offsets
+            for i in range(candidate.cols):
+                cumulative[i] += mp.fdot(residual[:,i],residual[:,i])
+            cumulative_norms = list(map(mp.sqrt,cumulative))
+            values = norms(residual)
             checks['stages'][number] = dict(residual=values,rank=stage.new.rows,
+                                            cumulative_residual=list(map(as_report,cumulative_norms)),
                                             multiplier_rank=stage.resolved.rows,
                                             row_bounds=list(map(as_report,stage.row_bounds)),
                                             multiplier_bounds=list(map(as_report,stage.multiplier_bounds)))
-            if max(map(mp.mpf,values)) > tolerance and 'blocked_at' not in checks:
+            if max(cumulative_norms) > tolerance and 'blocked_at' not in checks:
                 checks['blocked_at'] = number
                 print(f'{mesh} panels {gauge}: frozen input failed stage {number}',flush=True)
             checks['passes_stage_14'] = number == 14 and 'blocked_at' not in checks
@@ -311,24 +319,28 @@ def local_hessian_ward(reference, order):
                 maximum_relative=as_report(max(relative)))
 
 
-def transport_face_fields(source, native, faces, source_cuts, destination_cuts, order):
-    """Transfer the four frozen fields without assuming that whole trial spaces nest."""
+def frozen_face_samples(source, native):
+    """Retain the frozen columns and seam data without carrying the archived link."""
     q,p,tail = edges_of_phase(source)
     samplers,lift,*_ = source.comparison_geometry
     coefficients = mul(lift,adm.stack(native[:q,:].T,native[p:p+q,:].T).T)
     edges = (coefficients[samplers[0].cols:samplers[0].cols+1,:],
              coefficients[coefficients.rows-1:,:])
+    auxiliary = adm.stack(native[q:p,:],native[p+q:tail,:],native[tail:,:])
+    return tuple(weighted_face_fields(source,native)),edges,auxiliary
+
+
+def transport_face_fields(fields, edges, faces, source_cuts, destination_cuts, order):
+    """Transfer the four frozen fields without assuming that whole trial spaces nest."""
     fitted,errors = [],[]
-    for face,fields,a,b,edge in zip(faces,weighted_face_fields(source,native),
-                                    source_cuts,destination_cuts,edges):
-        values = transfer_tensor_samples(fields,a,b,order,order)
+    for face,samples,a,b,edge in zip(faces,fields,source_cuts,destination_cuts,edges):
+        values = transfer_tensor_samples(samples,a,b,order,order)
         width = values.cols//len(adm.TENSOR_ANGULAR_WEIGHTS)
         ordered = adm.stack(*(values[:,k*width:(k+1)*width] for k in range(len(adm.TENSOR_ANGULAR_WEIGHTS))))
         fit = mul(face.tensor_samples.T,ordered)
         errors.extend(norms(ordered-mul(face.tensor_samples,fit)))
         fitted.append(adm.stack(fit,edge))
-    auxiliary = adm.stack(native[q:p,:],native[p+q:tail,:],native[tail:,:])
-    return adm.stack(*fitted),auxiliary,errors
+    return adm.stack(*fitted),errors
 
 
 def local_refinement(archive, work, state, reference, tolerance, output, report, checkpoint=None):
@@ -348,6 +360,11 @@ def local_refinement(archive, work, state, reference, tolerance, output, report,
     info = dict(knots=list(map(str,LOCAL_KNOTS)),direct_spatial_ward=[local_hessian_ward(reference,order)])
     report['cases']['coarse_local_hessian_tensors'] = info
     output.write_text(json.dumps(report,indent=2)+'\n')
+    coarse = get_link(archive,mesh,'paired4')
+    native,endpoints = load_frozen(work,mesh,'paired4',state)
+    original = phase_lift_only(coarse)
+    fields,edges,auxiliary = frozen_face_samples(coarse,native)
+    del coarse
     shell = [2-r for r in reversed(coarse_edges)]
     outer = adm.assemble_face(
         shell,shell,[],tests,shift_count,nodes,weights,mp.mpf(reference['cutoffs']['chart']),
@@ -364,11 +381,8 @@ def local_refinement(archive, work, state, reference, tolerance, output, report,
         keep_master_field=False)
     source_cuts = tuple(radial_cuts(mesh,boundary,side) for side in (True,False))
     refined_cuts = (sorted(set(source_cuts[0])|set(LOCAL_KNOTS)),source_cuts[1])
-    coarse = get_link(archive,mesh,'paired4')
-    native,endpoints = load_frozen(work,mesh,'paired4',state)
-    original = phase_lift_only(coarse)
-    raw,auxiliary,trial_errors = transport_face_fields(coarse,native,(inner,outer),source_cuts,refined_cuts,order)
-    del coarse
+    raw,trial_errors = transport_face_fields(fields,edges,(inner,outer),source_cuts,refined_cuts,order)
+    del fields,edges
     info.update(compact_test_rows=inner.compact_lapse.rows,tensor_dimension=inner.tensor_samples.cols,
                 physical_trial_errors=trial_errors,ward=ward_checks(inner,inner.compact_lapse))
     cutoff = mp.mpf(reference['cutoffs']['primary'])
@@ -528,6 +542,8 @@ def main():
     parser.add_argument('--work',type=Path)
     parser.add_argument('--fixtures',type=Path,help='Cache of the fine face action for the tests and donor controls')
     parser.add_argument('--link-checkpoint',type=Path,help='Save or resume the reassembled link and embedded phase')
+    parser.add_argument('--certified-products',action='store_true',
+                        help='Use interval-certified products with exact rounding and integer fallback')
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args()
     if args.case == 'local-ward':
@@ -544,7 +560,8 @@ def main():
         parser.error('--fixtures is required for the fine-test and donor controls')
     gc.disable()
     try:
-        with mp.workdps(52):
+        products = adm.certified_ball_products() if args.certified_products else nullcontext()
+        with mp.workdps(52),products:
             evaluate(args.archive,args.work,args.output,args.fixtures,args.case,args.link_checkpoint)
     finally:
         gc.enable()

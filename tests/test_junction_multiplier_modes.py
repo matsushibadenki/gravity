@@ -2,8 +2,21 @@ from types import SimpleNamespace
 
 import mpmath as mp
 
-from einstein_junction_multiplier_modes import additional_directions, replay
+from einstein_junction_multiplier_modes import additional_directions, frame_drift, replay
 from einstein_compact_link_precision import product
+
+
+def test_sparse_frame_drift_matches_both_full_products():
+    with mp.workdps(64):
+        drift = mp.matrix([[mp.pi,2,-1,1],[3,-mp.e,2,0],[0,5,6,mp.sqrt(2)],[7,8,9,10]])
+        shear = mp.zeros(4)
+        shear[0,1],shear[3,2] = mp.mpf('0.2'),mp.mpf('0.3')
+    with mp.workdps(42):
+        eye = mp.eye(4)
+        push,pull = eye-shear,eye+shear
+
+        assert frame_drift(drift,push,pull,shear,'inner') == product(pull,product(drift,push))
+        assert frame_drift(drift,eye,eye,shear,'average') == product(eye,product(drift,eye))
 
 
 def test_rank_changes_when_a_tangent_multiplier_is_withheld():

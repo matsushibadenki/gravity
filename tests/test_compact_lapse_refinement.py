@@ -115,3 +115,24 @@ def test_failed_frozen_stage_still_records_both_preservation_chains(monkeypatch,
             assert result['blocked_at'] == 1
             assert len(result['stages']) == 14
             assert not result['passes_stage_14']
+
+
+def test_preservation_gate_checks_accumulated_row_residuals(monkeypatch, tmp_path):
+    with mp.workdps(40):
+        eye = mp.eye(3)
+        initial = mp.matrix([0,mp.mpf('.8'),mp.mpf('.8')])
+        frame = SimpleNamespace(pull=eye,rows=eye[:1,:],offsets=mp.zeros(1,1),
+                                endpoint_rows=eye[:1,:],drift=mp.matrix([[0,1,0],[0,0,1],[0,0,0]]),
+                                flow=mp.zeros(3,0),phase=initial)
+        monkeypatch.setattr(controls,'gauge_frame',lambda link,gauge,cutoff: frame)
+        endpoints = {gauge:mp.zeros(1,1) for gauge in controls.GAUGES}
+        cutoff = '1e-12'
+        reference = {'cutoffs':dict(primary=cutoff,multiplier=cutoff,row=cutoff)}
+        case = {}
+        controls.record_preservation(64,None,initial,endpoints,reference,mp.mpf(1),case,
+                                     {'cases':{'frozen':case}},tmp_path/'progress.json')
+
+        for result in case['gauges'].values():
+            assert result['blocked_at'] == 2
+            assert mp.mpf(result['stages'][2]['residual'][0]) < 1
+            assert mp.mpf(result['stages'][2]['cumulative_residual'][0]) > 1

@@ -2383,6 +2383,26 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_refinement.
 
 The modified-chart replay writes each completed constraint stage to the output before proceeding. Add `--link-checkpoint /path/to/assembled.pkl` to preserve the assembled link and its frozen data after the embedding check. The `resume` control takes the same checkpoint and an output path and replays the two gauges without repeating radial assembly. The radial sampler is transformed in blocks with the original exact dot products. The four frozen columns are transferred directly, and the successive preservation stages reuse the exact dyadic representation of the working-precision drift.
 
+#### Tracing the ninth row to the omitted lapse tests
+
+Write the compact lapse smearing as \(n_g=(3g+s g')/16\) with \(s=r^2\). The spline \(g\) is piecewise quartic and \(C^3\). At every fine knot missing from the coarse grid, define \(D_i(g)=[g^{(4)}]_i\). Vanishing of the jump makes the quartic pieces on either side agree, since their first four Taylor coefficients already agree. The kernel of the 64 jumps is therefore the coarse spline space with the original endpoint conditions. The smearing map is injective on the regular spline space because the homogeneous solution \(g\propto s^{-3}\) is singular at the origin. Both analytic smearings are shared. The omitted knot radii are \((65+2j)/256\) for \(0\le j<64\). The 52-digit jump matrix on the 134 fine test columns has rank 64. Its normalized dual reconstructs the identity with residual \(2.11\times10^{-52}\).
+
+The independent test of the integrated ADM matrices gives 925 raw tensor and embedding coordinates, ordinary lapse rank 23, and common compact rank 68. Projecting the fine lapse equations past these retained rows leaves rank 64. The normalized knot-jump dual reconstructs the projected test matrix with relative Frobenius error \(5.20\times10^{-52}\). The two common analytic rows have combined quotient norm \(2.42\times10^{-53}\). These values verify that the knot coordinates resolve the omitted ADM covectors with the original action and quadrature.
+
+On the common-lapse tangent, restrict the native fine lapse rows to obtain the omitted normal space. Let \(a=L_9 C_8\) be the normalized ninth preservation parent in native canonical variables and \(Q\) the orthogonal projector onto those omitted normals in the metric and canonical momentum slots. Recompute the determined multiplier velocity \(v_c\) on the inherited affine surface. Map the archived native fine velocity \(v_f\) into the common tensor tangent. The signed residual decomposes as \(aQ(v_c-v_f)+a(1-Q)(v_c-v_f)+av_f\). Resolve the first term using the dual of the original fine test rows and then the dual of the removed knots. Record the residual closure, the trace of the native velocity against the omitted lapse rows and the sensitivity of the separated term to free multipliers. A large component in the retained tangent or significant multiplier sensitivity limits a direct causal attribution to the omitted normals. The jump rank alone cannot identify the source of the ninth-row residual.
+
+The trace reuses a checkpoint of the ADM action blocks with the tall sample maps removed. For each matrix dot product, accept a ball-enclosed value only when both bounds round to the same working-precision dyadic result. Evaluate unresolved entries by integer arithmetic. This preserves the original rounding and avoids promoting small entries to a single very large common exponent when a local bound suffices. The same option is available to the fixed-state replay as `--certified-products`.
+
+Use `--geometry-only` with the fixture, compact-input cache and output path to reproduce the integrated quotient without a time-link replay.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_origin.py \
+  --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --fixtures /path/to/compact-lapse-fixture.pkl --record /path/to/common-tests.json \
+  --compact-inputs /path/to/origin-inputs.pkl --link-checkpoint /path/to/origin-link.pkl \
+  --output /path/to/ninth-row-origin.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
