@@ -68,6 +68,8 @@ def test_original_principal_pairs_follow_permutation_and_common_sign():
 
     assert [pair['candidate_index'] for pair in matches] == [1,0]
     np.testing.assert_allclose([pair['pair_overlap'] for pair in matches],1)
+    np.testing.assert_allclose([pair['paired_projection'] for pair in matches],1)
+    np.testing.assert_allclose([pair['side_projections'] for pair in matches],1)
     report = original_norm_rotation(candidates,np.array([1.,.5]),np.array([3.,-2.]),
                                     (np.eye(3),np.eye(3)),(np.zeros(3),np.ones(3)),matches)
     assert np.isclose(report['angular_trace_gap'],np.sqrt(3))

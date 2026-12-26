@@ -2448,6 +2448,345 @@
         "7.947162364719341e-52",
         "7.947162364719341e-52"
       ]
+    },
+    "local_control_response": {
+      "half_width": "1/8",
+      "original_lock": {
+        "rank": 824,
+        "mapping_error": "0.0",
+        "projector_error": [
+          "7.947162364719341e-52",
+          "7.947162364719341e-52"
+        ]
+      },
+      "gauges": {
+        "average": {
+          "projected_row_norm": "2.21682264842701e-7",
+          "row_defect": "4.105726688620108e-52",
+          "lock_defect": "2.372994215956499e-51",
+          "correction_lock_rank": 826,
+          "quadratures": {
+            "24": {
+              "original": {
+                "angular_trace_gap": 2.84428858477148e-06,
+                "angular_trace_rotation": 3.834003259489568e-06,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 442,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000002,
+                      1.0000000000000009
+                    ],
+                    "cosine": 0.21737505740890345,
+                    "angle_deg": 77.44509588859054,
+                    "band_rotation": 3.4690213934062113e-06,
+                    "signed_rotation_share": 0.8553153314323523
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 441,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000007,
+                      1.0000000000000004
+                    ],
+                    "cosine": 0.23498464757557808,
+                    "angle_deg": 76.4092821968699,
+                    "band_rotation": 1.2408530256983613e-06,
+                    "signed_rotation_share": 0.1386800159504262
+                  }
+                ]
+              },
+              "modified": {
+                "angular_trace_gap": 2.984874535062839e-07,
+                "angular_trace_rotation": 4.398179825496097e-11,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 437,
+                    "pair_overlap": 0.02045415396232094,
+                    "side_overlaps": [
+                      0.021750892011246033,
+                      0.019157415913395846
+                    ],
+                    "cosine": 0.24680267009984738,
+                    "angle_deg": 75.71160900989697,
+                    "band_rotation": 6.070731210257477e-12,
+                    "signed_rotation_share": 0.026996968545592092,
+                    "angle_change_deg": -1.7334868786935687,
+                    "band_rotation_change": -3.469015322675001e-06
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 438,
+                    "pair_overlap": 0.9297163826583551,
+                    "side_overlaps": [
+                      0.9248239547017603,
+                      0.9346088106149499
+                    ],
+                    "cosine": 0.2325244836094093,
+                    "angle_deg": 76.55425565054801,
+                    "band_rotation": 1.9295765153469355e-12,
+                    "signed_rotation_share": -0.004893458991861749,
+                    "angle_change_deg": 0.1449734536781193,
+                    "band_rotation_change": -1.240851096121846e-06
+                  }
+                ]
+              },
+              "gap_change": -2.545801131265196e-06
+            },
+            "32": {
+              "original": {
+                "angular_trace_gap": 2.844288584771479e-06,
+                "angular_trace_rotation": 3.834003259489568e-06,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 442,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000002,
+                      1.0000000000000009
+                    ],
+                    "cosine": 0.21737505740890345,
+                    "angle_deg": 77.44509588859054,
+                    "band_rotation": 3.4690213934062105e-06,
+                    "signed_rotation_share": 0.8553153314323535
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 441,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000007,
+                      1.0000000000000004
+                    ],
+                    "cosine": 0.23498464757557808,
+                    "angle_deg": 76.4092821968699,
+                    "band_rotation": 1.2408530256983617e-06,
+                    "signed_rotation_share": 0.1386800159504264
+                  }
+                ]
+              },
+              "modified": {
+                "angular_trace_gap": 2.9848745350628376e-07,
+                "angular_trace_rotation": 4.398179825483269e-11,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 437,
+                    "pair_overlap": 0.02045415396232094,
+                    "side_overlaps": [
+                      0.021750892011246033,
+                      0.019157415913395846
+                    ],
+                    "cosine": 0.24680267009984738,
+                    "angle_deg": 75.71160900989697,
+                    "band_rotation": 6.070731210257477e-12,
+                    "signed_rotation_share": 0.026996968545771365,
+                    "angle_change_deg": -1.7334868786935687,
+                    "band_rotation_change": -3.469015322675e-06
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 438,
+                    "pair_overlap": 0.9297163826583551,
+                    "side_overlaps": [
+                      0.9248239547017603,
+                      0.9346088106149499
+                    ],
+                    "cosine": 0.2325244836094093,
+                    "angle_deg": 76.55425565054801,
+                    "band_rotation": 1.9295765153469355e-12,
+                    "signed_rotation_share": -0.004893458991900194,
+                    "angle_change_deg": 0.1449734536781193,
+                    "band_rotation_change": -1.2408510961218464e-06
+                  }
+                ]
+              },
+              "gap_change": -2.5458011312651952e-06
+            }
+          },
+          "first_original_pair_projection_bound": {
+            "candidate_dimension_upper_bound": 441,
+            "projection_norm_upper_bound": 0.5652739413590955,
+            "orthogonal_squared_norm_fraction_lower_bound": 0.6804653712203539
+          }
+        },
+        "inner": {
+          "projected_row_norm": "2.21682264842701e-7",
+          "row_defect": "5.889007039788748e-52",
+          "lock_defect": "2.64806402171654e-51",
+          "correction_lock_rank": 826,
+          "quadratures": {
+            "24": {
+              "original": {
+                "angular_trace_gap": 2.84428858477148e-06,
+                "angular_trace_rotation": 3.834003259489568e-06,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 442,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000002,
+                      1.0000000000000009
+                    ],
+                    "cosine": 0.21737505740890345,
+                    "angle_deg": 77.44509588859054,
+                    "band_rotation": 3.4690213934062113e-06,
+                    "signed_rotation_share": 0.8553153314323523
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 441,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000007,
+                      1.0000000000000004
+                    ],
+                    "cosine": 0.23498464757557808,
+                    "angle_deg": 76.4092821968699,
+                    "band_rotation": 1.2408530256983613e-06,
+                    "signed_rotation_share": 0.1386800159504262
+                  }
+                ]
+              },
+              "modified": {
+                "angular_trace_gap": 2.984874535062839e-07,
+                "angular_trace_rotation": 4.398179825496097e-11,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 437,
+                    "pair_overlap": 0.02045415396232094,
+                    "side_overlaps": [
+                      0.021750892011246033,
+                      0.019157415913395846
+                    ],
+                    "cosine": 0.24680267009984738,
+                    "angle_deg": 75.71160900989697,
+                    "band_rotation": 6.070731210257477e-12,
+                    "signed_rotation_share": 0.026996968545592092,
+                    "angle_change_deg": -1.7334868786935687,
+                    "band_rotation_change": -3.469015322675001e-06
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 438,
+                    "pair_overlap": 0.9297163826583551,
+                    "side_overlaps": [
+                      0.9248239547017603,
+                      0.9346088106149499
+                    ],
+                    "cosine": 0.2325244836094093,
+                    "angle_deg": 76.55425565054801,
+                    "band_rotation": 1.9295765153469355e-12,
+                    "signed_rotation_share": -0.004893458991861749,
+                    "angle_change_deg": 0.1449734536781193,
+                    "band_rotation_change": -1.240851096121846e-06
+                  }
+                ]
+              },
+              "gap_change": -2.545801131265196e-06
+            },
+            "32": {
+              "original": {
+                "angular_trace_gap": 2.844288584771479e-06,
+                "angular_trace_rotation": 3.834003259489568e-06,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 442,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000002,
+                      1.0000000000000009
+                    ],
+                    "cosine": 0.21737505740890345,
+                    "angle_deg": 77.44509588859054,
+                    "band_rotation": 3.4690213934062105e-06,
+                    "signed_rotation_share": 0.8553153314323535
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 441,
+                    "pair_overlap": 1.0000000000000004,
+                    "side_overlaps": [
+                      1.0000000000000007,
+                      1.0000000000000004
+                    ],
+                    "cosine": 0.23498464757557808,
+                    "angle_deg": 76.4092821968699,
+                    "band_rotation": 1.2408530256983617e-06,
+                    "signed_rotation_share": 0.1386800159504264
+                  }
+                ]
+              },
+              "modified": {
+                "angular_trace_gap": 2.9848745350628376e-07,
+                "angular_trace_rotation": 4.398179825483269e-11,
+                "dominant_pairs": [
+                  {
+                    "original_index": 442,
+                    "candidate_index": 437,
+                    "pair_overlap": 0.02045415396232094,
+                    "side_overlaps": [
+                      0.021750892011246033,
+                      0.019157415913395846
+                    ],
+                    "cosine": 0.24680267009984738,
+                    "angle_deg": 75.71160900989697,
+                    "band_rotation": 6.070731210257477e-12,
+                    "signed_rotation_share": 0.026996968545771365,
+                    "angle_change_deg": -1.7334868786935687,
+                    "band_rotation_change": -3.469015322675e-06
+                  },
+                  {
+                    "original_index": 441,
+                    "candidate_index": 438,
+                    "pair_overlap": 0.9297163826583551,
+                    "side_overlaps": [
+                      0.9248239547017603,
+                      0.9346088106149499
+                    ],
+                    "cosine": 0.2325244836094093,
+                    "angle_deg": 76.55425565054801,
+                    "band_rotation": 1.9295765153469355e-12,
+                    "signed_rotation_share": -0.004893458991900194,
+                    "angle_change_deg": 0.1449734536781193,
+                    "band_rotation_change": -1.2408510961218464e-06
+                  }
+                ]
+              },
+              "gap_change": -2.5458011312651952e-06
+            }
+          },
+          "first_original_pair_projection_bound": {
+            "candidate_dimension_upper_bound": 441,
+            "projection_norm_upper_bound": 0.5652739413590955,
+            "orthogonal_squared_norm_fraction_lower_bound": 0.6804653712203539
+          }
+        }
+      },
+      "geometry": {
+        "face_embedding": [
+          "4.854265984078059e-46",
+          "4.43272514663632e-51"
+        ],
+        "coarse_lapse_intertwiner": "7.696449533680875e-47",
+        "compact_lapse_intertwiner": "7.964654462771503e-43",
+        "full_lapse_tangent_loss": "1.793412399208579",
+        "common_tangent_loss": "3.295488803608831e-46",
+        "common_tangent_isometry": "1.161407882189048e-46",
+        "excluded_lapse_rank": 10,
+        "added_shift_count": 40,
+        "added_lapse_count": 10
+      },
+      "frozen_phase_transfer": "6.132941437121166e-32",
+      "gauge_quadratures_identical": true
     }
   },
   "donor_screen_binary64": {
@@ -2462,7 +2801,7 @@
     "cross_gram_defect": 1.4752429027850042e-14,
     "multiprecision_whole_chart_transfer_passed": false
   },
-  "response_verified": false,
+  "response_verified": true,
   "native_preservation": {
     "64": {
       "baseline": {
@@ -2564,5 +2903,6 @@
         }
       }
     }
-  }
+  },
+  "response_verified_case": "coarse_local_hessian_tensors"
 }

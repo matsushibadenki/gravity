@@ -167,7 +167,10 @@ def track_principal_pairs(reference_pairs, candidate_pairs, indices, physical_ov
         raise ArithmeticError('The candidate overlap has lost a dominant principal pair')
     return [dict(original_index=int(indices[i]),candidate_index=int(j),
                  pair_overlap=float(scores[i,j]),
-                 side_overlaps=[float(abs(side[i,j])) for side in overlaps])
+                 side_overlaps=[float(abs(side[i,j])) for side in overlaps],
+                 largest_pair_overlap=float(np.max(scores[i])),
+                 paired_projection=float(np.linalg.norm(scores[i])),
+                 side_projections=[float(np.linalg.norm(side[i])) for side in overlaps])
             for i,j in zip(rows,columns)]
 
 
