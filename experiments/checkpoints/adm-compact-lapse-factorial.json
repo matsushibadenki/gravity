@@ -2440,7 +2440,15 @@
     "quadrature_orders": [
       24,
       32
-    ]
+    ],
+    "local_control_calibration": {
+      "rank": 824,
+      "mapping_error": "0.0",
+      "projector_error": [
+        "7.947162364719341e-52",
+        "7.947162364719341e-52"
+      ]
+    }
   },
   "donor_screen_binary64": {
     "original_dimension": 471,

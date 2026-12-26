@@ -110,12 +110,17 @@ def assemble_sample_geometry(link, reference):
     return replace(link,master_field=master,comparison_geometry=(samples,lift,*tail)),cuts
 
 
-def certify_original_lock(archive, work, base, reference, primary, cutoff):
-    """Check the rebuilt homogeneous lock against the archived original-norm lock."""
+def archived_correction_lock(archive):
     path = archive/'refinement15-64-paired4-stage14.pkl'
     if not path.exists():
         path = archive/'stage15-origin-input-64-average.pkl'
     archived_map,_,archived,*_ = load(path)
+    return archived_map,archived
+
+
+def certify_original_lock(archive, work, base, reference, primary, cutoff):
+    """Check the rebuilt homogeneous lock against the archived original-norm lock."""
+    archived_map,archived = archived_correction_lock(archive)
     paired = get_link(archive,64,'paired4')
     mapping,normals,_ = embed_junction(base,paired,primary)
     map_error = mp.norm(mapping-archived_map)
@@ -193,12 +198,21 @@ def evaluate(args):
         raise ValueError('Both refined gauges must pass stage fourteen on the same frozen phase')
     primary = mp.mpf(reference['cutoffs']['primary'])
     cutoff = mp.mpf('1e-18')
-    base = get_link(args.archive,64,'baseline')
-    print('Checking the correction lock on the unchanged 64-panel case',flush=True)
-    calibration = certify_original_lock(args.archive,args.work,base,reference,primary,cutoff)
+    if args.reuse_calibration:
+        saved = json.loads(args.output.read_text())
+        calibration = saved['original_lock']
+        expected_rank = archived_correction_lock(args.archive)[1].rows
+        if (saved['half_width'] != initial['half_width'] or calibration['rank'] != expected_rank
+                or mp.mpf(calibration['mapping_error']) > cutoff
+                or max(map(mp.mpf,calibration['projector_error'])) > mp.mpf('1e-10')):
+            raise ValueError('The output does not contain a valid calibration for this archive')
+    else:
+        base = get_link(args.archive,64,'baseline')
+        print('Checking the correction lock on the unchanged 64-panel case',flush=True)
+        calibration = certify_original_lock(args.archive,args.work,base,reference,primary,cutoff)
+        del base
     report = dict(half_width=initial['half_width'],original_lock=calibration,gauges={})
     write_report(args.output,report)
-    del base
     if args.geometry.exists():
         sampled,cuts = load(args.geometry)
         if sampled.comparison_geometry[1] != link.comparison_geometry[1]:
@@ -249,6 +263,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('archive','work','link-checkpoint','preservation','geometry','rotation','output'):
         parser.add_argument('--'+name,type=Path,required=True)
+    parser.add_argument('--reuse-calibration',action='store_true',
+                        help='Reuse the original lock certificate in the output file for the same archive')
     gc.disable()
     try:
         with mp.workdps(52),adm.certified_ball_products():
