@@ -2342,6 +2342,33 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_stage_fifteen_rotation.py
   --cache /path/to/rotation.npz --output /path/to/rotation-lapse.json
 ```
 
+### Independent compact lapse and tensor trial controls
+
+Keep the six initial face charges, the shape-controlled stage-fourteen phase and the proper half-width \(1/8\) of the paired collar chart. Change one part of the compact scalar constraint at a time. For the test-only control, leave the 128-panel tensor chart fixed and use the 64-panel compact spline smearing family on both meshes. Integrate its Hessians directly on the 128-panel physical quadrature at Gauss order 28 and retain the two analytic smooth and even smearing rows. Recover the original 128-panel spline Hessian rows separately on that quadrature. For the tensor-only control, keep the original 64-panel compact lapse tests and bisect two radial panels at \(97/256\) and \(113/256\) inside the angular-trace band. Generate one tensor Hessian per inserted knot and retain the original tensor columns. Integrate the original ADM mass and spatial forms, shift generators and exact boundary traces on this enlarged chart. The lapse, shift and collar test functions stay fixed in this control.
+
+Use the same positive tensor measure for both image errors. Normalize each coordinate-space Ward residual by the norm of its operator times the norm of the proper shift generators. Check the ordinary and compact lapse contractions separately from the spatial Ward identity. Embed the unchanged four-column physical phase by the same metric tensor map in both canonical slots. Test the resulting metric and momentum losses, bulk pairing, and all six charge entries. On each gauge chart compare the original endpoints, the primary equations, and the new inherited preservation rows against the fixed state's tolerance. Stage fifteen is the response to be measured, so the input gate ends at stage fourteen. The original correction norm and principal-angle comparison require an admissible input on both meshes.
+
+On the nonsingular kinetic range a change of the lapse tangent or the tensor space can be diagnosed with the kinetic block \(\left(\begin{smallmatrix}K&C\\C^\mathsf{T}&D\end{smallmatrix}\right)\). Here \(K\) is the restriction to the old directions and \(D\) is the restriction to the added directions. The inverse on the old block acquires \(K^{-1}C(D-C^\mathsf{T}K^{-1}C)^{-1}C^\mathsf{T}K^{-1}\) when the indicated inverses exist. The frozen data can therefore pass the static lapse and Ward tests while the new velocity map changes the boundary charges or the preservation equations. The time-link calculation recomputes the kinetic range and keeps its null momentum equations as primary constraints.
+
+The rational knot multisets are nested. The 64- and 128-panel spline families contain 68 and 132 rows respectively, followed by the two analytic rows. On the unchanged fine tensor chart, the common spline family has relative image error \(2.21\times10^{-45}\). Its largest normalized action on the frozen metric and momentum columns is \(7.30\times10^{-52}\) and \(1.45\times10^{-55}\), respectively. With the proper shift generators, the normalized ordinary-lapse, compact-lapse and spatial Ward residuals are \(1.15\times10^{-50}\), \(1.92\times10^{-48}\) and \(3.38\times10^{-47}\). The common tests therefore pass the static and proper Ward checks before the time-link replay.
+
+A direct 52-digit integral tests the two added coarse tensors against all 34 compact shift columns in the original spatial ADM action. The largest residual relative to the sum of the integrated magnitudes of the bilinear terms is \(2.65\times10^{-53}\) at Gauss order 20 and \(1.60\times10^{-53}\) at order 28. The matrix of one-sided jumps in \(r\partial_r c\) at the two inserted knots is diagonal, with entries \(-5.83\times10^5\) and \(-1.09\times10^6\) in the unnormalized basis. The original trial functions have zero jumps at these new knots, so the two additions are independent of the old trial space. The direct result checks the added rows of the spatial Ward identity. The full primary and preservation equations use the recomputed kinetic range, boundary charges and gauge frames.
+
+A binary64 screen added two singular directions of the unresolved fine Hessian image to a donor representation of the coarse tensor chart. It reduced the relative image defect from 0.7811 to 0.6062. The full donor transfer failed the \(10^{-18}\) multiprecision gate, so the physical tensor control is assembled in the original 64-panel chart. The image defect is a trial-space diagnostic. The angular trace and the two principal directions require a separate preservation test with the original correction norm.
+
+Use [the fixed-state results](../../experiments/checkpoints/adm-compact-lapse-factorial.json) and the same local ADM archive and shape-controlled work directory as the exterior rotation calculation. The `tests` control changes the fine smearing family. The `local` control assembles the extra coarse tensors directly. Both use the four original phase columns. The direct spatial Ward integral requires no archive.
+
+```sh
+python3 -B experiments/einstein_compact_lapse_refinement.py local-ward \
+  --output /path/to/local-ward.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_refinement.py tests \
+  --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --fixtures /path/to/compact-lapse-fixture.pkl --output /path/to/common-tests.json
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_refinement.py local \
+  --archive /path/to/adm-archive --work /path/to/shape-controlled \
+  --output /path/to/local-tensors.json
+```
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.

@@ -1,0 +1,147 @@
+{
+  "meshes": [
+    64,
+    128
+  ],
+  "half_width": "1/8",
+  "working_digits": 52,
+  "frozen_fit_tolerance": "0.0000000000000009809044925582563",
+  "frozen_phase_error": "9.172592203113401e-20",
+  "initial_charges": {
+    "order": 20,
+    "digits": 52,
+    "levels": [
+      [
+        "0.0",
+        "-6.382897350649208538916955284269672883220850922592481e-56"
+      ],
+      [
+        "0.0",
+        "0.0005396976345501951695328344394567134992150950232441607"
+      ],
+      [
+        "0.0",
+        "1.576612766346226651523299118094128607253784749203285e-57"
+      ],
+      [
+        "0.0",
+        "6.384365274798129998159975556000369536923646019690121e-56"
+      ],
+      [
+        "0.0",
+        "-0.0005396976345501951695328344394567134992150950232441617"
+      ],
+      [
+        "0.0",
+        "5.303525236556641381852400396938874279978122047463364e-57"
+      ]
+    ]
+  },
+  "cases": {
+    "fine_native": {
+      "ward": {
+        "lapse": "1.151725343341154e-50",
+        "compact_lapse": "2.527817086721795e-48",
+        "spatial": "3.379958651999414e-47"
+      },
+      "spline_image": "2.001978524981569e-45"
+    },
+    "fine_common_tests": {
+      "ward": {
+        "lapse": "1.151725343341154e-50",
+        "compact_lapse": "1.91678630065302e-48",
+        "spatial": "3.379958651999414e-47"
+      },
+      "spline_image": "2.206121509692112e-45",
+      "compact_metric": [
+        "7.298361836523282e-52",
+        "4.694806999063579e-66",
+        "4.188899225648661e-52",
+        "1.051095310949878e-65"
+      ],
+      "compact_momentum": [
+        "3.207534004861577e-62",
+        "1.44469101371113e-55",
+        "1.621653516918703e-62",
+        "6.965991756812529e-55"
+      ],
+      "ward_gate": {
+        "compatible": true,
+        "failed": []
+      },
+      "time_link_status": "pending"
+    },
+    "coarse_local_hessian_tensors": {
+      "knots": [
+        "97/256",
+        "113/256"
+      ],
+      "direct_spatial_ward": [
+        {
+          "order": 20,
+          "rows": 2,
+          "compact_shift_columns": 34,
+          "angular_trace_radial_derivative_jumps": [
+            [
+              "-582929.2527186433",
+              "0.0"
+            ],
+            [
+              "0.0",
+              "-1085901.053324676"
+            ]
+          ],
+          "nonzero_pair_scales": 26,
+          "maximum_absolute": "6.170327904939405e-50",
+          "maximum_relative": "2.653024701994217e-53"
+        },
+        {
+          "order": 28,
+          "rows": 2,
+          "compact_shift_columns": 34,
+          "angular_trace_radial_derivative_jumps": [
+            [
+              "-582929.2527186433",
+              "0.0"
+            ],
+            [
+              "0.0",
+              "-1085901.053324676"
+            ]
+          ],
+          "nonzero_pair_scales": 26,
+          "maximum_absolute": "7.467036408820072e-50",
+          "maximum_relative": "1.599281655386341e-53"
+        }
+      ],
+      "time_link_status": "pending"
+    }
+  },
+  "frozen_state": "adm-stage-fifteen-nested-128-shape-state.json",
+  "quadrature_order": 28,
+  "original_correction_norm": {
+    "angular_trace_band": [
+      "1/4",
+      "1/2"
+    ],
+    "angular_trace_gap": 2.84428858477e-06,
+    "dominant_overlap_cosines": [
+      0.2173751,
+      0.2349846
+    ],
+    "dominant_signed_rotation_share": 0.994
+  },
+  "donor_screen_binary64": {
+    "original_dimension": 471,
+    "enriched_dimension": 473,
+    "relative_image_defect_before": 0.7810776350162132,
+    "relative_image_defect_after": 0.6062109885277267,
+    "leading_singular_values": [
+      86549.9693233499,
+      41955.57958484735
+    ],
+    "cross_gram_defect": 1.4752429027850042e-14,
+    "multiprecision_whole_chart_transfer_passed": false
+  },
+  "response_verified": false
+}

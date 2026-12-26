@@ -340,14 +340,33 @@ def compact_master_columns(s,g,g1,g2,g3,g4,f,df):
     second = mp.mpf(3)/8*(22*g3+4*s*g4)
     spatial = np.vstack((compact_spline_amplitudes(s,force,first),
                          s*(7*force+11*s*first+2*s*s*second)/6,s*(force+s*first)/6))
-    n1,n2,n3 = (4*g1+s*g2)/16,(5*g2+s*g3)/16,(6*g3+s*g4)/16
-    lapse = np.vstack((lapse_tensor(s,(3*g+s*g1)/16,n1,n2),
-                       2*s*(-13*n1-20*s*n2-4*s*s*n3),2*s*n1))
+    lapse = compact_lapse_columns(s,g,g1,g2,g3,g4)
     a,b,c,d = compact_spline_amplitudes(s,f,df)
     trace = a+2*c
     rc = -mp.mpf(16)/3*s*(f+s*df)
     kinetic = np.stack((32*(a-trace/2),32*b,32*(c-trace/2),32*d,rc,-rc))
     return displacement,spatial,lapse,kinetic
+
+
+def compact_lapse_columns(s,g,g1,g2,g3,g4):
+    """Sample the compact lapse Hessians and their radial ADM derivatives."""
+    n1,n2,n3 = (4*g1+s*g2)/16,(5*g2+s*g3)/16,(6*g3+s*g4)/16
+    return np.vstack((lapse_tensor(s,(3*g+s*g1)/16,n1,n2),
+                      2*s*(-13*n1-20*s*n2-4*s*s*n3),2*s*n1))
+
+
+def compact_shift_jets(s, tangential_knots, radial_knots, smooth=None):
+    """Generate the compact spline and optional analytic shift smearings."""
+    f, df = spline_jet(tangential_knots,s,5,1,drop=2)
+    g, dg = spline_jet(radial_knots,s,4,1,drop=1)
+    zero = mp.mpf(0)
+    zf, zg = np.full_like(f,zero), np.full_like(g,zero)
+    jets = (np.r_[f,zg],np.r_[df,zg],np.r_[zf,g],np.r_[zf,dg])
+    if smooth is None:
+        return jets
+    f,df,ddf = smooth[5:]
+    extra = (s*f,f+s*df,-(3*f+s*df),-(4*df+s*ddf))
+    return tuple(np.r_[coarse,mp.mpf(8)/3*analytic] for coarse,analytic in zip(jets,extra))
 
 
 def compact_canonical_momentum_columns(s,f,df,ddf):
@@ -429,8 +448,13 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
                   boundary_panels=0, smooth_initial=False, exact_smooth_lift=False, smooth_profile='smooth',
                   shared_smooth_lifts=False, analytic_momentum_lifts=False, junction_flux_trial=None,
                   shared_junction_rule=False, junction_subdivisions=0, shared_junction_subdivisions=0,
-                  local_tests=None, trace_collar=False, action_probe=None, sampled_action=False):
+                  local_tests=None, trace_collar=False, action_probe=None, sampled_action=False,
+                  compact_hessian_refinement=()):
     inner = edges[0] == 0
+    if compact_hessian_refinement and (not inner or not compact_lapse or
+            any(not packet_edges[0] < edge < packet_edges[-2] or edge in packet_edges
+                for edge in compact_hessian_refinement)):
+        raise ValueError('Compact Hessian refinement requires new interior knots on the inner lapse support')
     zero = mp.mpf(0)
     metric_edges = collar_metric_edges(edges,boundary_panels)
     if junction_subdivisions:
@@ -453,22 +477,15 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
 
     if inner:
         displacement_knots = spline_knots(packet_edges[:-1], 4, 3)
+        if compact_hessian_refinement:
+            trial_edges = sorted(set(packet_edges[:-1])|set(compact_hessian_refinement))
+            trial_knots = spline_knots(trial_edges,4,3)
+            trial_indices = [trial_knots.index(scalar(edge**2)) for edge in compact_hessian_refinement]
         momentum_knots = spline_knots(edges[:-1], 4, 1)
         tangential_knots = spline_knots(edges[:-1], 5, 1)
         radial_knots = spline_knots(edges[:-1], 4, 0)
         if not edges[-2] < 1-HALF_WIDTH:
             raise ValueError('The compact lifts must end before the curvature collar')
-
-    def shift_jets(s,smooth=None):
-        f, df = spline_jet(tangential_knots, s, 5, 1, drop=2)
-        g, dg = spline_jet(radial_knots, s, 4, 1, drop=1)
-        zf, zg = np.full_like(f, zero), np.full_like(g, zero)
-        jets = (np.r_[f,zg],np.r_[df,zg],np.r_[zf,g],np.r_[zf,dg])
-        if smooth is None:
-            return jets
-        f,df,ddf = smooth[5:]
-        extra = (s*f,f+s*df,-(3*f+s*df),-(4*df+s*ddf))
-        return tuple(np.r_[coarse,mp.mpf(8)/3*analytic] for coarse,analytic in zip(jets,extra))
 
     def raw(s, *, left=False):
         z, dz = spline_jet(metric_knots, s, 4, 1, left=left)
@@ -486,10 +503,16 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         smooth = analytic_jets(s) if smooth_jets else None
         extra = compact_master_columns(s,*smooth[:7]) if smooth is not None else ()
         momenta = (compact_canonical_momentum_columns(s,*smooth[5:]),) if analytic_momentum_lifts else ()
-        return np.concatenate((base,displacement,spatial,lapse,shift_columns(s,*shift_jets(s,smooth)),
-                               kinetic,*momenta,*extra),axis=1)
+        trial_hessians = ()
+        if compact_hessian_refinement:
+            jets = spline_jet(trial_knots,s,4,4)
+            trial_hessians = (compact_lapse_columns(s,*(values[trial_indices] for values in jets)),)
+        shifts = shift_columns(s,*compact_shift_jets(s,tangential_knots,radial_knots,smooth))
+        return np.concatenate((base,displacement,spatial,lapse,shifts,
+                               kinetic,*momenta,*trial_hessians,*extra),axis=1)
 
-    cuts = face_radial_breakpoints(metric_edges,packet_edges,junction_node=junction_node,
+    cuts = face_radial_breakpoints(metric_edges,sorted(set(packet_edges)|set(compact_hessian_refinement)),
+                                   junction_node=junction_node,
                                    shared_subdivisions=shared_junction_subdivisions,
                                    boundary_panels=boundary_panels,smooth_initial=smooth_initial)
 
@@ -499,7 +522,7 @@ def assemble_face(edges, packet_edges, fixed_momentum, tests, shift_count, nodes
         shift = shift_columns(s, u, du, v, dv)[:4]
         if inner:
             smooth = analytic_jets(s) if smooth_jets else None
-            shift = np.c_[shift,shift_columns(s,*shift_jets(s,smooth))[:4]]
+            shift = np.c_[shift,shift_columns(s,*compact_shift_jets(s,tangential_knots,radial_knots,smooth))[:4]]
         if local_tests is not None:
             local_lapse,local_shift = local_tests(s)
             if include_lapse:
@@ -952,7 +975,7 @@ def regional_action_drifts(faces, tangent, momentum_to_velocity, masses, spatial
     return tuple(parts)
 
 
-def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
+def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False, *, keep_lapse_geometry=False):
     kappa = mp.mpf('.1')
     masses, lapses, crosses, spatial = [], [], [], []
     shift_count = faces[0].shift.cols
@@ -1127,8 +1150,8 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False):
     probes = inner.master_probes
     momentum_rows = product(probes,tangent[:probes.cols,:]) if inner.momentum_reference is not None else None
     comparison_geometry = None
-    if (inner.compact_lapse is not None and inner.tensor_samples is not None
-            and faces[1].tensor_samples is not None):
+    if inner.compact_lapse is not None and (keep_lapse_geometry or (
+            inner.tensor_samples is not None and faces[1].tensor_samples is not None)):
         comparison_geometry = (tuple(face.tensor_samples for face in faces),tangent,lapse,compact,restricted)
     return Link(identity,drift,canonical_rows(primary.T,nq,shift_count),
                 primary,frames,nq+count,phase,shear,parts,rates,packet_audit,
