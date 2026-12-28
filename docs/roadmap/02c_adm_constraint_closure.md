@@ -2465,6 +2465,27 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_single_knot
   --output /path/to/knot191-replay.json
 ~~~
 
+#### Tracing the eleventh preservation row after the single-knot restoration
+
+On the archived smooth momentum column, stages nine, eleven and thirteen contribute 5.99%, 52.94% and 40.72% of the squared cumulative stage-fourteen residual in both gauges. If every other component keeps its recorded value, zeroing stage eleven leaves \(1.02973\times10^{-15}\), or 1.0498 times the tolerance. Holding the remaining components fixed leaves a joint norm budget of \(9.05111\times10^{-16}\) for stages eleven and thirteen, 37.69% below their recorded joint norm. Use stage eleven to select the next control and recompute the full sequence through stage fourteen for its acceptance test.
+
+Replay the unchanged 128-panel single-knot link through stage eleven with the archived four-column frozen phase and the original rank cutoffs. Let \(C\) and \(d\) denote the inherited orthonormal rows and their affine offsets. Let \(a=L_{11}C\) be the parent covector, oriented to give a positive stage-eleven residual on the smooth momentum column. Evaluate the determined velocity on \(z-C^\mathsf{T}(Cz-d)\). Record the contraction of each preceding stage's portion of \(a\) before and after the multiplier correction. Separately contract the affine subtraction \(C^\mathsf{T}(Cz-d)\) by row group to distinguish inherited defects from the unprojected drive.
+
+Use the retained multiplier system \(U C F R\), where \(F\) is the free flow before stage eleven, \(U\) selects the resolved left space, and \(R\) spans its responding coefficient directions. Resolve its singular values \(\sigma_i\), drives and ratios \(-b_i/\sigma_i\). Check that these modes reconstruct the determined velocity. Retain the force components from the original primary rows and each preservation increment in the corresponding left direction.
+
+Apply the original inner and outer ADM kinetic and spatial forms to the frozen state's columns, retaining the oriented corner forms, bulk and corner shift terms, and the seam-active Legendre-null velocity separately. The sum must recover the native drift recorded in the link. Trace the final parent through its earlier drift derivatives to the original primary equations and the null-velocity dressing. Also compare the determined velocity with the archived chart carrying the full fine lapse family, resolving the difference on the 63 omitted jump directions and the retained tangent.
+
+The stage-eleven experiment writes one chain checkpoint per gauge. Its `audit` phase then produces the signed budgets without regenerating the geometry or storing a dense drift matrix for each action term.
+
+~~~sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_stage_eleven.py \
+  --link-checkpoint /path/to/knot191-link.pkl --control-checkpoint /path/to/knot191-control.pkl \
+  --work /path/to/shape-controlled --record experiments/checkpoints/adm-compact-lapse-factorial.json \
+  --checkpoints /path/to/knot191-stage-eleven
+~~~
+
+Use the same arguments with `--phase audit`, `--archive /path/to/adm-archive`, `--compact-inputs /path/to/origin-inputs.pkl` and `--output /path/to/stage-eleven-audit.json`.
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
