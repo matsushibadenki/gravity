@@ -258,8 +258,9 @@ def main():
                  'common-link','control-checkpoint','record'):
         parser.add_argument('--'+name,type=Path)
     args = parser.parse_args()
-    if args.phase != 'replay' and not all((args.fixtures,args.compact_inputs)):
-        parser.error('The assembly and control require --fixtures and --compact-inputs')
+    if args.phase != 'replay' and (args.compact_inputs is None
+                                   or (args.fixtures is None and not args.compact_inputs.exists())):
+        parser.error('Assembly and control require the compact-input cache or --fixtures and --compact-inputs')
     if args.phase != 'control' and args.link_checkpoint is None:
         parser.error('The assembly and replay require --link-checkpoint')
     if args.phase != 'assembly' and not all((args.archive,args.work,args.control_checkpoint)):

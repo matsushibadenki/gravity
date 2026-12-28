@@ -1079,6 +1079,24 @@ def ordinary_lapse_rows(faces):
     return stack(*(block.T for block in blocks)).T
 
 
+def link_lapse_geometry(faces):
+    """Construct the native tensor tangent before assembling the Hamiltonian."""
+    lapse = ordinary_lapse_rows(faces)
+    lapse_cutoff = mp.mpf('1e-12')
+    lapse_audit,compact = None,None
+    if faces[0].compact_lapse is None:
+        tangent = complement(row_span(lapse,lapse_cutoff)[0])
+    else:
+        compact = mp.zeros(faces[0].compact_lapse.rows,lapse.cols)
+        compact[:,:faces[0].mass.rows] = faces[0].compact_lapse
+        tangent,lapse_audit = extend_lapse_span(lapse,compact,lapse_cutoff)
+        lapse_audit['coarse_leak_after'] = mp.norm(product(lapse,tangent))/mp.norm(lapse)
+        inner = faces[0]
+        seam = stack(inner.trace,inner.radial,inner.tangential,inner.energy,inner.embedding)
+        lapse_audit['compact_seam_defect'] = mp.norm(product(inner.compact_lapse,seam.T))/mp.norm(compact)
+    return tangent,lapse,compact,lapse_audit
+
+
 def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False, *,
                   keep_lapse_geometry=False, keep_master_field=True):
     kappa = mp.mpf('.1')
@@ -1090,19 +1108,7 @@ def assemble_link(faces, primary_cutoff, trace_rows=False, attach_seam=False, *,
                              mp.matrix([[-2*kappa*sign,-6*kappa*sign]+[0]*(shift_count-2)])))
         spatial.append(with_corner(face.spatial,face.embedding,-12*kappa*sign))
     mass, cross = diagonal(*masses), stack(*crosses)
-    lapse = ordinary_lapse_rows(faces)
-    lapse_cutoff = mp.mpf('1e-12')
-    lapse_audit = None
-    if faces[0].compact_lapse is None:
-        tangent = complement(row_span(lapse,lapse_cutoff)[0])
-    else:
-        compact = mp.zeros(faces[0].compact_lapse.rows,lapse.cols)
-        compact[:,:faces[0].mass.rows] = faces[0].compact_lapse
-        tangent,lapse_audit = extend_lapse_span(lapse,compact,lapse_cutoff)
-        lapse_audit['coarse_leak_after'] = mp.norm(product(lapse,tangent))/mp.norm(lapse)
-        inner = faces[0]
-        seam = stack(inner.trace,inner.radial,inner.tangential,inner.energy,inner.embedding)
-        lapse_audit['compact_seam_defect'] = mp.norm(product(inner.compact_lapse,seam.T))/mp.norm(compact)
+    tangent,lapse,compact,lapse_audit = link_lapse_geometry(faces)
     restricted = product(tangent.T,product(mass,tangent))
     kin_inverse, kernel = kinetic_inverse(restricted)
     mixed = product(tangent.T,cross)
@@ -2193,7 +2199,7 @@ def collar_multiplier_tests(base, family, count, basis='spline'):
     return evaluate
 
 
-def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache):
+def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache, *, faces_only=False):
     boundary_panels = getattr(args,'boundary_panels',0)
     exact_smooth_lift = getattr(args,'exact_smooth_lift',False)
     shared_smooth_lifts = getattr(args,'shared_smooth_lifts',False)
@@ -2245,7 +2251,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache)
                           analytic_momentum_lifts,junction_flux_trial,shared_rule,subdivisions,
                           shared_subdivisions,local_tests,trace_collar=trace_collar,
                           action_probe=action_probe,sampled_action=sampled_action)
-    if action_probe is not None:
+    if faces_only or action_probe is not None:
         return inner,outer
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None

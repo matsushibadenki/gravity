@@ -2596,6 +2596,47 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_stage_seven
   --checkpoints /path/to/seven --output /path/to/stage-seven-comparison.json
 ~~~
 
+#### A single lapse test selected from the stage-seven metric velocity
+
+The compact lapse experiment is a discretization control for the vacuum ADM calculation. The native 128-panel chart gives the reference fixed-state preservation result. An alternative lapse family earns a stage-fifteen comparison by passing the full stage-fourteen condition, after passing Ward, endpoint and charge checks. This keeps the ADM comparison tied to the regional measure calculation and the independent microscopic entropy-response gate.
+
+Use the one-knot \(191/256\) link as the control. Lift the normalized jumps at \(183/256\), \(185/256\), \(187/256\) and \(189/256\) into the original inner ADM tensor chart. Restrict those four test covectors to the control tangent and whiten their integrated Gram matrix. This fixes a physical tensor norm for the choice. Let \(U\) have the resulting orthonormal rows and let \(V\) contain the metric velocities in control-tangent coordinates at stage seven for the smooth and even momentum columns in the average gauge. Resolve the independent columns of \(U V\), using the original lapse cutoff for the rate directions. In the local test span, project the normalized \(187/256\) anchor onto the orthogonal complement of those directions and normalize its projection. This gives the unit normal with the greatest overlap with the anchor under the rate conditions. Carry the same coefficients back to the four original lapse tests and append their combination as one row.
+
+This construction holds the two control metric velocities in the newly retained tangent at stage seven. The momentum velocity, endpoint charge conditions and the determined velocity of the reassembled action remain independent checks. The construction takes no rate data from stages nine, eleven or thirteen. Test those rows through both the shared-tangent split and stage-seven ancestry. At stage fourteen use the existing cumulative tolerance on all four frozen columns in each gauge. A small removed-direction contraction tests the selection rule, and the cumulative gate tests the resulting link.
+
+The two rate conditions have rank two. The normal retains overlap \(0.6155693763\) with the normalized \(187/256\) anchor. In increasing knot order its weights in the normalized jump coordinates are \((-0.4536947730,-0.6514182834,+0.5844669603,+0.5324018897)\). The two selected control rate projections are below \(3.33\times10^{-55}\). The added-row proper-shift Ward residual is \(4.78\times10^{-50}\). The new recovery path reproduces the archived tensor reconstruction and lapse projection errors of \(9.87\times10^{-19}\) and \(3.67\times10^{-23}\), respectively, for the nested 16-to-128 transfer.
+
+In both gauges the test holds the stage-seven residual near the single-knot value and first fails at stage eleven. The preservation and responding multiplier ranks match the control at all fourteen stages. Both gauges return the same residuals at the reported precision. The table uses the smooth momentum column for the individual rows and the maximum over the four frozen columns for the cumulative test.
+
+| Measure | Single-knot control | Added local combination |
+| --- | ---: | ---: |
+| Stage-seven row | \(8.55192\times10^{-17}\) | \(8.52932\times10^{-17}\) |
+| Stage-nine row | \(3.67415\times10^{-16}\) | \(3.68060\times10^{-16}\) |
+| Stage-eleven row | \(1.09217\times10^{-15}\) | \(1.09518\times10^{-15}\) |
+| Stage-thirteen row | \(9.57809\times10^{-16}\) | \(9.59283\times10^{-16}\) |
+| Through stage fourteen | \(1.50106\times10^{-15}\) | \(1.50433\times10^{-15}\) |
+
+The maximum is 1.534 times the existing tolerance \(9.80904\times10^{-16}\). The new test removes one lapse direction. Its normalized direction overlaps the new tangent by \(2.12\times10^{-53}\). The two stage-seven metric projections in the independent inner gauge are at most \(1.63\times10^{-54}\). The smooth momentum contraction of the removed direction is at most \(1.66\times10^{-62}\) at stage seven and at most \(1.60\times10^{-28}\) at the three later probe stages. In the average gauge the stage-seven kinetic changes in the bulk and the corner are \(-1.522\times10^{-19}\) and \(+1.541\times10^{-19}\). They leave a shared velocity contribution of \(+1.874\times10^{-21}\). The parent change contributes \(-2.278\times10^{-19}\) there. At stage eleven the signed change of \(+3.004\times10^{-18}\) consists of a parent change of \(+3.120\times10^{-18}\) and a shared velocity contribution of \(-1.161\times10^{-19}\). [Full trial in both gauges](../../experiments/checkpoints/adm-compact-lapse-velocity-guard.json)
+
+This isolates the large effect of the \(187/256\)-only add-back and leaves the original later-row deficit in the sparse test family. For the main vacuum calculation, start the next preservation and master-field comparison on the native 128-panel chart and the locally enriched 64-panel chart, both of which already pass the fixed stage-fourteen gate. Continue to compare compatible seam and endpoint data, and verify closure before interpreting the regional measure. The single-row trials remain useful diagnostics of the effect of changing only the lapse tests. [Admitted chart controls](../../experiments/checkpoints/adm-compact-lapse-factorial.json)
+
+The [stage-seven lapse experiment](../../experiments/einstein_compact_lapse_velocity_guard.py) provides control, prepare, trial and compare phases. The control writes the gauge-specific stage-seven velocities as soon as they are available. Prepare makes the one additional row, verifies Ward and saves the reassembled link. Trial uses the same archived state to recompute all fourteen stages. Compare evaluates the common-tangent and ancestry budgets and reports the stage-fourteen gate. Keep the generated checkpoints to resume either gauge. The [input recovery experiment](../../experiments/einstein_compact_lapse_rebuild.py) can build the tensor chart and original face forms directly. The nested transfer only requires the lapse tangent and canonical dimensions of that reference chart.
+
+~~~sh
+work=/path/to/checkpoints
+python3 experiments/einstein_compact_lapse_rebuild.py --panels 16 --work "$work"
+python3 experiments/einstein_compact_lapse_rebuild.py --panels 128 --work "$work"
+python3 experiments/einstein_compact_lapse_single_knot.py --phase assembly \
+  --compact-inputs "$work/origin-inputs.pkl" \
+  --link-checkpoint "$work/one-link.pkl" --output "$work/one.json"
+for phase in control prepare trial compare; do
+  python3 experiments/einstein_compact_lapse_velocity_guard.py "$phase" \
+    --one-link "$work/one-link.pkl" --candidate-link "$work/guarded-link.pkl" \
+    --native-phase "$work/frozen-native.pkl" --compact-inputs "$work/origin-inputs.pkl" \
+    --checkpoints "$work/trace" --output "$work/$phase.json"
+done
+~~~
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
