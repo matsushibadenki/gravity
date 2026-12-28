@@ -2475,6 +2475,18 @@ Use the retained multiplier system \(U C F R\), where \(F\) is the free flow bef
 
 Apply the original inner and outer ADM kinetic and spatial forms to the frozen state's columns, retaining the oriented corner forms, bulk and corner shift terms, and the seam-active Legendre-null velocity separately. The sum must recover the native drift recorded in the link. Trace the final parent through its earlier drift derivatives to the original primary equations and the null-velocity dressing. Also compare the determined velocity with the archived chart carrying the full fine lapse family, resolving the difference on the 63 omitted jump directions and the retained tangent.
 
+Both gauges reproduce the smooth momentum residual \(1.092173032782700\times10^{-15}\) and agree on its dominant action terms and signed omitted-lapse terms at the reported precision. The stage-ten row supplies \(1.088444320720262\times10^{-15}\) of the parent contraction on the determined velocity. This equals 99.66% of the residual. The unprojected drive is \(1.118065034531949\times10^{-15}\), and the stage-nine affine subtraction is \(-3.934715005711459\times10^{-17}\). The stage-seven subtraction contributes \(+1.336029430334274\times10^{-17}\). The affine reconstruction error is below \(1.08\times10^{-55}\).
+
+The 11 retained multiplier directions have singular values from \(1.66217\times10^{-5}\) to 1. The smooth momentum column requires a largest coefficient of magnitude \(5.28005\times10^{-3}\). The sum of their direct contractions with the eleventh parent has magnitude below \(2.31\times10^{-56}\) in either gauge. The kinetic action terms are equal and opposite to leading order across the seam. The inner and outer bulk contractions are approximately \(\mp7.59484\times10^{-4}\) and the corner contractions are approximately \(\mp3.16500\times10^{-4}\). The original tangential charge terms in the recursive primary-row expansion cancel their null-velocity dressing to leading order. The sum of the action vectors reproduces the recorded native drift within \(2.79\times10^{-46}\).
+
+Relative to the full fine lapse chart, the omitted normals contribute \(+7.21122\times10^{-14}\), the retained tangent contributes \(-7.10113\times10^{-14}\), and the mapped fine velocity contributes \(-8.75724\times10^{-18}\) on the smooth momentum column. The largest individual omitted-knot contribution is \(-1.69871\times10^{-13}\) at \(187/256\). Its magnitude exceeds the total omitted-normal contraction, which includes cancellation among the surviving knots. [Both gauge budgets](../../experiments/checkpoints/adm-compact-lapse-stage-eleven.json)
+
+Summing the stage-eleven inner and outer action contributions before rounding gives a net bulk kinetic contribution of \(+1.095691009972940\times10^{-15}\) and a net corner kinetic contribution of \(-3.517977190239786\times10^{-18}\) on the smooth momentum column. Both gauges give these values. The paired action reproduces the row on all four frozen columns within \(1.80\times10^{-52}\).
+
+Extending the same chain reproduces the archived stage-twelve and stage-thirteen ranks and residuals in both gauges. The stage-thirteen smooth momentum residual is \(+9.578092795405378\times10^{-16}\) when oriented positive. The omitted normals supply \(+7.09339\times10^{-15}\), the retained tangent supplies \(-6.13151\times10^{-15}\), and the mapped fine velocity supplies \(-4.07455\times10^{-18}\). The summed trace closes within \(4.50\times10^{-55}\) across both gauges and all four columns. At \(187/256\) the signed contribution is \(-1.03534\times10^{-14}\), the largest in absolute value, followed by \(+2.81270\times10^{-15}\) at \(189/256\). [Thirteenth-row screen](../../experiments/checkpoints/adm-compact-lapse-stage-eleven.json)
+
+The same knot leads at stages eleven and thirteen. The next control adds only \(187/256\) to the already restored \(191/256\), keeping the half-width, six initial charges, frozen state, and cutoffs fixed. Verify the isolated knot jumps and the Ward residuals before replaying both gauges through stage fourteen. The signed trace ranks candidates on the old chart. The add-back changes both the retained tangent and the determined velocity, so measure the new stage-eleven and stage-thirteen rows and the cumulative stage-fourteen gate directly.
+
 The stage-eleven experiment writes one chain checkpoint per gauge. Its `audit` phase then produces the signed budgets without regenerating the geometry or storing a dense drift matrix for each action term.
 
 ~~~sh
@@ -2485,6 +2497,8 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_stage_eleve
 ~~~
 
 Use the same arguments with `--phase audit`, `--archive /path/to/adm-archive`, `--compact-inputs /path/to/origin-inputs.pkl` and `--output /path/to/stage-eleven-audit.json`.
+
+Repeat with `--phase screen` and a separate `--output` path. The screen sums paired action terms before rounding, extends the saved stage-eleven chain by two stages, and traces the stage-thirteen row on the same frozen phase and omitted lapse quotient.
 
 ### Relational tests for conformal structure and physical scale
 

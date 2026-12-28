@@ -11,8 +11,10 @@ import mpmath as mp
 import einstein_compact_link_precision as adm
 from einstein_adm_thin_action import adm_action_vectors
 from einstein_common_junction_momentum import multiplier_model
-from einstein_compact_lapse_refinement import REFERENCE, frozen_input, load_frozen, write_report
-from einstein_compact_lapse_origin import phase_transfer, trace_stage
+from einstein_compact_lapse_refinement import (
+    REFERENCE, covariant_embed, embedding_gate, frozen_input, load_frozen, write_report,
+)
+from einstein_compact_lapse_origin import trace_stage
 from einstein_compact_lapse_single_knot import KNOT, trace_coordinates
 from einstein_junction_correction_origin import (
     matrix_report, preservation_primary_contributions, preservation_surface,
@@ -24,6 +26,7 @@ from einstein_stage_fifteen_nested import load, save
 
 
 STAGE = 11
+LATER_STAGE = 13
 
 
 def candidate(args):
@@ -42,13 +45,14 @@ def candidate(args):
             or assembly['working_digits'] != mp.mp.dps
             or any(expected['gauges'][g]['blocked_at'] != STAGE for g in GAUGES)):
         raise ValueError('The checkpoint does not match the measured single-knot control')
-    chart_map = mul(link.comparison_geometry[1].T,source.comparison_geometry[1])
-    frozen = phase_transfer(native,source,chart_map)
-    return link,frozen,native,source,fine,reference,mp.mpf(fit['tolerance']),expected
+    return link,native,source,fine,reference,mp.mpf(fit['tolerance']),expected
 
 
 def replay(args):
-    link,frozen,_,_,_,reference,_,expected = candidate(args)
+    link,native,source,_,reference,tolerance,expected = candidate(args)
+    frozen,geometry = covariant_embed(source,link,None,native)
+    if not embedding_gate(geometry,tolerance) or any(mp.mpf(x) for x in geometry['charge']):
+        raise ArithmeticError('The frozen state or charges did not transfer to the single-knot chart')
     primary,multiplier,row = (mp.mpf(reference['cutoffs'][key]) for key in ('primary','multiplier','row'))
     for gauge in GAUGES:
         path = args.checkpoints/f'stage-eleven-{gauge}.pkl'
@@ -60,16 +64,21 @@ def replay(args):
         for number,stage in enumerate(preservation_stages(frame,multiplier,row,steps=STAGE),1):
             history.append(stage)
             if number >= 9:
-                actual = mul(stage.new,mul(frame.pull,frozen))-stage.new_offsets
-                recorded = expected['gauges'][gauge]['stages'][str(number)]
-                if stage.new.rows != recorded['rank'] or stage.resolved.rows != recorded['multiplier_rank']:
-                    raise ArithmeticError(f'{gauge}: preservation ranks differ at stage {number}')
-                for a,b in zip((mp.norm(actual[:,i]) for i in range(actual.cols)),recorded['residual']):
-                    if abs(a-mp.mpf(b)) > mp.mpf('1e-30'):
-                        raise ArithmeticError(f'{gauge}: frozen-state residual differs at stage {number}')
+                check_stage(stage,mul(frame.pull,frozen),expected,gauge,number)
                 print(f'{gauge}: reproduced stage {number}',flush=True)
         save(path,(replace(frame,link=None),history))
         del history,frame,stage
+
+
+def check_stage(stage, state, expected, gauge, number):
+    actual = mul(stage.new,state)-stage.new_offsets
+    recorded = expected['gauges'][gauge]['stages'][str(number)]
+    if stage.new.rows != recorded['rank'] or stage.resolved.rows != recorded['multiplier_rank']:
+        raise ArithmeticError(f'{gauge}: preservation ranks differ at stage {number}')
+    for a,b in zip((mp.norm(actual[:,i]) for i in range(actual.cols)),recorded['residual']):
+        if abs(a-mp.mpf(b)) > mp.mpf('1e-30'):
+            raise ArithmeticError(f'{gauge}: frozen-state residual differs at stage {number}')
+    return actual
 
 
 def inherited_sections(history):
@@ -148,10 +157,10 @@ def affine_breakdown(frame, history, effective_parent, frozen, residual):
 
 
 def audit(args):
-    link,frozen,native,source,fine,reference,tolerance,expected = candidate(args)
+    link,native,source,fine,reference,tolerance,expected = candidate(args)
     faces,_ = load(args.compact_inputs)
-    checked,geometry,coordinates = trace_coordinates(link,source,native,fine,tolerance)
-    if mp.norm(checked-frozen) > mp.mpf('1e-40') or geometry['omitted_quotient']['rank'] != 63:
+    frozen,geometry,coordinates = trace_coordinates(link,source,native,fine,tolerance)
+    if geometry['omitted_quotient']['rank'] != 63:
         raise ArithmeticError('The audit did not recover the same 63-direction omitted quotient')
     report = dict(half_width=str(adm.HALF_WIDTH),working_digits=mp.mp.dps,stage=STAGE,
                   phase_columns=PHASE_COLUMNS,initial_charges=reference['charge_reference'],
@@ -206,21 +215,74 @@ def audit(args):
     write_report(args.output,report)
 
 
+def paired_action_budget(frame, stage, state, faces, cutoff, residual):
+    """Sum the oriented face pairs in working precision before reporting small differences."""
+    orientation = mp.sign(residual[0,1])
+    point = mul(frame.push,preservation_surface(stage,state))
+    parent = orientation*mul(stage.lift,stage.inherited)
+    correction,drive,_ = multiplier_model(frame,stage)
+    effective = mul(parent-mul(mul(parent,correction),drive),frame.pull)
+    vectors,_ = adm_action_vectors(frame.link,faces,point,cutoff)
+    terms = {name:mul(effective,vector) for name,vector in vectors.items()}
+    paired = {f'{sector}_{part}':terms[f'inner_{sector}_{part}']+terms[f'outer_{sector}_{part}']
+              for sector in ('bulk','corner') for part in ('kinetic','spatial')}
+    paired.update({name:terms[name] for name in ('bulk_shift','corner_shift','seam_null_velocity')})
+    error = norms(sum(paired.values(),mp.zeros(residual.rows,residual.cols))-orientation*residual)
+    if max(map(mp.mpf,error)) > mp.mpf('1e-30'):
+        raise ArithmeticError('The paired face action did not reproduce the eleventh row')
+    return dict(terms={name:matrix_report(value)[0] for name,value in paired.items()},closure=error)
+
+
+def screen(args):
+    """Check the next large residual on the same state and refine the action cancellation budget."""
+    link,native,source,fine,reference,tolerance,expected = candidate(args)
+    faces,_ = load(args.compact_inputs)
+    frozen,geometry,coordinates = trace_coordinates(link,source,native,fine,tolerance)
+    if geometry['omitted_quotient']['rank'] != 63:
+        raise ArithmeticError('The screen did not recover the same 63-direction omitted quotient')
+    primary,multiplier,row = (mp.mpf(reference['cutoffs'][key]) for key in ('primary','multiplier','row'))
+    report = dict(half_width=str(adm.HALF_WIDTH),working_digits=mp.mp.dps,stage=LATER_STAGE,
+                  restored_knot=str(KNOT),phase_columns=PHASE_COLUMNS,initial_charges=reference['charge_reference'],
+                  geometry=geometry,gauges={})
+    for gauge in GAUGES:
+        print(f'{gauge}: resolving the face cancellations and extending to stage thirteen',flush=True)
+        frame,history = load(args.checkpoints/f'stage-eleven-{gauge}.pkl')
+        frame = replace(frame,link=link)
+        earlier = history[-1]
+        state = mul(frame.pull,frozen)
+        actual = check_stage(earlier,state,expected,gauge,STAGE)
+        paired = paired_action_budget(frame,earlier,state,faces,primary,actual)
+        del history
+        later_steps = preservation_stages(frame,multiplier,row,steps=LATER_STAGE-STAGE,previous=earlier)
+        for number,stage in enumerate(later_steps,STAGE+1):
+            actual = check_stage(stage,state,expected,gauge,number)
+        native_frame,stages = load(args.archive/f'refinement15-128-paired4-{gauge}-through15.pkl')
+        native_stage = stages[LATER_STAGE-1]
+        del stages
+        omitted = trace_stage(frame,stage,frozen,native_frame,native_stage,native,source,*coordinates,
+                              None,tolerance,orientation=mp.sign(actual[0,1]))
+        report['gauges'][gauge] = dict(stage_eleven_paired_action=paired,stage_thirteen=omitted)
+        write_report(args.output,report)
+        print(f'{gauge}: reproduced and traced stage thirteen',flush=True)
+        del frame,earlier,stage,native_frame,native_stage
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('link-checkpoint','control-checkpoint','work','record','checkpoints'):
         parser.add_argument('--'+key,type=Path,required=True)
-    parser.add_argument('--phase',choices=('replay','audit'),default='replay')
+    parser.add_argument('--phase',choices=('replay','audit','screen'),default='replay')
     for key in ('archive','compact-inputs','output'):
         parser.add_argument('--'+key,type=Path)
     args = parser.parse_args()
-    if args.phase == 'audit' and not all((args.archive,args.compact_inputs,args.output)):
-        parser.error('The audit requires --archive, --compact-inputs and --output')
+    if args.phase != 'replay' and not all((args.archive,args.compact_inputs,args.output)):
+        parser.error('The audit and screen require --archive, --compact-inputs and --output')
     args.checkpoints.mkdir(parents=True,exist_ok=True)
     gc.disable()
     try:
         with mp.workdps(52),adm.certified_ball_products():
-            (replay if args.phase == 'replay' else audit)(args)
+            runs = {'replay':replay,'audit':audit,'screen':screen}
+            runs[args.phase](args)
     finally:
         gc.enable()
 

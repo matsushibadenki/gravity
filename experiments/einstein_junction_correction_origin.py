@@ -56,6 +56,7 @@ def preservation_primary_contributions(frame, history, values, *, normalize_prim
     jets = [apply_drift(on_surface.T).T]
     for _ in history[:-1]:
         jets.append(apply_drift(jets[-1].T).T)
+    del apply_drift
     write_drift = adm.multiply_right(frame.drift)
     # For a previous increment N_j, its row recurrence is
     # N_j = L_j C_j D - (L_j C_j D C_j^T) C_j.
@@ -63,6 +64,7 @@ def preservation_primary_contributions(frame, history, values, *, normalize_prim
         mul(write_drift(mul(stage.lift,stage.inherited)),stage.inherited.T)
         for stage in history[:-1]
     ]
+    del write_drift
     design = mul(frame.equations,frame.rows.T)
     if normalize_primary_rows:
         scaling = mp.diag([1/(mp.norm(design[i,:]) or 1) for i in range(design.rows)])
