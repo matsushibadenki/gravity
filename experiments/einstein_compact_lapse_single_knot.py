@@ -30,22 +30,26 @@ from einstein_stage_fifteen_nested import load, save
 KNOT = Fraction(191,256)
 
 
-def direct_knot_check(removed):
-    """Check a spline family built directly with the one additional rational knot."""
-    edges = set(FIXED_LINK_EDGES[:-1])|adm.compact_panel_edges(64,Fraction(0))
+def direct_knot_check(removed, knot=KNOT, existing=()):
+    """Check one rational knot insertion while retaining any earlier add-backs."""
+    edges = set(FIXED_LINK_EDGES[:-1])|adm.compact_panel_edges(64,Fraction(0))|set(existing)
     coarse = adm.spline_knots(sorted(edges),4,3)
-    refined = adm.spline_knots(sorted(edges|{KNOT}),4,3)
+    refined = adm.spline_knots(sorted(edges|{knot}),4,3)
     jump_norms = {}
     for radius in removed:
         s = adm.scalar(radius**2)
         right = adm.spline_jet(refined,s,4,4,drop=4)[4]
         left = adm.spline_jet(refined,s,4,4,drop=4,left=True)[4]
         jump_norms[radius] = mp.norm(mp.matrix((right-left).tolist()))
-    others = max(value for radius,value in jump_norms.items() if radius != KNOT)
-    if len(refined)-len(coarse) != 1 or not jump_norms[KNOT] or others != 0:
+    selected = {knot,*existing}
+    others = max(value for radius,value in jump_norms.items() if radius not in selected)
+    if len(refined)-len(coarse) != 1 or any(not jump_norms[radius] for radius in selected) or others != 0:
         raise ArithmeticError('The direct one-knot spline space did not add exactly one jump')
-    return dict(coarse_splines=len(coarse)-9,refined_splines=len(refined)-9,
-                selected_jump_row_norm=as_report(jump_norms[KNOT]),other_jump_row_maximum=as_report(others))
+    report = dict(coarse_splines=len(coarse)-9,refined_splines=len(refined)-9,
+                  selected_jump_row_norm=as_report(jump_norms[knot]),other_jump_row_maximum=as_report(others))
+    if existing:
+        report['retained_jump_row_norms'] = {str(radius):as_report(jump_norms[radius]) for radius in existing}
+    return report
 
 
 def single_jump_test(fine, raw_jumps, index):

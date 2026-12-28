@@ -4,9 +4,10 @@ from types import SimpleNamespace
 import mpmath as mp
 
 import einstein_compact_link_precision as adm
-from einstein_compact_lapse_origin import jump_dual, omitted_quotient, trace_stage
+from einstein_compact_lapse_origin import discarded_spline_jumps, jump_dual, omitted_quotient, trace_stage
 from einstein_compact_lapse_refinement import frozen_face_samples
-from einstein_compact_lapse_single_knot import signed_change, single_jump_test
+from einstein_compact_lapse_single_knot import KNOT, direct_knot_check, signed_change, single_jump_test
+from einstein_compact_lapse_two_knots import ADDED_KNOT
 
 
 def test_ball_products_round_exactly_after_cancellations_and_exponent_spread():
@@ -85,6 +86,17 @@ def test_single_jump_test_leaves_the_other_omitted_jump_zero():
 
         assert mp.norm(adm.product(row,normalized.T)-mp.matrix([[0,1]])) < mp.mpf('1e-40')
         assert mp.mpf(report['unit_jump_error']) < mp.mpf('1e-40')
+
+
+def test_second_rational_knot_preserves_the_first_and_leaves_other_jumps_zero():
+    with mp.workdps(52):
+        removed,_,_ = discarded_spline_jumps()
+        check = direct_knot_check(removed,ADDED_KNOT,(KNOT,))
+
+    assert (check['coarse_splines'],check['refined_splines']) == (69,70)
+    assert mp.mpf(check['selected_jump_row_norm']) > 0
+    assert mp.mpf(check['retained_jump_row_norms'][str(KNOT)]) > 0
+    assert mp.mpf(check['other_jump_row_maximum']) == 0
 
 
 def test_parent_change_and_velocity_change_keep_their_signs():

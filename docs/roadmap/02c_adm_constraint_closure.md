@@ -2485,7 +2485,7 @@ Summing the stage-eleven inner and outer action contributions before rounding gi
 
 Extending the same chain reproduces the archived stage-twelve and stage-thirteen ranks and residuals in both gauges. The stage-thirteen smooth momentum residual is \(+9.578092795405378\times10^{-16}\) when oriented positive. The omitted normals supply \(+7.09339\times10^{-15}\), the retained tangent supplies \(-6.13151\times10^{-15}\), and the mapped fine velocity supplies \(-4.07455\times10^{-18}\). The summed trace closes within \(4.50\times10^{-55}\) across both gauges and all four columns. At \(187/256\) the signed contribution is \(-1.03534\times10^{-14}\), the largest in absolute value, followed by \(+2.81270\times10^{-15}\) at \(189/256\). [Thirteenth-row screen](../../experiments/checkpoints/adm-compact-lapse-stage-eleven.json)
 
-The same knot leads at stages eleven and thirteen. The next control adds only \(187/256\) to the already restored \(191/256\), keeping the half-width, six initial charges, frozen state, and cutoffs fixed. Verify the isolated knot jumps and the Ward residuals before replaying both gauges through stage fourteen. The signed trace ranks candidates on the old chart. The add-back changes both the retained tangent and the determined velocity, so measure the new stage-eleven and stage-thirteen rows and the cumulative stage-fourteen gate directly.
+The same knot leads at stages eleven and thirteen. This selects \(187/256\) for an isolated add-back to the already restored \(191/256\), keeping the half-width, six initial charges, frozen state, and cutoffs fixed. The signed trace ranks candidates on the old chart. The add-back changes both the retained tangent and the determined velocity, so the control measures the new stage-eleven and stage-thirteen rows and the cumulative stage-fourteen gate directly. [Two-knot control](#adding-the-second-compact-lapse-direction)
 
 The stage-eleven experiment writes one chain checkpoint per gauge. Its `audit` phase then produces the signed budgets without regenerating the geometry or storing a dense drift matrix for each action term.
 
@@ -2499,6 +2499,46 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_stage_eleve
 Use the same arguments with `--phase audit`, `--archive /path/to/adm-archive`, `--compact-inputs /path/to/origin-inputs.pkl` and `--output /path/to/stage-eleven-audit.json`.
 
 Repeat with `--phase screen` and a separate `--output` path. The screen sums paired action terms before rounding, extends the saved stage-eleven chain by two stages, and traces the stage-thirteen row on the same frozen phase and omitted lapse quotient.
+
+#### Adding the second compact lapse direction
+
+Read the 71 compact lapse rows from the measured 128-panel \(191/256\) link. Check them against the original 70 common tests and the original unit-jump lift, including the zero extension outside the inner face. Append the fine unit-jump lift at \(187/256\). The normalized fourth-derivative jump vanishes at the other 63 formerly omitted knots on this added test alone. An independent rational spline insertion retains both selected jumps and gives zero jump rows at the other 62 omitted knots in the enlarged family.
+
+Check the proper-shift Ward identity for the added test in isolation and for the entire lapse family. Reassemble the unreduced link from the same face action with the same reference charge data. Require the same ordinary lapse rows, the same 71 previous compact rows, and a one-dimensional reduction of the lapse tangent. Verify both restored jump constraints on the resulting tangent. Transfer the archived four phase columns with the same canonical pullback in the metric and momentum slots, preserving their six initial boundary charges and their canonical pairings within the existing tolerances.
+
+At 52 digits the additional test has normalized unit-jump error \(3.88\times10^{-53}\). The direct insertion grows the spline space from 69 to 70 functions. The proper-shift Ward residual for the added row alone is \(7.02\times10^{-50}\). The ordinary-lapse, full compact-lapse and spatial Ward residuals are \(1.15\times10^{-50}\), \(1.92\times10^{-48}\) and \(3.38\times10^{-47}\), respectively.
+
+The rebuilt link has kinetic nullity 24 and physical primary rank 223, as in the one-knot chart. The lapse tangent dimension falls from 833 to 832 and the omitted quotient rank from 63 to 62. The jump norms on the new tangent are \(1.30\times10^{-53}\) at \(191/256\) and \(1.56\times10^{-53}\) at \(187/256\). The four frozen columns retain their initial charges exactly. The metric and momentum transfer defects are at most \(8.60\times10^{-49}\) and \(4.79\times10^{-52}\), and the pairing defect is \(3.81\times10^{-55}\).
+
+In each gauge compare the norms of the newly generated preservation rows at stages eleven and thirteen and the cumulative constraint norm through stage fourteen. The cumulative norm includes the primary rows and every generated preservation row on each initial column. Keep the endpoint checks and the recorded rank thresholds. The effect of the add-back is measured on the fixed state after rederiving the constraints on the enlarged test space.
+
+Both gauges give the following smooth momentum results. The add-back increases the residual on all four frozen columns at stages eleven and thirteen. The maximum stage-fourteen cumulative norm occurs on the smooth momentum column.
+
+| Smooth momentum residual | Only \(191/256\) | Both knots | Ratio |
+| --- | ---: | ---: | ---: |
+| Stage seven, new row | \(8.55192\times10^{-17}\) | \(1.11860\times10^{-15}\) | 13.08 |
+| Stage nine, new row | \(3.67415\times10^{-16}\) | \(4.12151\times10^{-15}\) | 11.22 |
+| Stage eleven, new row | \(1.09217\times10^{-15}\) | \(1.16302\times10^{-14}\) | 10.65 |
+| Stage thirteen, new row | \(9.57809\times10^{-16}\) | \(1.05871\times10^{-14}\) | 11.05 |
+| Through stage fourteen, cumulative | \(1.50106\times10^{-15}\) | \(1.62988\times10^{-14}\) | 10.86 |
+
+The first failed preservation test moves from stage eleven to stage seven, where the cumulative value is \(1.14722\times10^{-15}\). The stage-fourteen cumulative value is 16.62 times the unchanged tolerance of \(9.80904\times10^{-16}\). The even momentum column also exceeds tolerance at \(1.29046\times10^{-15}\). Stages eleven and thirteen still account for 93.11% of the squared cumulative value on the smooth momentum column. In both gauges the preservation and responding multiplier ranks match the one-knot ranks at all fourteen stages. At stage seven the row rank is one and the multiplier rank is eleven. The retained multiplier singular values have a lower bound of \(1.23806\times10^{-5}\), above the \(10^{-12}\) cutoff. The largest difference between gauges in any reported new-row norm is \(1.0\times10^{-51}\), and the cumulative norms agree at the reported precision. [Full replay](../../experiments/checkpoints/adm-compact-lapse-two-knots.json)
+
+Keep the two-knot link as a failed fixed-state control. To diagnose the first failure, compare the one-knot and two-knot stage-seven parents and determined velocities in the same raw ADM coordinates. Separate the change at fixed parent from the change of the parent itself, then test how those changes enter stages nine, eleven and thirteen. Use the cumulative gate to judge any further lapse change on the frozen state.
+
+Run [the two-knot experiment](../../experiments/einstein_compact_lapse_two_knots.py) with the same single-knot link and compact-input cache used in the eleventh-row trace.
+
+~~~sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_two_knots.py \
+  --phase assembly --baseline-link /path/to/knot191-link.pkl \
+  --link-checkpoint /path/to/knot191-187-link.pkl --compact-inputs /path/to/origin-inputs.pkl \
+  --output /path/to/knot191-187-assembly.json
+
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_two_knots.py \
+  --phase replay --baseline-link /path/to/knot191-link.pkl \
+  --link-checkpoint /path/to/knot191-187-link.pkl --compact-inputs /path/to/origin-inputs.pkl \
+  --work /path/to/shape-controlled --output /path/to/knot191-187-replay.json
+~~~
 
 ### Relational tests for conformal structure and physical scale
 
