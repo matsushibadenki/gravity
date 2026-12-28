@@ -76,8 +76,10 @@ def check_stage(stage, state, expected, gauge, number):
     if stage.new.rows != recorded['rank'] or stage.resolved.rows != recorded['multiplier_rank']:
         raise ArithmeticError(f'{gauge}: preservation ranks differ at stage {number}')
     for a,b in zip((mp.norm(actual[:,i]) for i in range(actual.cols)),recorded['residual']):
-        if abs(a-mp.mpf(b)) > mp.mpf('1e-30'):
-            raise ArithmeticError(f'{gauge}: frozen-state residual differs at stage {number}')
+        saved = mp.mpf(b)
+        # The JSON report represents each norm with 16 significant digits.
+        if abs(a-saved) > mp.mpf('1e-30')+mp.mpf('5e-16')*abs(saved):
+            raise ArithmeticError(f'{gauge}: residual {as_report(a)} differs from {b} at stage {number}')
     return actual
 
 

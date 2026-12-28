@@ -2540,6 +2540,62 @@ OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_two_knots.p
   --work /path/to/shape-controlled --output /path/to/knot191-187-replay.json
 ~~~
 
+#### Stage-seven origin and propagation through the ADM rows
+
+Hold the charge reference, proper half-width, four frozen columns and both rank cutoffs fixed. Use the same original 128-panel face forms on the one-knot and two-knot links. For each gauge and stage, let \(C,d\) be the inherited orthonormal rows and offsets, \(D\) the gauge-coordinate drift and \(F\) the allowed multiplier flow. Let the rows of \(P\) span the resolved left space and the columns of \(R\) span its responding multiplier coordinates. Define
+\[
+x_* = x-C^{\mathsf T}(Cx-d),\qquad
+v=\bigl[I-FR(PCFR)^{-1}PC\bigr]D x_* .
+\]
+For an independent preservation row, its parent is \(a=L C\), with \(L\) the normalized lift of the new row. Verify \(a v=Nx-e\) and verify that \(a\) annihilates the remaining free flow. Transform velocities by the gauge push and covectors by the gauge pull, then lift both canonical tensor slots to the same raw ADM coordinates. Align the two parent signs by their overlap there.
+
+With index 0 denoting the one-knot link, record \(a_0(v_1-v_0)\) and \((a_1-a_0)v_1\) separately. Also evaluate the split with both factors anchored at their midpoints. Within the velocity change, resolve the change on the unprojected frozen state and the change from the two affine projections. For stage seven, apply the original bulk, corner, shift and Legendre-null action terms before contraction. Include the resolved multiplier correction separately and sum the two oriented faces before rounding. Expand the parent back through the original primary equations to identify boundary charges, flux matching and the other primary groups with their Legendre-null dressing.
+
+The cross-chart split uses the Euclidean dual induced by the orthonormal raw tensor coordinates. For a comparison on their shared tangent, project the added integrated lapse row onto the one-knot tangent and normalize it to obtain the removed direction \(w\). Check that \(w\) is orthogonal to the two-knot tangent. Let \(Q\) remove the \(w\) component from each canonical tensor slot and act as the identity on the auxiliary slots. Then
+\[
+r_1-r_0=-a_0(I-Q)v_0+a_0 Q(v_1-v_0)+(a_1-a_0)Qv_1.
+\]
+Keep the lost-direction contraction and the two changes on the shared tangent as separate terms. Compare the anchored and midpoint splits to expose any large cross term. This diagnostic uses both assembled links and checks their ordinary and retained compact tests entry by entry.
+
+The later-stage check uses two distinct calculations. First expand each later parent backward using
+\[
+N_j=L_j C_jD-(L_j C_j D C_j^{\mathsf T})C_j.
+\]
+Stop at the rows inherited through stage six and the new stage-seven row. Contract both parts with the determined velocity and its drift derivatives. Separately record the direct stage-seven coefficient in the later parent. Then compute the contribution of the stage-seven affine defect when projecting the frozen phase onto each later inherited surface, holding the later equations and determined-flow operator fixed. These computations measure algebraic propagation through the specified row chain. Their sum tests and sign conventions must be checked within each gauge.
+
+In both gauges, all four signed smooth momentum residuals reverse sign when the parent is aligned to the one-knot link. The signed comparison uses the one-knot parent as the reference.
+
+| Stage | One-knot residual | Two-knot residual | Fixed-parent velocity change | Parent change on two-knot velocity |
+| --- | ---: | ---: | ---: | ---: |
+| Seven | \(+8.55192\times10^{-17}\) | \(-1.11860\times10^{-15}\) | \(-1.20565\times10^{-15}\) | \(+1.52652\times10^{-18}\) |
+| Nine | \(+3.67415\times10^{-16}\) | \(-4.12151\times10^{-15}\) | \(-4.48475\times10^{-15}\) | \(-4.17671\times10^{-18}\) |
+| Eleven | \(+1.09217\times10^{-15}\) | \(-1.16302\times10^{-14}\) | \(-1.26997\times10^{-14}\) | \(-2.25875\times10^{-17}\) |
+| Thirteen | \(+9.57809\times10^{-16}\) | \(-1.05871\times10^{-14}\) | \(-1.15336\times10^{-14}\) | \(-1.13076\times10^{-17}\) |
+
+At stage seven the oriented bulk and corner kinetic pairs contribute \(-8.29828\times10^{-16}\) and \(-3.75820\times10^{-16}\) to the fixed-parent velocity shift. The bulk pair accounts for 68.83% of that contraction. In the separate recurrence to the primary equations, the change from radial flux matching is \(-2.50522\times10^{-15}\), and the combined face energies and energy matching supply \(+1.39139\times10^{-15}\). The two oriented corner area terms change by about \(\mp6.78\times10^{-8}\) and leave a net change of \(-6.84282\times10^{-17}\).
+
+The stage-seven raw midpoint split gives \(-5.19794\times10^{-14}\) in velocity and \(+5.07753\times10^{-14}\) in the parent. On the shared tangent, the parent change on the two-knot velocity is \(+1.52652\times10^{-18}\), and switching to the shared midpoint changes that term by \(5.28\times10^{-19}\). The large raw split comes from comparing with the direction removed in the two-knot chart. At stage seven its removal contributes \(+1.01547\times10^{-13}\), while the change in velocity on the shared tangent contributes \(-1.02752\times10^{-13}\). The removed-direction contraction is carried by the metric velocity slot. At stage nine the corresponding terms are \(-8.57184\times10^{-14}\) and \(+8.12336\times10^{-14}\). The normalized removed direction overlaps the two-knot tangent by \(2.11\times10^{-53}\).
+
+The changes along the paths that pass through the stage-seven row are \(-4.63550\times10^{-15}\), \(-1.32011\times10^{-14}\) and \(-5.33016\times10^{-15}\) at stages nine, eleven and thirteen. They account for 103.27%, 103.76% and 46.17% of the signed changes, respectively. The earlier-row paths partly offset the first two changes and provide the other 53.83% at stage thirteen. The direct contraction of the stage-seven row in each later parent is below the verification precision. The differences from the stage-seven affine projection are \(+4.72404\times10^{-16}\), \(-1.88115\times10^{-16}\) and \(+1.34944\times10^{-16}\), respectively. The affine correction opposes the worsening at stages nine and thirteen and supplies 1.48% of it at stage eleven.
+
+The average and inner gauges agree at the reported precision on the anchored split, the common-tangent split, and the stage-seven ancestry and affine changes. The original ADM velocity reconstruction closes within \(1.77\times10^{-46}\), and the primary-group reconstruction closes within \(1.91\times10^{-51}\). The one-knot stage-eleven affine contribution reproduces its archived value within \(4.01\times10^{-33}\). The reference frozen phase was transferred without a fit. Its nested tensor and lapse reconstruction errors reproduce the original transfer diagnostics. [Both gauges and all four frozen columns](../../experiments/checkpoints/adm-compact-lapse-stage-seven.json)
+
+The next screening step measures the lost direction and the shared-tangent velocity together on the one-knot control. At stage seven their kinetic balance and the radial-flux and energy contributions give independent checks. The later rows test propagation of the modified velocity and of the stage-seven ancestry. Admission still uses the full stage-fourteen residual on the original frozen state.
+
+Use the original compact-input cache and the archived frozen phase to run [the stage-seven experiment](../../experiments/einstein_compact_lapse_stage_seven.py). If the local binary inputs are unavailable, rebuild them directly from the tracked portable phase with [the recovery experiment](../../experiments/einstein_compact_lapse_rebuild.py). Run it at 16 and 128 panels, in that order and with the same --work directory. The 16-panel link supplies the original frozen coordinate chart. The 128-panel run builds the original face action, common tests and the nested transfer. Rebuild the one-knot and two-knot links with their assembly commands and the recovered origin-inputs.pkl before replay.
+
+~~~sh
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_stage_seven.py replay \
+  --chart one --link /path/to/knot191-link.pkl --compact-inputs /path/to/origin-inputs.pkl \
+  --native-phase /path/to/frozen-native.pkl --checkpoints /path/to/seven
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_stage_seven.py replay \
+  --chart two --link /path/to/knot191-187-link.pkl --compact-inputs /path/to/origin-inputs.pkl \
+  --native-phase /path/to/frozen-native.pkl --checkpoints /path/to/seven
+OPENBLAS_NUM_THREADS=1 python3 -B experiments/einstein_compact_lapse_stage_seven.py compare \
+  --one-link /path/to/knot191-link.pkl --two-link /path/to/knot191-187-link.pkl \
+  --checkpoints /path/to/seven --output /path/to/stage-seven-comparison.json
+~~~
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
