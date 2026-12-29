@@ -16,6 +16,8 @@ The experiment computes the area variation at fixed physical volume for a series
 
 ## Explore the project
 
+The current vacuum benchmark compares ADM evolution with an independent master equation on the same initial data. It identifies a discrepancy in the map from canonical momentum to metric velocity. [Latest benchmark](docs/roadmap/02c_adm_constraint_closure.md#admitted-chart-preservation-and-kinetic-response)
+
 - [Quickstart](docs/quickstart.md) for setup, the plot, and regression checks
 - [Research overview](docs/roadmap/00_overview.md) and [current roadmap](roadmap.md)
 - [Detailed results and open questions](docs/technical_readme.md) and [manuscript draft](docs/area_response_filter_draft.md)

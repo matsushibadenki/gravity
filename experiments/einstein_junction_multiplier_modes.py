@@ -467,7 +467,7 @@ def main():
 
 def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_subdivisions=0,
                         matched_tests=False, trace_collar=False, return_faces=False, action_probe=None,
-                        sampled_action=False, faces_only=False):
+                        sampled_action=False, faces_only=False, geometry_only=False):
     edges = list(FIXED_LINK_EDGES)
     coefficients = [float.fromhex(s) for s in reference['momentum_hex']]
     args = SimpleNamespace(
@@ -482,8 +482,8 @@ def assemble_fixed_link(reference, variant, digits, *, subdivisions=0, shared_su
     )
     shell_cache = {}
     assembled = adm.assemble_case(edges,coefficients,reference['panels'],reference['order'],digits,args,
-                                  shell_cache,faces_only=faces_only)
-    if faces_only or action_probe is not None:
+                                  shell_cache,faces_only=faces_only,geometry_only=geometry_only)
+    if faces_only or geometry_only or action_probe is not None:
         return assembled
     inner,link,_ = assembled
     result = fixed_charge_reference(link,reference)

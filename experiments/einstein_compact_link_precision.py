@@ -2199,7 +2199,7 @@ def collar_multiplier_tests(base, family, count, basis='spline'):
     return evaluate
 
 
-def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache, *, faces_only=False):
+def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache, *, faces_only=False, geometry_only=False):
     boundary_panels = getattr(args,'boundary_panels',0)
     exact_smooth_lift = getattr(args,'exact_smooth_lift',False)
     shared_smooth_lifts = getattr(args,'shared_smooth_lifts',False)
@@ -2219,7 +2219,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache,
     action_probe = getattr(args,'action_probe',None)
     sampled_action = getattr(args,'sampled_action',False)
     key = (order,digits,boundary_panels,analytic_shift_count,test_family,test_count,basis,
-           junction_flux_trial,shared_rule,subdivisions,shared_subdivisions,coupled,trace_collar,action_probe,sampled_action)
+           junction_flux_trial,shared_rule,subdivisions,shared_subdivisions,coupled,trace_collar,action_probe,sampled_action,geometry_only)
     if key not in shell_cache:
         nodes,weights = mp.gauss_quadrature(order,'legendre')
         tests = smearing_lifts(3,rational_mesh=True)
@@ -2238,7 +2238,7 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache,
                               boundary_panels=boundary_panels,junction_flux_trial=junction_flux_trial,
                               shared_junction_rule=shared_rule,junction_subdivisions=subdivisions,
                               shared_junction_subdivisions=shared_subdivisions,local_tests=local_tests,
-                              trace_collar=trace_collar,action_probe=action_probe,sampled_action=sampled_action)
+                              trace_collar=trace_collar,action_probe=action_probe,sampled_action=sampled_action,geometry_only=geometry_only)
         shell_cache[key] = nodes, weights, tests, shift_count, local_tests, shell
     nodes,weights,tests,shift_count,local_tests,outer = shell_cache[key]
     anchors = edges if getattr(args,'keep_coincident_knots',False) else ()
@@ -2250,8 +2250,8 @@ def assemble_case(edges, coefficients, panels, order, digits, args, shell_cache,
                           exact_smooth_lift,getattr(args,'smooth_profile','smooth'),shared_smooth_lifts,
                           analytic_momentum_lifts,junction_flux_trial,shared_rule,subdivisions,
                           shared_subdivisions,local_tests,trace_collar=trace_collar,
-                          action_probe=action_probe,sampled_action=sampled_action)
-    if faces_only or action_probe is not None:
+                          action_probe=action_probe,sampled_action=sampled_action,geometry_only=geometry_only)
+    if faces_only or geometry_only or action_probe is not None:
         return inner,outer
     link = assemble_link((inner,outer),mp.mpf(args.primary_cutoff),args.trace_rows,args.compare_boundary)
     baseline = None

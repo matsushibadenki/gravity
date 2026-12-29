@@ -2637,6 +2637,67 @@ for phase in control prepare trial compare; do
 done
 ~~~
 
+#### From admitted ADM data to a weak master-field check
+
+Use the native 128-panel chart and the locally enriched 64-panel chart with half-width \(1/8\), the archived charges and rank cutoffs, and the portable four-column frozen phase. Rebuild the native chart from its original compact lapse and face forms. For the enriched chart, transfer the physical tensors directly from the portable 16-panel chart to its radial rule and retain both radial embedding variables and all six initial charges. Check the weighted tensor projection, the pairing, the endpoint defect and the Ward identity before replay. The attached shift coordinates are padded with zeros in the appended test slots.
+
+The preservation replay records the orthonormal residuals on the frozen phase through stage twenty or a stage with zero new rows. It records the first tolerance failure separately. At a zero-row stage it checks the affine velocity against the inherited equations. At the first failing preservation row, project its covector to the tangent with the earlier constraints, endpoint data and seam observables fixed. The inverse of the projected Frobenius norm times the residual norm bounds the required correction in the gauge-coordinate norm. A state correction with additional master-field and pairing conditions must satisfy at least this bound.
+
+On each admitted prefix, the stage-fourteen determined flow acts on the affine surface of its inherited constraints. Record the projection of the input onto that surface, the velocity defect on the inherited constraints and the rates of the endpoint data. The weak comparison uses eight scalar test functions supported in \(1/4\leq r\leq 3/4\), with a fourth-order zero at each end. It reads \(\Psi\) and \(P_\Psi\) from the same metric and canonical momentum as the ADM flow. For a test \(\phi\), integrate the metric expression for \(\Psi\) and the canonical pullback for \(P_\Psi\) by parts so the test functions carry the radial derivatives. This excludes seam and endpoint terms from this interior comparison. Compare the ADM rates with
+\[
+\langle\phi,\dot\Psi\rangle=\frac83\langle\phi,P_\Psi\rangle,\qquad
+\langle\phi,\dot P_\Psi\rangle=\frac38\langle \phi''-6\phi/r^2,\Psi\rangle
+\]
+in the production master convention. A manufactured independent compact solution checks the signs and time normalization. The 24- and 32-point radial readouts act on the same 28-point tensor samplers and test the quadrature used for comparison. The reported master pairing is the pairing projected to these eight scalar tests with the ADM angular factor \(4/5\). Record the full native ADM bulk pairing separately.
+
+The determined multiplier convention gives the first rate comparison. Measuring the image of the unresolved multiplier directions in the two sets of weak rates distinguishes a mismatch that a remaining multiplier can change from the defect orthogonal to that image. The weak rates concern the admitted prefix and the stated interior probes. Terminal source compatibility and the cut and uncut measures require their own checks.
+
+For the displacement rate, split the native ADM drift before applying the master readout. Project the bulk momentum and explicit shift contributions onto the orthogonal complement of the kinetic kernel retained by the shift equation. Record the kernel contribution, the determined multiplier correction and the remaining drift separately. Compare the kinetic momentum contribution with \(8P_\Psi/3\) on the same probes. Measure \(K v_{\rm kin}-p\) with the restricted kinetic form \(K\) and the frozen canonical momentum \(p\). This checks the discrete kinetic solve independently of its agreement with the master velocity. Verify that the signed components reconstruct the observed defect.
+
+[Replay implementation](../../experiments/einstein_admitted_master_replay.py) · [Independent weak moment construction](../../experiments/einstein_master_weak_moments.py)
+
+Rebuild the local binary inputs at 16 and 128 panels with [the recovery script](../../experiments/einstein_compact_lapse_rebuild.py) if the original inputs are unavailable. Use the same working directory for both charts and the comparison. The binary inputs and intermediate checkpoints are local to the calculation.
+
+~~~sh
+inputs=/path/to/recovered-inputs
+work=/path/to/admitted-replay
+script=experiments/einstein_admitted_master_replay.py
+python3 experiments/einstein_compact_lapse_rebuild.py --panels 16 --work "$inputs"
+python3 experiments/einstein_compact_lapse_rebuild.py --panels 128 --work "$inputs"
+for mesh in 128 64; do
+  python3 "$script" prepare --mesh "$mesh" --inputs "$inputs" --work "$work"
+  python3 "$script" probes --mesh "$mesh" --inputs "$inputs" --work "$work"
+  python3 "$script" replay --mesh "$mesh" --work "$work"
+done
+python3 "$script" compare --work "$work"
+~~~
+
+#### Admitted-chart preservation and kinetic response
+
+The action uses Gauss order 28 at 52 working digits. The rank thresholds are (10^{-10}) for the primary space, (10^{-12}) for multipliers and (10^{-6}) for preservation rows. The archived cumulative tolerance is (9.80904	imes10^{-16}). The native resampling reproduces the compact lapse pullback to (1.00	imes10^{-48}) in Frobenius norm. The largest weighted trial-space defect in the direct 16-to-64 transfer is (1.92	imes10^{-19}). The endpoint frame coordinates and all six charges coincide across the two charts at working precision. The largest difference in the eight seam observables is (1.215	imes10^{-17}), and the largest column difference of the full bulk pairing is (2.28	imes10^{-46}).
+
+Both tested charts satisfy the original gate at stage fourteen. The first failure is the stage-fifteen momentum row. The stage-sixteen smooth-displacement row has a substantially larger residual on the same frozen phase.
+
+| Radial chart | Stage 14 cumulative | Stage 15 cumulative | Stage 16 new row | Stage 20 cumulative |
+| --- | ---: | ---: | ---: | ---: |
+| Locally enriched 64 panels | \(9.06626\times10^{-17}\) | \(3.37226\times10^{-11}\) | \(1.12839\times10^{-8}\) | \(1.68661\times10^{-8}\) |
+| Native 128 panels | \(2.10392\times10^{-21}\) | \(3.37225\times10^{-11}\) | \(1.12839\times10^{-8}\) | \(1.68661\times10^{-8}\) |
+
+Each stage from fifteen through twenty adds one independent row with multiplier rank eleven in both gauges. The rank histories and cumulative residuals agree between gauges at the reported precision. The stage-fifteen even momentum column needs a correction of norm at least \(3.63\times10^{-11}\) in the gauge coordinates when the inherited constraints, endpoints and seam data are locked. The two later displacement residuals at stages sixteen and twenty exceed the first momentum residual by over two orders of magnitude.
+
+The weak initial-value test gives the following relative norms. Evaluate \(\dot\Psi\) on the two momentum packets and \(\dot P_\Psi\) on the two displacement packets, where the corresponding independent master rate is appreciable. The archive also records the absolute errors on the other columns.
+
+| Radial chart | Smooth \(\dot\Psi\) | Even \(\dot\Psi\) | Smooth \(\dot P_\Psi\) | Even \(\dot P_\Psi\) |
+| --- | ---: | ---: | ---: | ---: |
+| Locally enriched 64 panels | \(0.10149832\) | \(0.00304454\) | \(4.68059\times10^{-4}\) | \(3.33779\times10^{-4}\) |
+| Native 128 panels | \(0.10149685\) | \(0.00304392\) | \(4.84964\times10^{-5}\) | \(3.51752\times10^{-5}\) |
+
+The change in the momentum-rate error is about a factor of ten, while the smooth displacement-rate error stays near \(10.15\%\). The 24- and 32-point field and rate coefficients differ by at most \(3.26\times10^{-49}\) in the weak norm. The corresponding difference between gauges is at most \(1.36\times10^{-33}\). The projected master pairings are \(4.87001694\times10^{-4}\) and \(1.31462882\times10^{-3}\) for the smooth and even pairs at the displayed precision on both charts. The eight weak rates for each canonical variable give a combined rank of zero for the unresolved multiplier image at the archived cutoff. The smooth momentum packet retains an absolute displacement-rate defect of \(3.0831\times10^{-3}\) in the weak norm.
+
+The momentum-driven kinetic term accounts for the full displacement-rate defect at the recorded precision. The resolved multiplier contributes less than \(8\times10^{-25}\) in absolute weak norm. The kinetic form applied to the computed momentum-driven metric velocity recovers the discrete momentum with residual at most \(1.1\times10^{-48}\). The kinetic equation and the master-rate test therefore give distinct numerical conditions to check during refinement. Audit the adjoint of the discrete kinetic map against the independent symplectic momentum pullback on common, constraint-compatible wave packets. Track the stage-fifteen momentum row and the stage-sixteen displacement row together under the same endpoint and seam locks. The full sewing calculation requires a closed evolution that passes the independent rate check.
+
+[Full numerical checkpoint](../../experiments/checkpoints/adm-admitted-master-replay.json)
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
