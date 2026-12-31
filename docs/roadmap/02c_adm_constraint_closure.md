@@ -2674,7 +2674,7 @@ python3 "$script" compare --work "$work"
 
 #### Admitted-chart preservation and kinetic response
 
-The action uses Gauss order 28 at 52 working digits. The rank thresholds are (10^{-10}) for the primary space, (10^{-12}) for multipliers and (10^{-6}) for preservation rows. The archived cumulative tolerance is (9.80904	imes10^{-16}). The native resampling reproduces the compact lapse pullback to (1.00	imes10^{-48}) in Frobenius norm. The largest weighted trial-space defect in the direct 16-to-64 transfer is (1.92	imes10^{-19}). The endpoint frame coordinates and all six charges coincide across the two charts at working precision. The largest difference in the eight seam observables is (1.215	imes10^{-17}), and the largest column difference of the full bulk pairing is (2.28	imes10^{-46}).
+The action uses Gauss order 28 at 52 working digits. The rank thresholds are \(10^{-10}\) for the primary space, \(10^{-12}\) for multipliers and \(10^{-6}\) for preservation rows. The archived cumulative tolerance is \(9.80904	imes10^{-16}\). The native resampling reproduces the compact lapse pullback to \(1.00	imes10^{-48}\) in Frobenius norm. The largest weighted trial-space defect in the direct 16-to-64 transfer is \(1.92	imes10^{-19}\). The endpoint frame coordinates and all six charges coincide across the two charts at working precision. The largest difference in the eight seam observables is \(1.215	imes10^{-17}\), and the largest column difference of the full bulk pairing is \(2.28	imes10^{-46}\).
 
 Both tested charts satisfy the original gate at stage fourteen. The first failure is the stage-fifteen momentum row. The stage-sixteen smooth-displacement row has a substantially larger residual on the same frozen phase.
 
@@ -2697,6 +2697,56 @@ The change in the momentum-rate error is about a factor of ten, while the smooth
 The momentum-driven kinetic term accounts for the full displacement-rate defect at the recorded precision. The resolved multiplier contributes less than \(8\times10^{-25}\) in absolute weak norm. The kinetic form applied to the computed momentum-driven metric velocity recovers the discrete momentum with residual at most \(1.1\times10^{-48}\). The kinetic equation and the master-rate test therefore give distinct numerical conditions to check during refinement. Audit the adjoint of the discrete kinetic map against the independent symplectic momentum pullback on common, constraint-compatible wave packets. Track the stage-fifteen momentum row and the stage-sixteen displacement row together under the same endpoint and seam locks. The full sewing calculation requires a closed evolution that passes the independent rate check.
 
 [Full numerical checkpoint](../../experiments/checkpoints/adm-admitted-master-replay.json)
+
+#### Momentum constraints in the weak kinetic-rate test
+
+The continuum inverse of the ADM DeWitt form maps the canonical tensor amplitudes \(p=(a,b,c,d)\) to \(D p=32(a-\tau/2,b,c-\tau/2,d)\), where \(\tau=a+2c\). Use the same weak \(\Psi\) and \(P_\Psi\) functionals as in the admitted-chart replay. On arbitrary tensor momentum, two integrations by parts give
+\[
+ {\cal Q}_{\phi}(Dp)-\frac83{\cal P}_{\phi}(p)
+ =-\frac83\int\big[f_\phi C_r+g_\phi C_t\big]\,dr ,
+ \quad f_\phi=-r^3\phi'-r^2\phi,\quad g_\phi=6r^2\phi ,
+\]
+\[
+ C_r=a'+\frac{2a-2c-6b}{r}, \qquad
+ C_t=b'+\frac{3b+c-2d}{r}.
+\]
+Compact support eliminates the integration traces. The tests have fourth-order zeros at \(1/4\) and \(3/4\). Each constraint integral is evaluated independently, with radial derivatives moved onto its smearing. An analytic off-constraint tensor and an independent strongly constrained master packet verify the two signs and the vanishing sum on the strong packet.
+
+The \(\mathcal Q_\phi\) Riesz density in the weighted ADM tensor norm is \(5/4\) times the strong momentum lift with master profile \(\phi\) and \(a+2b=0\). Applying \(D\) to this density gives the Regge–Wheeler metric lift of \(10\phi/3\) plus its compact proper shift. The two smearing functions above correspond to that shift in the weighted ADM pairing. This identifies explicit tests that can be paired with tensor trial functions in a subsequent constrained Galerkin calculation.
+
+Reconstruct the portable frozen momentum from its original 16-panel chart. Evaluate the two continuum rates and the two constraint moments at orders 24, 32 and 40. Reuse the signed stage-fourteen rates from the existing 64- and 128-panel replays. In each archived gauge, the defect separates into the archived rate minus the pointwise DeWitt rate on the common momentum, the two constraint integrals, and the difference between the common and archived momentum pullbacks. The latter checks the use of the portable state. Preparation does not fit the input or change its collar, embedding or boundary charges. The numerical checkpoint retains the existing stage-fifteen and stage-sixteen residuals alongside this independent comparison.
+
+| Chart and momentum packet | Radial constraint share | Tangential constraint share | ADM rate minus pointwise DeWitt share |
+| --- | ---: | ---: | ---: |
+| Enriched 64, smooth | 106.637% | −5.773% | −0.864% |
+| Native 128, smooth | 106.644% | −5.787% | −0.857% |
+| Enriched 64, even | 113.253% | −10.422% | −2.832% |
+| Native 128, even | 113.283% | −10.436% | −2.847% |
+
+These are signed projections onto the original error vector. The norm of the native 128-panel discrete-minus-DeWitt remainder for the smooth momentum is \(2.929\times10^{-4}\), about 9.50% of the original error norm. The common and archived momentum pullbacks differ by less than \(3.44\times10^{-20}\) on the two momentum packets. The continuum identity and the four reconstructed budgets agree within \(9\times10^{-53}\) in the weak norm. This localizes the leading effect to an unresolved continuum momentum constraint in the frozen data, with a smaller separate difference in the discrete kinetic map. The same defect and budget appear in both archived gauges.
+
+##### Compact correction with independent validation
+
+Restrict the correction to the interior probe support and vary only the two momentum columns. Hold the eight master momentum moments and the bulk canonical pairing with the frozen metric columns fixed. The fit uses sixteen constraint moments, eight for each component. Orthogonalize four further probes against the fitted probe space without changing the original eight. Evaluate both sets at orders 32 and 40.
+
+| Trial for the smooth momentum column | Response rank | Fitted joint constraint norm | Held-out joint norm |
+| --- | ---: | ---: | ---: |
+| Original input | — | \(3.347\times10^{-3}\) | \(4.376\times10^{-2}\) |
+| Constraint and master moment directions | 14 | \(1.125\times10^{-3}\) | \(3.771\times10^{-2}\) |
+| Add independent compact pairing directions | 16 | \(3.60\times10^{-53}\) | \(1.439\times10^{-1}\) |
+
+The table uses order 40. The compact pairing directions recover full response rank and preserve the moment and pairing locks within \(1.50\times10^{-19}\). The smooth held-out norm grows by a factor of 3.29. The even held-out norm changes from \(8.311\times10^{-3}\) to \(8.771\times10^{-3}\). The expanded smooth correction has norm \(5.448\times10^{-4}\), with \(1.901\times10^{-5}\) outside the original inner tensor space. This compact correction is a trial in the sampled tensor functions. Its admissibility in the ADM chart requires a trial-space change and a fresh preservation check. The previously measured stage-fifteen and stage-sixteen residuals stay associated with the original frozen phase.
+
+The relative losses of the eight compact kinetic adjoints in the original inner tensor space range from \(8.05\times10^{-4}\) to \(4.25\times10^{-2}\). The lapse pullback of the represented components removes at most \(4.89\times10^{-43}\) relative to the corresponding adjoint norms. Prioritize an analytic strong momentum lift with a matched tensor and proper-shift space. Keep the eight master moment locks and the bulk pairing, and check the strong residual throughout the support and on independent probes before repeating stages fourteen through sixteen.
+
+~~~sh
+work=/path/to/kinetic-audit
+python3 experiments/einstein_compact_lapse_rebuild.py --panels 16 --work "$work"
+python3 experiments/einstein_master_kinetic_audit.py \
+  --geometry "$work/base-geometry.pkl" --output "$work/master-kinetic-audit.json"
+~~~
+
+[Implementation](../../experiments/einstein_master_kinetic_audit.py) · [Full numerical checkpoint](../../experiments/checkpoints/adm-master-kinetic-audit.json)
 
 ### Relational tests for conformal structure and physical scale
 
