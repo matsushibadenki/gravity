@@ -27,7 +27,7 @@ def geometry(faces):
     return geometry_data,source
 
 
-def rebuild(mesh, work):
+def rebuild(mesh, work, *, save_samples=False):
     reference = dict(json.loads(REFERENCE.read_text()),panels=mesh,order=28)
     base_path = work/'base-geometry.pkl'
     if mesh == 16:
@@ -48,6 +48,9 @@ def rebuild(mesh, work):
     save(work/'origin-inputs.pkl',(tuple(map(strip_samples,faces)),shared))
     print('Saved the 128-panel ADM faces and common tests',flush=True)
     fine,source = geometry(faces)
+    if save_samples:
+        outer_cuts = radial_cuts(128,reference['boundary_panels'],False)
+        save(work/'samples128.pkl',(fine[0],(cuts,outer_cuts)))
     del faces,inner,samples
     mapping,_,audit = nested_embedding(load(base_path),fine,128,reference,mp.mpf('1e-18'))
     save(work/'frozen-native.pkl',(source,mul(mapping,coarse),audit))
@@ -58,12 +61,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--panels',required=True,type=int,choices=(16,128))
     parser.add_argument('--work',required=True,type=Path)
+    parser.add_argument('--save-samples',action='store_true',help='retain the native 128-panel tensor samplers')
     args = parser.parse_args()
     args.work.mkdir(parents=True,exist_ok=True)
     gc.disable()
     try:
         with mp.workdps(52),adm.certified_ball_products():
-            rebuild(args.panels,args.work)
+            rebuild(args.panels,args.work,save_samples=args.save_samples)
     finally:
         gc.enable()
 

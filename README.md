@@ -16,7 +16,7 @@ The experiment computes the area variation at fixed physical volume for a series
 
 ## Explore the project
 
-The current vacuum benchmark uses an independent master equation to locate a radial momentum-constraint defect in the frozen ADM data. [Latest benchmark](docs/roadmap/02c_adm_constraint_closure.md#momentum-constraints-in-the-weak-kinetic-rate-test)
+The current vacuum benchmark reconstructs strongly conserved momentum on two grids. The reconstruction recovers the master displacement rate and isolates a later ADM displacement condition. [Latest benchmark](docs/roadmap/02c_adm_constraint_closure.md#strong-momentum-reconstruction-on-the-admitted-adm-charts)
 
 - [Quickstart](docs/quickstart.md) for setup, the plot, and regression checks
 - [Research overview](docs/roadmap/00_overview.md) and [current roadmap](roadmap.md)

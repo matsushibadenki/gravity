@@ -2748,6 +2748,59 @@ python3 experiments/einstein_master_kinetic_audit.py \
 
 [Implementation](../../experiments/einstein_master_kinetic_audit.py) · [Full numerical checkpoint](../../experiments/checkpoints/adm-master-kinetic-audit.json)
 
+#### Strong momentum reconstruction on the admitted ADM charts
+
+Keep the frozen metric, the boundary charge and frame slots, the half-width \(1/8\), and the original ADM actions. Write \(\tau=a+2c\) for the trace of the quadrupole momentum and choose \(a(s)\) and \(\tau(s)\) with \(s=r^2\). The other components follow from the two differential constraints,
+\[
+ b=\frac{ra'+3a-\tau}{6},\qquad c=\frac{\tau-a}{2},\qquad
+ d=\frac{rb'+3b+c}{2}.
+\]
+The resulting master scalar is \(P_\Psi=r^3a''+6r^2a'+r\tau-r^2\tau'\). A symbolic comparison with the canonical pullback verifies this identity for independent functions \(a\) and \(\tau\).
+
+Use shared cubic spline profiles for the geometric radial intervals and trace family. In the inner region include the original common quartic packet profiles and the two smooth analytic profiles. For a compact quartic profile \(g(s)\), the trace-free mode with \(a=3g/8\) is exactly the sum of the original spatial momentum column and its compact lapse tensor. This supplies the modes in the existing trial construction. A second check applies the assembled restricted kinetic form to the velocity \(32p\) of these compact trace-free modes. The continuity of \(a\) and \(b\) ensures that neither momentum constraint acquires a knot delta term.
+
+Project the analytic family into each original tensor sampler and impose the two lapse pullbacks in a common coefficient space. Retain the projected tensor and lapse defects as independent checks. With the metric columns held fixed, preserve the eight original master momentum moments and the six antisymmetric bulk canonical pairings. Impose both the assembled ADM seam observables and the one-sided radial and tangential momentum traces. Fix the outer-wall normal momentum traces as an additional boundary control. Track the radial embedding momentum separately from the geometric seam observables. Impose the geometric flux locks before fitting the assembled seam rows in their null space. This ordering keeps the geometric data fixed when the two discretizations resolve slightly different combinations of the seam observables. The first comparison fits the physical locks alone. The second allows a common momentum correction on their null space to fit the original preservation conditions through stage fourteen. A third fit also imposes the inherited velocity tangency through stage fourteen. Stages fifteen and sixteen remain independent tests of each fit.
+
+For each mesh and gauge, replay the original ADM preservation rows through stage sixteen and store their affine responses to the shared momentum family. Apply the stage-fourteen determined multiplier flow to the frozen and reconstructed phase in the same chart. Report the velocity's inherited tangency defect along with its weak master rates. Use Gauss orders 24 and 32 for that comparison. The eight original probe functions are held fixed while four additional orthogonal probes are constructed for validation. Separately differentiate the represented momentum at independent radial nodes on each face and check the one-sided jumps of \(a\) and \(b\). All fits reserve these pointwise evaluations and held-out constraints for validation.
+
+##### Common 64- and 128-panel reconstruction
+
+The common strong family has 148 analytic and embedding modes. The largest tensor representation defect is \(7.90\times10^{-45}\). The joint lapse restriction removes 25 mode directions. In both charts the compact trace-free kinetic identity holds to relative error below \(3.88\times10^{-43}\).
+
+Fitting the physical data alone already reduces the smooth momentum packet's relative displacement-rate error to \(2.67\times10^{-18}\) and \(2.72\times10^{-19}\) on 64 and 128 panels. The first preservation failure then occurs at stage three. After incorporating the original preservation rows and inherited velocity tangency through stage fourteen in the common fit, both gauges give the following results.
+
+| Radial panels | Frozen smooth \(\dot\Psi\) relative difference | Reconstructed smooth \(\dot\Psi\) relative difference | Cumulative stage 14 | New stage 15 row | New stage 16 row |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 0.1014983 | \(7.76\times10^{-20}\) | \(7.97\times10^{-19}\) | \(1.03\times10^{-8}\) | \(1.13\times10^{-8}\) |
+| 128 | 0.1014969 | \(6.46\times10^{-21}\) | \(7.99\times10^{-19}\) | \(1.03\times10^{-8}\) | \(1.13\times10^{-8}\) |
+
+Fitting only the static rows through stage fourteen gives a cumulative residual of \(4.17\times10^{-17}\) and an inherited velocity tangency defect of \(1.34\times10^{-15}\). Including tangency reduces the largest velocity defect to \(2.21\times10^{-16}\). The static rows and the time derivatives then both meet the archived tolerance \(9.81\times10^{-16}\). The \(\dot P_\Psi\) discrepancies at fixed metric are \(4.68\times10^{-4}\) and \(4.85\times10^{-5}\) for the smooth displacement column on 64 and 128 panels. Both quadrature orders reproduce the rate comparison.
+
+Across both tensor components and all four phase columns, the largest independently sampled pointwise residual is \(6.18\times10^{-22}\) on 64 panels and \(4.03\times10^{-23}\) on 128 panels. The one-sided normal-trace jump maxima inside the two regions are \(4.84\times10^{-26}\) and \(1.55\times10^{-27}\). At Gauss order 40 the joint weak residual over the four reserved probes is bounded by \(1.83\times10^{-46}\) and \(1.45\times10^{-48}\). The represented joining-sphere flux changes by at most \(1.50\times10^{-29}\) and the outer-wall flux by at most \(1.63\times10^{-55}\).
+
+The assembled seam residual on each chart is \(7.71\times10^{-18}\). The master moment and pairing defects are at most \(1.39\times10^{-27}\) and \(1.13\times10^{-19}\). The canonical radial embedding momentum changes by \(1.44\times10^{-13}\) in norm on each mesh. Its remaining response after the physical locks is below \(1.04\times10^{-39}\) in the joint fit, so keeping that additional canonical slot at its frozen value gives a separate compatibility condition.
+
+An independent late-stage fit within the remaining momentum directions reduces the stacked stage-fifteen residual from \(2.14\times10^{-8}\) to \(5.91\times10^{-18}\), using a momentum update of norm \(1.23\times10^{-5}\). The stacked stage-sixteen residual stays at \(2.40\times10^{-8}\). Its response to the available momentum directions has Frobenius norm \(1.21\times10^{-48}\).
+
+Build the native sample caches and replay the two unchanged actions with the following commands. The optional strong-wave face step can run as soon as a tensor sample file exists. The preparation step builds the same face cache on demand.
+
+~~~sh
+work=/path/to/strong-wave
+script=experiments/einstein_strong_wave_replay.py
+python3 experiments/einstein_compact_lapse_rebuild.py --panels 16 --work "$work"
+python3 experiments/einstein_compact_lapse_rebuild.py --panels 128 --save-samples --work "$work"
+for mesh in 64 128; do
+  python3 experiments/einstein_admitted_master_replay.py prepare --mesh "$mesh" --inputs "$work" --work "$work"
+  python3 "$script" prepare --mesh "$mesh" --work "$work"
+  for gauge in average inner; do
+    python3 "$script" replay --mesh "$mesh" --gauge "$gauge" --work "$work"
+  done
+done
+python3 "$script" compare --test-flow-tangency --work "$work"
+~~~
+
+[Implementation](../../experiments/einstein_strong_wave_replay.py) · [Numerical checkpoint](../../experiments/checkpoints/adm-strong-wave-replay.json)
+
 ### Relational tests for conformal structure and physical scale
 
 🟢 [Done] Falsify the proposed universal pairwise mutual-information distance $d(A,B)=\ell_0\log(1+I_0/I(A:B))$ for positive $I_0$ and $\ell_0$. Take two independent fair bits $A$ and $C$ and two registers in $B$ that store their classical copies. The joint state is diagonal with four equiprobable entries. It gives $I(A:C)=0$ and $I(A:B)=I(B:C)=\log 2$. The proposed $d(A,C)$ diverges while both legs through $B$ are finite, violating the triangle inequality. Any metric reconstruction based on additional structure must state that structure and test it independently.
